@@ -80,14 +80,14 @@ const BorradoresRanura = memo(({
             disabled: ocultando,
             onClick: onOcultarFiltrados,
         }] : []),
-        {
+        ...(onDescartar ? [{
             key: 'descartar',
             icon: descartando ? Loader2 : Trash2,
             label: 'Descartar todos',
             tone: 'danger',
             disabled: descartando,
             onClick: onDescartar,
-        },
+        }] : []),
     ];
 
     const publicar = {

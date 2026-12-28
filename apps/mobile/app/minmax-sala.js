@@ -35,7 +35,7 @@ import { csvDeMinMax } from '@nucleo/utils/csvMinMax';
 import { hoySV } from '@nucleo/utils/fecha';
 import { compartirCsv } from '../componentes/fiscal/csv';
 import {
-  conteosDeEstadoDeLaSala, cuentaADescartar, estadoAjuste, filaPasaFiltros, filasParaOcultar, mensajeDePublicacion,
+  conteosDeEstadoDeLaSala, cuentaADescartar, estadoAjuste, filaPasaFiltros, filasParaOcultar, esPorAgregar, mensajeDePublicacion, nombreDeSala, nombreParaGuardar,
   motivoDeSaltoDelCalculo, ordenarFilasDeMinMax, ORDENES_DE_MINMAX,
 } from '@nucleo/utils/revisionDeSala';
 import { fmtMoney, formatUnits, hasDispatchRisk, parParaLaRegla, sortedPres, sugerenciaParaLaRegla } from '@nucleo/utils/minmaxTabla';
@@ -45,7 +45,7 @@ import { BRANCH_A_ERP, ERP_BODEGA, ERP_NAMES, ERP_ORDEN } from '@nucleo/constant
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
-import { useHistoricos } from '@nucleo/hooks/useHistoricos';
+import { useHistoricos, useSalasExtraDeMinMax } from '@nucleo/hooks/useHistoricos';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
@@ -68,7 +68,7 @@ const COLOR_ALERTA = {
 const COLOR_AJUSTE = { get a_mano() { return colorSistema.texto2; }, en_conflicto: MARCA.ambar, volvio_a_moverse: MARCA.violetaClaro, respetado: MARCA.verde };
 const ETIQUETA_AJUSTE = Object.fromEntries(ESTADOS_DE_AJUSTE.map((a) => [a.key, a.label]));
 
-function Fila({ r, esBodega, onAbrir, onMantener }) {
+function Fila({ r, esBodega, porAgregar, onAbrir, onMantener }) {
   const pendiente = r.draft_status === 'pending';
   const cambia = pendiente && (r.draft_min !== r.effective_min || r.draft_max !== r.effective_max);
   const abc = r.draft_abc_class || r.abc_class;
@@ -98,8 +98,9 @@ function Fila({ r, esBodega, onAbrir, onMantener }) {
           </View>
           {stock > 0 && sortedPres(pres).length ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`≈ ${formatUnits(stock, pres)}`}</Text> : null}
           {esBodega && (r.pub_min || r.pub_max) ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`Σ sucursales ${(r.pub_min ?? 0).toLocaleString()} · ${(r.pub_max ?? 0).toLocaleString()}`}</Text> : null}
-          {ajuste || regla || r.draft_status === 'sparse_data' ? (
+          {porAgregar || ajuste || regla || r.draft_status === 'sparse_data' ? (
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {porAgregar ? <Pildora texto="Por agregar" color={MARCA.verde} /> : null}
               {ajuste ? <Pildora texto={r._manual_motivo ? `${ETIQUETA_AJUSTE[ajuste]} · ${MOTIVO_AJUSTE[r._manual_motivo]?.label ?? r._manual_motivo}` : ETIQUETA_AJUSTE[ajuste]} color={COLOR_AJUSTE[ajuste]} /> : null}
               {regla ? <Pildora texto="Regla de despacho" color={MARCA.ambar} /> : null}
               {r.draft_status === 'sparse_data' ? <Pildora texto={`${r.draft_data_days ?? ''}d datos`} color={MARCA.ambar} /> : null}
@@ -122,19 +123,21 @@ export default function MinMaxSala() {
   // uno al otro conserva lo escrito, así que el texto vive aquí.
   const [texto, setTexto] = useState('');
   const { opciones, historica } = useHistoricos(elegido, getScope?.('minmax') === 'ALL');
+  const extras = useSalasExtraDeMinMax(getScope?.('minmax') === 'ALL');
   const [salaDeAntes, setSalaDeAntes] = useState(null);
-  if (!historica) return <MinMaxDeSucursales historicos={opciones} onHistorico={(id, sala) => { setSalaDeAntes(sala); setElegido(id); }} salaInicial={salaDeAntes} texto={texto} setTexto={setTexto} />;
+  if (!historica) return <MinMaxDeSucursales historicos={opciones} extras={extras} onHistorico={(id, sala) => { setSalaDeAntes(sala); setElegido(id); }} salaInicial={salaDeAntes} texto={texto} setTexto={setTexto} />;
   const grupoSucursal = [{ id: 'sala', titulo: 'Sucursal', activa: HISTORICO + elegido, porDefecto: '',
     onCambiar: (v) => { if (v.startsWith(HISTORICO)) setElegido(v.slice(HISTORICO.length)); else { if (v) setSalaDeAntes(Number(v)); setElegido(''); } },
-    opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesDeHistorico(opciones)] }];
+    opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesExtra(extras), ...opcionesDeHistorico(opciones, extras)] }];
   return <Historico key={historica.id} historico={historica} grupoSucursal={grupoSucursal} texto={texto} setTexto={setTexto} />;
 }
 
 // El número de un histórico no es el de una sucursal: se distinguen en la lista.
 const HISTORICO = 'historico:';
-const opcionesDeHistorico = (lista) => lista.map((o) => ({ id: HISTORICO + o.value, label: o.label }));
+const opcionesDeHistorico = (lista, extras) => lista.map((o) => ({ id: HISTORICO + o.value, label: extras.some((e) => String(e.branch_id) === o.value) ? `${o.label} · Histórico` : o.label }));
+const opcionesExtra = (extras) => extras.map((e) => ({ id: String(e.erp), label: e.nombre }));
 
-function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTexto }) {
+function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, texto, setTexto }) {
   const { sala: salaParam, abc: abcParam, xyz: xyzParam } = useLocalSearchParams();
   const { user, hasPermission, getScope, moduleLock } = useAuth();
   const todas = getScope?.('minmax') === 'ALL';
@@ -146,6 +149,10 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
   const miErp = BRANCH_A_ERP[Number(salaDelUsuario(user))] ?? null;
   const [sala, setSala] = useState(salaInicial ?? (salaParam ? Number(salaParam) : (miErp ?? ERP_ORDEN[0])));
   const esBodega = Number(sala) === ERP_BODEGA;
+  const nombreDe = (erp) => nombreDeSala(erp, extras);
+  // Fuera de pedidos: no se recalcula ni suma a Bodega.
+  const extra = extras.find((e) => e.erp === Number(sala)) || null;
+  const porAgregar = useMemo(() => new Set(extra?.por_agregar || []), [extra]);
   const [filas, setFilas] = useState(null);
   const [costo, setCosto] = useState(null);
   const [error, setError] = useState(null);
@@ -199,7 +206,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     ocultos, soloOcultos: estado === 'ocultos', soloSinDatos: estado === 'sparse', riesgoDeDespacho: estado === 'riesgo',
     ajuste: estado.startsWith('ajuste:') ? estado.slice(7) : 'all',
     soloBorradores: vista === 'borradores', soloCambios: vista === 'cambios',
-    abc: estado === 'criticoA' ? 'A' : abc, xyz, alerta, hayBusqueda: !!busca,
+    abc: estado === 'criticoA' ? 'A' : abc, xyz, alerta, hayBusqueda: !!busca, porAgregar: estado === 'agregar' ? porAgregar : null,
   };
   const visibles = useMemo(() => {
     const base = (filas || [])
@@ -210,14 +217,16 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     const [clave, dir] = orden.split(':');
     return ordenarFilasDeMinMax(base, clave, dir);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filas, ocultos, vista, abc, xyz, alerta, estado, busca, orden]);
+  }, [filas, ocultos, vista, abc, xyz, alerta, estado, busca, orden, porAgregar]);
   const aDescartar = useMemo(() => cuentaADescartar(filas, sala), [filas, sala]);
   const hayFiltro = abc !== 'all' || xyz !== 'all' || alerta !== 'all' || (!!estado && estado !== 'ocultos') || !!busca;
   const idsFiltrados = useMemo(() => visibles.filter((r) => r.draft_status === 'pending').map((r) => r.erp_product_id), [visibles]);
   const alertas = useMemo(() => (filas || []).filter((r) => !ocultos.has(r.erp_product_id) && ['out_of_stock', 'below_min'].includes(r.alert_status)).length, [filas, ocultos]);
 
+  const cuantosPorAgregar = extra ? (filas || []).filter((r) => !ocultos.has(r.erp_product_id) && esPorAgregar(r, porAgregar)).length : 0;
   const opcionesEstado = [
     { id: '', label: 'Todos' },
+    ...(cuantosPorAgregar ? [{ id: 'agregar', label: `${cuantosPorAgregar} Por agregar` }] : []),
     ...(conteos.publicado && conteos.criticoA ? [{ id: 'criticoA', label: `${conteos.criticoA} Crítico A` }] : []),
     ...(conteos.sinDatos ? [{ id: 'sparse', label: `${conteos.sinDatos} Poca venta` }] : []),
     ...(!esBodega && conteos.riesgo ? [{ id: 'riesgo', label: `${conteos.riesgo} Regla de despacho` }] : []),
@@ -227,7 +236,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
   ];
   const grupos = [
     ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: String(sala), porDefecto: String(miErp ?? ERP_ORDEN[0]), onCambiar: (v) => (v.startsWith(HISTORICO) ? onHistorico(v.slice(HISTORICO.length), sala) : setSala(Number(v))),
-      opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesDeHistorico(historicos)] }] : []),
+      opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: nombreDe(e) })), ...opcionesExtra(extras), ...opcionesDeHistorico(historicos, extras)] }] : []),
     { id: 'estado', titulo: 'Estado', activa: estado, porDefecto: '', onCambiar: setEstado, opciones: opcionesEstado },
     { id: 'abc', titulo: 'ABC', activa: abc, porDefecto: 'all', onCambiar: setAbc, opciones: [{ id: 'all', label: 'Todas las clases' }, ...['A', 'B', 'C', 'D'].map((x) => ({ id: x, label: `Clase ${x}` }))] },
     { id: 'xyz', titulo: 'XYZ', activa: xyz, porDefecto: 'all', onCambiar: setXyz, opciones: [{ id: 'all', label: 'Toda variabilidad' }, ...['X', 'Y', 'Z'].map((x) => ({ id: x, label: x }))] },
@@ -238,7 +247,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     ] },
   ];
 
-  const anotar = (accion, detalle) => useStaffStore.getState().appendAuditLog?.(accion, String(sala), { sucursal: ERP_NAMES[sala], sucursal_id: sala, ...detalle, desde: 'app' });
+  const anotar = (accion, detalle) => useStaffStore.getState().appendAuditLog?.(accion, String(sala), { sucursal: nombreParaGuardar(sala), sucursal_id: sala, ...detalle, desde: 'app' });
 
   const publicar = async (ids) => {
     setOcupado(true);
@@ -248,7 +257,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
       if (e) throw e;
       anotar('MINMAX_PUBLISH', { published_count: res?.published, omitidas_por_ajuste_manual: res?.omitidas_por_ajuste_manual ?? 0, scope: ids ? 'selective' : 'all', product_ids: ids ?? null });
       const m = mensajeDePublicacion(res);
-      listo(ERP_NAMES[sala], m.texto);
+      listo(nombreDe(sala), m.texto);
       await cargar();
     } catch (e) { fallo('No se pudo publicar', mensajeAmigable(e)); } finally { setOcupado(false); }
   };
@@ -258,7 +267,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
       const { data: count, error: e } = await descartarBorradoresDeMinMax({ p_erp_sucursal_id: sala });
       if (e) throw e;
       anotar('MINMAX_DISCARD_ALL', { count, borradores: aDescartar.borradores, sin_datos: aDescartar.sinDatos });
-      listo(ERP_NAMES[sala], `Se descartaron ${(count ?? 0).toLocaleString()} borradores`);
+      listo(nombreDe(sala), `Se descartaron ${(count ?? 0).toLocaleString()} borradores`);
       await cargar();
     } catch (e) { fallo('No se pudo descartar', mensajeAmigable(e)); } finally { setOcupado(false); }
   };
@@ -272,17 +281,17 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
       // Con borradores sin revisar la base no recalcula: como el portal, se
       // ofrece descartarlos y recalcular en un solo paso.
       if (salto && res?.reason === 'branch_has_pending_drafts') { cerrarProgreso(); ofrecerDescartarYRecalcular(); return; }
-      if (salto) { fallo(ERP_NAMES[sala], salto); return; }
-      listo(ERP_NAMES[sala], `${(res?.rows ?? 0).toLocaleString()} borradores generados`);
+      if (salto) { fallo(nombreDe(sala), salto); return; }
+      listo(nombreDe(sala), `${(res?.rows ?? 0).toLocaleString()} borradores generados`);
       await cargar();
       setVista('cambios');
     } catch (e) {
-      fallo(ERP_NAMES[sala], /timeout|canceling statement/i.test(e?.message ?? '') ? 'El cálculo tardó demasiado. Intenta de nuevo en un momento.' : mensajeAmigable(e));
+      fallo(nombreDe(sala), /timeout|canceling statement/i.test(e?.message ?? '') ? 'El cálculo tardó demasiado. Intenta de nuevo en un momento.' : mensajeAmigable(e));
     } finally { setOcupado(false); }
   };
   const ofrecerDescartarYRecalcular = () => {
     const n = aDescartar?.borradores ?? 0;
-    Alert.alert(n ? `${ERP_NAMES[sala]} tiene ${n} borrador${n === 1 ? '' : 'es'} sin revisar` : `${ERP_NAMES[sala]} tiene borradores sin revisar`,
+    Alert.alert(n ? `${nombreDe(sala)} tiene ${n} borrador${n === 1 ? '' : 'es'} sin revisar` : `${nombreDe(sala)} tiene borradores sin revisar`,
       'Para recalcular, primero hay que descartarlos. Vuelven al Mín/Máx publicado y el cálculo nuevo crea los suyos. No se puede deshacer.',
       [{ text: 'Cancelar', style: 'cancel' }, { text: 'Descartar y recalcular', style: 'destructive', onPress: descartarYRecalcular }]);
   };
@@ -301,10 +310,10 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     setOcupado(true);
     try {
       const r = await calcularMinMaxDeTodasLasSalas(ERP_ORDEN.filter((id) => id !== ERP_BODEGA),
-        (i, total, id) => trabajando(`Calculando ${ERP_NAMES[id]} (${i} de ${total})…`));
+        (i, total, id) => trabajando(`Calculando ${nombreDe(id)} (${i} de ${total})…`));
       const partes = [];
-      if (r.saltadas.length) partes.push(`Con borradores sin revisar (no se recalcularon): ${r.saltadas.map((id) => ERP_NAMES[id]).join(', ')}`);
-      if (r.fallidas.length) partes.push(`Error en: ${r.fallidas.map((id) => ERP_NAMES[id]).join(', ')}`);
+      if (r.saltadas.length) partes.push(`Con borradores sin revisar (no se recalcularon): ${r.saltadas.map((id) => nombreDe(id)).join(', ')}`);
+      if (r.fallidas.length) partes.push(`Error en: ${r.fallidas.map((id) => nombreDe(id)).join(', ')}`);
       if (partes.length) fallo('Calcular', partes.join('. '));
       else listo('Todas', `${r.filas.toLocaleString()} borradores generados`);
       await cargar();
@@ -320,7 +329,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     setOcupado(false);
     if (e) { fallo('No se pudo ocultar', mensajeAmigable(e)); return; }
     anotar('MINMAX_HIDE_FILTERED', { count: ids.length });
-    listo(ERP_NAMES[sala], `Ocultó ${ids.length} producto${ids.length !== 1 ? 's' : ''}`);
+    listo(nombreDe(sala), `Ocultó ${ids.length} producto${ids.length !== 1 ? 's' : ''}`);
     await cargar();
   };
   const restaurarOcultos = async () => {
@@ -332,7 +341,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     setOcupado(false);
     if (e) { fallo('No se pudo restaurar', mensajeAmigable(e)); return; }
     anotar('MINMAX_UNHIDE_ALL', { count: ids.length });
-    listo(ERP_NAMES[sala], `Volvieron ${ids.length} producto${ids.length !== 1 ? 's' : ''}`);
+    listo(nombreDe(sala), `Volvieron ${ids.length} producto${ids.length !== 1 ? 's' : ''}`);
     setEstado('');
     await cargar();
   };
@@ -447,7 +456,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
       else if (accion === 'mostrar') mostrarUno(r);
       else if (accion === 'cero') router.push({ pathname: '/minmax-cero', params: { producto: params.producto, nombre: r.product_name, clase: r.draft_abc_class || r.abc_class || '', velocidad: String(r.daily_velocity ?? 0) } });
       else if (accion === 'pub') {
-        Alert.alert('Publicar este borrador', `${r.product_name} pasa a ${r.draft_min ?? 0} · ${r.draft_max ?? 0} como Mín/Máx vigente de ${ERP_NAMES[sala]}.`, [
+        Alert.alert('Publicar este borrador', `${r.product_name} pasa a ${r.draft_min ?? 0} · ${r.draft_max ?? 0} como Mín/Máx vigente de ${nombreDe(sala)}.`, [
           { text: 'Cancelar', style: 'cancel' }, { text: 'Publicar', onPress: () => publicar([r.erp_product_id]) },
         ]);
       } else if (accion === 'desc') {
@@ -455,7 +464,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
           { text: 'Cancelar', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: () => descartarUno(r) },
         ]);
       } else if (accion === 'ocultar') {
-        Alert.alert('Ocultar en esta sucursal', `${r.product_name} deja de tener Mín/Máx en ${ERP_NAMES[sala]} y no se le vuelve a calcular.`, [
+        Alert.alert('Ocultar en esta sucursal', `${r.product_name} deja de tener Mín/Máx en ${nombreDe(sala)} y no se le vuelve a calcular.`, [
           { text: 'Cancelar', style: 'cancel' }, { text: 'Ocultar', style: 'destructive', onPress: () => ocultarUno(r) },
         ]);
       }
@@ -478,9 +487,9 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
         ns.forEach((r) => (r.data ?? []).forEach((x) => { neto[x.erp_product_id] = x.net_stock; }));
         sp.forEach((r) => (r.data ?? []).forEach((x) => { proveedor[x.erp_product_id] = x.proveedor; }));
       }
-      const { headers, filas: csv } = csvDeMinMax(visibles, ERP_NAMES[sala], esBodega, neto, proveedor);
+      const { headers, filas: csv } = csvDeMinMax(visibles, nombreParaGuardar(sala), esBodega, neto, proveedor);
       cerrarProgreso();
-      await compartirCsv({ headers, rows: csv, nombre: `minmax_${ERP_NAMES[sala]}_${hoySV()}`, modulo: 'minmax', detalle: { sucursal: ERP_NAMES[sala], bodega: esBodega } });
+      await compartirCsv({ headers, rows: csv, nombre: `minmax_${nombreParaGuardar(sala)}_${hoySV()}`, modulo: 'minmax', detalle: { sucursal: nombreParaGuardar(sala), sucursal_id: sala, bodega: esBodega } });
     } catch (e) { fallo('No se pudo exportar', mensajeAmigable(e)); }
   };
 
@@ -488,9 +497,10 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     Haptics.selectionAsync().catch(() => {});
     const opciones = [];
     if (aDescartar.borradores) opciones.push([hayFiltro && idsFiltrados.length ? `Publicar lo filtrado (${idsFiltrados.length})` : `Publicar todo (${aDescartar.borradores})`, 'publicar']);
-    if (aDescartar.total) opciones.push([`Descartar todo (${aDescartar.total})`, 'descartar']);
-    opciones.push(['Recalcular la sucursal', 'recalcular']);
-    if (todas) opciones.push(['Recalcular todas las sucursales', 'recalcularTodas']);
+    // Sin recálculo, lo descartado no vuelve.
+    if (aDescartar.total && !extra) opciones.push([`Descartar todo (${aDescartar.total})`, 'descartar']);
+    if (!extra) opciones.push(['Recalcular la sucursal', 'recalcular']);
+    if (todas && !extra) opciones.push(['Recalcular todas las sucursales', 'recalcularTodas']);
     if (hayFiltro && visibles.length && !esBodega) opciones.push([`Ocultar lo filtrado (${visibles.length})`, 'ocultarFiltrados']);
     if (estado === 'ocultos' && ocultos.size) opciones.push([`Restaurar ${ocultos.size} oculto${ocultos.size === 1 ? '' : 's'}`, 'restaurar']);
     if (todas) opciones.push(['Configuración y laboratorios', 'config']);
@@ -498,7 +508,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
     if (hasPermission('minmax_descargar')) opciones.push([`Exportar CSV (${visibles.length})`, 'csv']);
     const destructivos = opciones.map((o, i) => (['descartar', 'ocultarFiltrados'].includes(o[1]) ? i : -1)).filter((i) => i >= 0);
     ActionSheetIOS.showActionSheetWithOptions({
-      title: ERP_NAMES[sala], options: [...opciones.map((o) => o[0]), 'Cancelar'],
+      title: nombreDe(sala), options: [...opciones.map((o) => o[0]), 'Cancelar'],
       destructiveButtonIndex: destructivos, cancelButtonIndex: opciones.length,
     }, (i) => {
       const accion = opciones[i]?.[1];
@@ -508,7 +518,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
       if (accion === 'restaurar') { restaurarOcultos(); return; }
       if (accion === 'publicar') {
         const ids = hayFiltro && idsFiltrados.length ? idsFiltrados : null;
-        Alert.alert('Publicar borradores', `${ids ? ids.length : aDescartar.borradores} borradores pasan a ser el Mín/Máx vigente de ${ERP_NAMES[sala]}. Los que vienen de una solicitud aprobada no se tocan.`, [
+        Alert.alert('Publicar borradores', `${ids ? ids.length : aDescartar.borradores} borradores pasan a ser el Mín/Máx vigente de ${nombreDe(sala)}. Los que vienen de una solicitud aprobada no se tocan.`, [
           { text: 'Cancelar', style: 'cancel' }, { text: 'Publicar', onPress: () => publicar(ids) },
         ]);
       } else if (accion === 'descartar') {
@@ -516,7 +526,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
           { text: 'Cancelar', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: descartarTodo },
         ]);
       } else if (accion === 'recalcular') {
-        Alert.alert('Recalcular la sucursal', `Se calcula de nuevo el Mín/Máx de ${ERP_NAMES[sala]} y queda como borrador para revisar.${aDescartar.borradores ? ' Primero hay que publicar o descartar los borradores que ya tiene.' : ''}`, [
+        Alert.alert('Recalcular la sucursal', `Se calcula de nuevo el Mín/Máx de ${nombreDe(sala)} y queda como borrador para revisar.${aDescartar.borradores ? ' Primero hay que publicar o descartar los borradores que ya tiene.' : ''}`, [
           { text: 'Cancelar', style: 'cancel' }, { text: 'Recalcular', onPress: recalcular },
         ]);
       } else if (accion === 'recalcularTodas') {
@@ -524,7 +534,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
           { text: 'Cancelar', style: 'cancel' }, { text: 'Recalcular', onPress: recalcularTodas },
         ]);
       } else if (accion === 'ocultarFiltrados') {
-        Alert.alert(`¿Ocultar ${visibles.length} producto${visibles.length !== 1 ? 's' : ''}?`, `Los productos filtrados en ${ERP_NAMES[sala]} quedan ocultos y sin Mín/Máx. Se revierte desde el estado «Ocultos».`, [
+        Alert.alert(`¿Ocultar ${visibles.length} producto${visibles.length !== 1 ? 's' : ''}?`, `Los productos filtrados en ${nombreDe(sala)} quedan ocultos y sin Mín/Máx. ${extra ? 'Puedes mostrarlos otra vez en el estado «Ocultos», pero su borrador no vuelve.' : 'Se revierte desde el estado «Ocultos».'}`, [
           { text: 'Cancelar', style: 'cancel' }, { text: 'Ocultar', style: 'destructive', onPress: ocultarFiltrados },
         ]);
       }
@@ -548,8 +558,9 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
   const encabezado = (
     <View style={{ gap: 12, paddingTop: 12, paddingBottom: 6 }}>
       <FiltrosActivos grupos={grupos} />
-      {todas ? null : <Text style={{ color: colorSistema.texto2, fontSize: 14, marginHorizontal: 20 }}>{ERP_NAMES[sala]}</Text>}
+      {todas ? null : <Text style={{ color: colorSistema.texto2, fontSize: 14, marginHorizontal: 20 }}>{nombreDe(sala)}</Text>}
       {candado ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto={`Mín/Máx está en mantenimiento${candado.locked_by_name ? ` (${candado.locked_by_name})` : ''}. Puedes mirar, pero no cambiar.`} /></View> : null}
+      {extra ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto="El Mín/Máx de esta sucursal no suma a Bodega ni se recalcula, y no se le generan pedidos." /></View> : null}
       {esBodega && filas ? (
         <View style={{ marginHorizontal: 16 }}>
           <Aviso tono={conteos.bodegaPendientes ? 'cuidado' : 'nota'} texto={`En Bodega, Mín/Máx = suma de las sucursales publicadas.${conteos.bodegaPendientes ? ` ${conteos.bodegaPendientes} pendiente${conteos.bodegaPendientes !== 1 ? 's' : ''} de que las sucursales publiquen.` : ''}`} />
@@ -591,7 +602,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
   return (
     <>
       <Stack.Screen options={{
-        ...BARRA_FIJA, title: todas ? `Mín/Máx · ${ERP_NAMES[sala] ?? ''}` : 'Mín/Máx de la sucursal',
+        ...BARRA_FIJA, title: todas ? `Mín/Máx · ${nombreDe(sala) ?? ''}` : 'Mín/Máx de la sucursal',
         headerSearchBarOptions: { placeholder: 'Producto o laboratorio', hideWhenScrolling: false, onChangeText: (e) => setTexto(e.nativeEvent.text), onCancelButtonPress: () => setTexto('') },
       }} />
       <MenuDeFiltros grupos={grupos} extra={puede && filas ? { icono: 'ellipsis.circle', etiqueta: 'Acciones de la sucursal', onPress: ocupado ? () => {} : menuDeSala } : null} />
@@ -603,7 +614,7 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTe
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}
           ListEmptyComponent={error ? null : <Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
           renderItem={({ item: r }) => (
-            <Fila r={r} esBodega={esBodega}
+            <Fila r={r} esBodega={esBodega} porAgregar={!!extra && esPorAgregar(r, porAgregar)}
               onAbrir={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(r.erp_product_id), nombre: r.product_name } }); }}
               onMantener={() => menuDeFila(r)} />
           )} />

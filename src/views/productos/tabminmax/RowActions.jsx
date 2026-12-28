@@ -10,7 +10,7 @@ import { useEnHojaDeAcciones } from '../../../components/common/hojaDeAcciones';
 import { LoadingState } from '../../../components/common/StateViews';
 
 export default function RowActions({ row, filterHidden, hasDraft, dead, noHistory, canManage, puedeCeroEnTodas, publishing, hidingIds, onOpenMotivo,
-    isBodegaRow,
+    isBodegaRow, compacta = false,
     onUnhide, onHide, onZeroOut, onResetToCalc, onOpenHistory, onDiscardDraft, onPublish, onZeroAllBranches }) {
 
     // ── En la hoja del teléfono esta celda cambia de forma ───────────────
@@ -117,8 +117,10 @@ export default function RowActions({ row, filterHidden, hasDraft, dead, noHistor
             onClick: () => onPublish([row.erp_product_id]), disabled: publishing },
     ].filter(Boolean);
     const allBtns      = [...pool, ...extraBtns];
-    const visibleBtns  = allBtns.length <= 3 ? allBtns : allBtns.slice(0, 2);
-    const dropdownBtns = allBtns.length <= 3 ? []      : allBtns.slice(2);
+    // `compacta`: no caben los rótulos sin cortar la tabla; van todas en «Más».
+    const aLaVista     = compacta ? 0 : allBtns.length <= 3 ? allBtns.length : 2;
+    const visibleBtns  = allBtns.slice(0, aLaVista);
+    const dropdownBtns = allBtns.slice(aLaVista);
 
     if (enHoja) {
         return (

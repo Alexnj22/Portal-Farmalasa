@@ -2,6 +2,7 @@
 // (`useMinMaxData`) y la app del teléfono necesitan contar igual: en qué estado
 // está un ajuste a mano, qué filas pasan los filtros, cuánto se lleva
 // «Descartar», por qué el cálculo se negó y qué decir al publicar.
+import { ERP_NAMES } from '../constants/erp';
 import { normXyz, hasDispatchRisk } from './minmaxTabla';
 
 /**
@@ -55,6 +56,9 @@ export const estadoAjuste = (r) => {
     return 'respetado';
 };
 
+/** Lo agregado de otras sucursales, mientras siga en borrador: publicado ya es uno más. */
+export const esPorAgregar = (r, ids) => r.draft_status === 'pending' && ids.has(r.erp_product_id);
+
 /**
  * ¿Pasa esta fila los filtros de la sala? Los ocultos sólo se ven con
  * `soloOcultos`; los de catálogo sin venta sólo con el filtro «sin datos» o una
@@ -63,10 +67,11 @@ export const estadoAjuste = (r) => {
 export function filaPasaFiltros(r, f = {}) {
     const {
         ocultos = new Set(), soloOcultos = false, soloSinDatos = false, soloBorradores = false, soloCambios = false,
-        riesgoDeDespacho = false, ajuste = 'all', abc = 'all', xyz = 'all', alerta = 'all', hayBusqueda = false,
+        riesgoDeDespacho = false, ajuste = 'all', abc = 'all', xyz = 'all', alerta = 'all', hayBusqueda = false, porAgregar = null,
     } = f;
     if (soloOcultos) return ocultos.has(r.erp_product_id);
     if (ocultos.has(r.erp_product_id)) return false;
+    if (porAgregar && !esPorAgregar(r, porAgregar)) return false;
     if (soloSinDatos && r.draft_status !== 'sparse_data') return false;
     if (soloBorradores && r.draft_status !== 'pending') return false;
     if (soloCambios && !(r.draft_status === 'pending' && (r.draft_min !== r.effective_min || r.draft_max !== r.effective_max))) return false;
@@ -81,6 +86,12 @@ export function filaPasaFiltros(r, f = {}) {
     if (alerta !== 'all' && r.alert_status !== alerta) return false;
     return true;
 }
+
+/** El nombre de la sucursal: las de siempre o una de las de más. */
+export const nombreDeSala = (erp, extras = []) => ERP_NAMES[erp] ?? extras.find((e) => e.erp === erp)?.nombre;
+
+/** El que se guarda en la bitácora y sale en los archivos. */
+export const nombreParaGuardar = (erp) => ERP_NAMES[erp] ?? `Sucursal ${erp}`;
 
 /**
  * Qué se lleva «Descartar»: `discard_stock_drafts` limpia los borradores Y las
@@ -102,6 +113,7 @@ export function motivoDeSaltoDelCalculo(res) {
     if (!res?.skipped) return null;
     if (res.reason === 'branch_has_pending_drafts') return 'Tiene borradores sin revisar. Publícalos o descártalos antes de recalcular.';
     if (res.reason === 'module_locked') return `Mín/Máx está en mantenimiento${res.locked_by ? ` por ${res.locked_by}` : ''}.`;
+    if (res.reason === 'sin_ventas_propias') return 'Esta sucursal no se recalcula. Revisa y publica sus borradores.';
     return 'No se recalculó.';
 }
 

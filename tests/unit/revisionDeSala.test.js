@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cuentaADescartar, estadoAjuste, filaPasaFiltros, mensajeDePublicacion, motivoDeSaltoDelCalculo } from '@nucleo/utils/revisionDeSala';
+import { cuentaADescartar, esPorAgregar, estadoAjuste, filaPasaFiltros, mensajeDePublicacion, motivoDeSaltoDelCalculo, nombreDeSala, nombreParaGuardar } from '@nucleo/utils/revisionDeSala';
 
 const fila = (x) => ({ erp_product_id: 1, draft_status: 'none', effective_min: 2, effective_max: 4, alert_status: 'ok', abc_class: 'A', demand_variability: 'stable', ...x });
 
@@ -39,5 +39,26 @@ describe('revisionDeSala', () => {
         expect(estadoAjuste(fila())).toBeNull();
         expect(estadoAjuste(fila({ _manual_at: '2026-10-01' }))).toBe('a_mano');
         expect(estadoAjuste(fila({ _manual_at: '2026-10-01', _manual_motivo: 'x', draft_status: 'pending', draft_min: 9, draft_max: 9 }))).toBe('en_conflicto');
+    });
+
+    it('«Por agregar» sólo deja los agregados que siguen en borrador', () => {
+        const ids = new Set([1, 2]);
+        const borrador = (id, x = {}) => fila({ erp_product_id: id, draft_status: 'pending', ...x });
+        expect(esPorAgregar(borrador(1), ids)).toBe(true);
+        expect(esPorAgregar(borrador(1, { draft_status: 'none' }), ids)).toBe(false);
+        expect([1, 2, 3].filter((id) => filaPasaFiltros(borrador(id), { porAgregar: ids, ocultos: new Set([2]) }))).toEqual([1]);
+        expect(filaPasaFiltros(borrador(3), { porAgregar: null })).toBe(true);
+    });
+
+    it('una sucursal de más usa su nombre y no se recalcula', () => {
+        expect(nombreDeSala(99, [{ erp: 99, nombre: 'Muestra' }])).toBe('Muestra');
+        expect(nombreDeSala(99)).toBeUndefined();
+        expect(nombreDeSala(6, [{ erp: 6, nombre: 'Otra' }])).toBe('Bodega');
+        expect(motivoDeSaltoDelCalculo({ skipped: true, reason: 'sin_ventas_propias' })).toMatch(/no se recalcula/);
+    });
+
+    it('lo que se guarda lleva el nombre conocido o el número', () => {
+        expect(nombreParaGuardar(2)).toBe('Salud 2');
+        expect(nombreParaGuardar(99)).toBe('Sucursal 99');
     });
 });

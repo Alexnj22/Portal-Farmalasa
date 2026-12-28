@@ -263,6 +263,7 @@
       "es_plantilla"
     ],
     "erp_sucursal_map": [
+      "en_pedidos",
       "es_bodega"
     ],
     "faltas_disciplinarias": [

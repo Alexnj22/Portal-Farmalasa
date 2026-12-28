@@ -10,7 +10,7 @@ import { useStaffStore as useStaff } from '../store/staffStore';
 import { useToastStore } from '../store/toastStore';
 import { smartFilter } from '../utils/searchUtils';
 import { hasDispatchRisk, parParaLaRegla } from '../utils/minmaxTabla';
-import { ERP_NAMES, ERP_ORDEN as ERP_ORDER } from '../constants/erp';
+import { ERP_ORDEN as ERP_ORDER } from '../constants/erp';
 import { ACCIONES_DEL_HISTORIAL_MINMAX, ALERTA_ETIQUETA, ESTADOS_DE_STOCK, ESTADOS_DE_AJUSTE } from '../constants/minmax';
 import { calcularMinMaxDeSala, calcularMinMaxDeTodasLasSalas, descartarBorradorDeFila, descartarBorradoresDeMinMax, effectiveMinMaxPair, fetchAjustesManuales, fetchAnalisisDeStock, fetchAuditLogsForProduct, fetchCostoEstimadoDelBorrador, fetchEmployeeByEmail, fetchEmployeesBasic, fetchResumenDeCostoDelInventario, fetchResumenDelProductoPorSala, fetchStockConfig, fetchStockParams, fetchStockParamsUpdates, ponerEnCeroProductoEnTodasLasSalas, publicarMinMax, updateStockParams, updateStockParamsBulk, upsertStockParams, upsertStockParamsBulk, upsertStockParamsReturning } from '../data/stockParams';
 import { fetchSolicitudesDeProducto } from '../data/minmaxRequests';
@@ -42,12 +42,26 @@ const warnIfOutrageous = (field, numVal, row) => {
 
 // `estadoAjuste` y el filtro de la sala viven en el núcleo (`revisionDeSala`):
 // la app del teléfono revisa la sala con las mismas reglas.
-import { estadoAjuste, filaPasaFiltros, cuentaADescartar, motivoDeSaltoDelCalculo, mensajeDePublicacion, ordenarFilasDeMinMax, filasParaOcultar } from '../utils/revisionDeSala';
+import { estadoAjuste, filaPasaFiltros, cuentaADescartar, motivoDeSaltoDelCalculo, mensajeDePublicacion, nombreDeSala, nombreParaGuardar, ordenarFilasDeMinMax, filasParaOcultar } from '../utils/revisionDeSala';
 import { visibilidad } from '@plataforma/cicloDeVida';
 export { estadoAjuste };
 
-export function useMinMaxData({ searchTerm = '', lockedErpId }) {
+const SIN_EXTRAS = [];
+const SIN_MARCAS = new Set();
+
+export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRAS }) {
     const [selectedErp,  setSelectedErp]  = useState(lockedErpId ?? 5);
+    const nombreDe = useCallback((erp) => nombreDeSala(erp, extras), [extras]);
+    const nombreDeRef = useRef(nombreDe);
+    useEffect(() => { nombreDeRef.current = nombreDe; }, [nombreDe]);
+    // Una sucursal fuera de pedidos: no se recalcula ni suma a Bodega.
+    const extra = extras.find((e) => e.erp === selectedErp) || null;
+    const porAgregar = useMemo(() => new Set(extra?.por_agregar || []), [extra]);
+    const [filterAgregar, setFilterAgregar] = useState(false);
+    // Las filas marcadas para quitarlas juntas.
+    const [marcadas, setMarcadas] = useState(SIN_MARCAS);
+    const marcar = useCallback((id) => setMarcadas((prev) => { const n = new Set(prev); if (!n.delete(id)) n.add(id); return n; }), []);
+    const desmarcar = useCallback(() => setMarcadas(SIN_MARCAS), []);
 
     useEffect(() => { if (lockedErpId) setSelectedErp(lockedErpId); }, [lockedErpId]);
     const [filterAbc,    setFilterAbc]    = useState('all');
@@ -95,7 +109,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
     const [discardRowConfirm, setDiscardRowConfirm] = useState({ open: false, row: null });
     const [zeroOutConfirm,  setZeroOutConfirm]  = useState({ open: false, row: null, pendingCell: null, pendingPair: null });
     const [discardingAll,  setDiscardingAll]  = useState(false);
-    const [hideFilteredConfirm, setHideFilteredConfirm] = useState(false);
+    const [hideFilteredConfirm, setHideFilteredConfirm] = useState(/** @type {boolean | 'marcadas'} */ (false));
     const [hidingFiltered,      setHidingFiltered]      = useState(false);
     const [analysisConfig, setAnalysisConfig] = useState({ analysis_days: 180, approaching_pct: 20 });
     const analysisConfigRef = useRef({ analysis_days: 180, approaching_pct: 20 });
@@ -218,13 +232,16 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         } catch (e) {
             // Y sin filas: al cambiar de sucursal quedaban las de la anterior.
             if (rid === loadRef.current) { setNoCargo(true); setData([]); setCostSummary(null); setDraftCost(null); }
-            if (rid === loadRef.current) useToastStore.getState().showToast(ERP_NAMES[erpId] ?? 'MinMax', mensajeAmigable(e), 'error');
+            if (rid === loadRef.current) useToastStore.getState().showToast(nombreDeRef.current(erpId) ?? 'Mín/Máx', mensajeAmigable(e), 'error');
         } finally {
             if (rid === loadRef.current) setLoading(false);
         }
     }, []);
 
-    useEffect(() => { loadData(selectedErp); setFilterChangesOnly(false); setFilterDraft(false); setFilterSparse(false); }, [selectedErp, loadData]);
+    // Lo marcado que un filtro dejó fuera no se ve: no se puede quitar a ciegas.
+    useEffect(() => { setMarcadas(SIN_MARCAS); }, [filterAbc, filterXyz, filterAlert, filterDraft, filterSparse, filterChangesOnly,
+        filterHidden, filterAgregar, filterAjuste, filterDispatchRisk, searchTerm]);
+    useEffect(() => { loadData(selectedErp); setFilterChangesOnly(false); setFilterDraft(false); setFilterSparse(false); setFilterAgregar(false); setMarcadas(SIN_MARCAS); }, [selectedErp, loadData]);
 
     // Sync de bodega: actualización quirúrgica de la fila inline cuando otro
     // usuario/el trigger escribe bodega. No recarga toda la tabla — solo
@@ -311,13 +328,13 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             if (salto) {
                 setConfigChanged(true);  // la configuración nueva sigue sin aplicarse
                 if (res.reason === 'branch_has_pending_drafts') setDescartarYCalcular(true);
-                else useToastStore.getState().showToast(ERP_NAMES[selectedErp], salto, 'error');
+                else useToastStore.getState().showToast(nombreDe(selectedErp), salto, 'error');
                 return;
             }
-            useToastStore.getState().showToast(ERP_NAMES[selectedErp], `${(/** @type {{ rows?: number } | null} */ (res)?.rows ?? 0).toLocaleString('es-SV')} borradores generados`, 'success');
+            useToastStore.getState().showToast(nombreDe(selectedErp), `${(/** @type {{ rows?: number } | null} */ (res)?.rows ?? 0).toLocaleString('es-SV')} borradores generados`, 'success');
             await loadData(selectedErp);
             if (wasPublished) { setFilterChangesOnly(true); setFilterDraft(false); }
-        } catch (e) { useToastStore.getState().showToast(ERP_NAMES[selectedErp], fmtCalcError(e), 'error'); }
+        } catch (e) { useToastStore.getState().showToast(nombreDe(selectedErp), fmtCalcError(e), 'error'); }
         finally { setCalculating(false); }
     };
 
@@ -330,11 +347,11 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         const { data: count, error: e } = await descartarBorradoresDeMinMax({ p_erp_sucursal_id: selectedErp });
         if (e) {
             setCalculating(false);
-            useToastStore.getState().showToast(ERP_NAMES[selectedErp], `Error al descartar: ${mensajeAmigable(e)}`, 'error');
+            useToastStore.getState().showToast(nombreDe(selectedErp), `Error al descartar: ${mensajeAmigable(e)}`, 'error');
             return;
         }
         useStaff.getState().appendAuditLog('MINMAX_DISCARD_ALL', String(selectedErp), {
-            sucursal: ERP_NAMES[selectedErp], count, motivo: 'recalcular',
+            sucursal: nombreParaGuardar(selectedErp), sucursal_id: selectedErp, count, motivo: 'recalcular',
         });
         await handleRecalcular();
     };
@@ -345,10 +362,10 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         const ids = ERP_ORDER.filter(id => id !== 6); // Bodega se actualiza sola vía trigger + publish_stock_params
         // El recorrido sala por sala: núcleo, el mismo que usa la app.
         const r = await calcularMinMaxDeTodasLasSalas(ids,
-            (current, total, id) => setCalcProgress({ current, total, name: ERP_NAMES[id] }));
+            (current, total, id) => setCalcProgress({ current, total, name: nombreDe(id) }));
         const totalRows = r.filas;
-        const failed = r.fallidas.map(id => ERP_NAMES[id]);
-        const saltadas = r.saltadas.map(id => ERP_NAMES[id]);
+        const failed = r.fallidas.map(id => nombreDe(id));
+        const saltadas = r.saltadas.map(id => nombreDe(id));
         setCalcProgress(null);
         if (failed.length > 0 || saltadas.length > 0) {
             const partes = [];
@@ -769,7 +786,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         const { data: count, error: e } = await descartarBorradoresDeMinMax({ p_erp_sucursal_id: selectedErp });
         setDiscardingAll(false);
         setDiscardConfirm(false);
-        if (e) { useToastStore.getState().showToast(ERP_NAMES[selectedErp], `Error al descartar: ${mensajeAmigable(e)}`, 'error'); return; }
+        if (e) { useToastStore.getState().showToast(nombreDe(selectedErp), `Error al descartar: ${mensajeAmigable(e)}`, 'error'); return; }
         const total = count ?? 0;
         // El desglose sólo se afirma si CUADRA con lo que el servidor dice haber
         // tocado. Si no cuadra —otra sesión publicó en el medio, un recálculo
@@ -777,18 +794,18 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         // sería la misma sorpresa con más palabras.
         const cuadra = aDescartar.total === total && aDescartar.sinDatos > 0;
         useToastStore.getState().showToast(
-            ERP_NAMES[selectedErp],
+            nombreDe(selectedErp),
             cuadra
                 ? `Se descartaron ${aDescartar.borradores.toLocaleString('es-SV')} borradores · y ${aDescartar.sinDatos.toLocaleString('es-SV')} productos sin ventas para calcular, que vuelven solos`
                 : `Se descartaron ${total.toLocaleString('es-SV')} borradores`,
             cuadra ? 'info' : 'success',
         );
         useStaff.getState().appendAuditLog('MINMAX_DISCARD_ALL', String(selectedErp), {
-            sucursal: ERP_NAMES[selectedErp], count,
+            sucursal: nombreParaGuardar(selectedErp), sucursal_id: selectedErp, count,
             borradores: aDescartar.borradores, sin_datos: aDescartar.sinDatos,
         });
         await loadData(selectedErp);
-    }, [selectedErp, loadData, aDescartar]);
+    }, [selectedErp, loadData, aDescartar, nombreDe]);
 
 
     const openHistory = useCallback(async (row) => {
@@ -948,7 +965,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             const { data: res, error: e } = await publicarMinMax(rpcParams);
             if (e) throw e;
             useStaff.getState().appendAuditLog('MINMAX_PUBLISH', String(selectedErp), {
-                sucursal: ERP_NAMES[selectedErp],
+                sucursal: nombreParaGuardar(selectedErp),
                 sucursal_id: selectedErp,
                 published_by: user?.email ?? null,
                 published_count: res?.published,
@@ -961,10 +978,10 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             // Qué quedó quieto se DICE, y de quién fue la decisión: núcleo
             // (`mensajeDePublicacion`), el mismo texto que la app.
             const m = mensajeDePublicacion(res, dejadasAparte);
-            useToastStore.getState().showToast(ERP_NAMES[selectedErp], m.texto, m.aviso ? 'info' : 'success');
+            useToastStore.getState().showToast(nombreDe(selectedErp), m.texto, m.aviso ? 'info' : 'success');
         } catch (e) { useToastStore.getState().showToast('Error al publicar', mensajeAmigable(e), 'error'); }
         finally { setPublishing(false); }
-    }, [selectedErp, loadData]);
+    }, [selectedErp, loadData, nombreDe]);
 
     const startDeferredPublish = useCallback((ids, count, dejadasAparte = 0) => {
         setPublishConfirm({
@@ -987,12 +1004,12 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
     }, [handlePublish]);
 
     // ── Derived ──────────────────────────────────────────────────────────────
-    const hasActiveFilter = filterAbc !== 'all' || filterXyz !== 'all' || filterAlert !== 'all' || searchTerm !== '';
+    const hasActiveFilter = filterAbc !== 'all' || filterXyz !== 'all' || filterAlert !== 'all' || searchTerm !== '' || filterAgregar;
     const hasAnyFilter    = hasActiveFilter || filterDraft || filterSparse || filterChangesOnly || filterDispatchRisk || filterAjuste !== 'all';
     const clearAllFilters = useCallback(() => {
         setFilterAbc('all'); setFilterXyz('all'); setFilterAlert('all');
         setFilterDraft(false); setFilterSparse(false); setFilterChangesOnly(false); setFilterDispatchRisk(false);
-        setFilterAjuste('all');
+        setFilterAjuste('all'); setFilterAgregar(false);
     }, []);
     const isBodega      = selectedErp === 6;
     const neverCalc     = data.length > 0 && data.filter(d => !d.is_catalog_only).every(d => d.is_dead_stock || d.alert_status === 'no_data');
@@ -1003,9 +1020,10 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             ocultos: hiddenIds, soloOcultos: filterHidden, soloSinDatos: filterSparse, soloBorradores: filterDraft,
             soloCambios: filterChangesOnly, riesgoDeDespacho: filterDispatchRisk, ajuste: filterAjuste,
             abc: filterAbc, xyz: filterXyz, alerta: filterAlert, hayBusqueda: !!searchTerm,
+            porAgregar: filterAgregar ? porAgregar : null,
         };
         return data.filter(r => filaPasaFiltros(r, f));
-    }, [data, filterAbc, filterXyz, filterAlert, searchTerm, filterDraft, filterSparse, filterChangesOnly, filterDispatchRisk, filterAjuste, hiddenIds, filterHidden]);
+    }, [data, filterAbc, filterXyz, filterAlert, searchTerm, filterDraft, filterSparse, filterChangesOnly, filterDispatchRisk, filterAjuste, hiddenIds, filterHidden, filterAgregar, porAgregar]);
 
     const { filtered, isSearchFuzzy, searchHiddenByFilter } = useMemo(() => {
         if (!searchTerm) return { filtered: filteredBase, isSearchFuzzy: false, searchHiddenByFilter: false };
@@ -1027,11 +1045,13 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
 
     // 7A.6: bulk-hide de todo lo filtrado — botón en la toolbar con
     // ConfirmModal (mismo patrón que "Descartar"), ver hideFilteredConfirm.
+    const idsAOcultar = useMemo(() => hideFilteredConfirm === 'marcadas' ? [...marcadas] : filtered.map(r => r.erp_product_id),
+        [hideFilteredConfirm, marcadas, filtered]);
     const hideFiltered = useCallback(async () => {
-        if (!filtered.length) return;
+        const ids = idsAOcultar;
+        if (!ids.length) return;
         setHidingFiltered(true);
         try {
-            const ids = filtered.map(r => r.erp_product_id);
             // upsert en vez de update para que dead-stock products (sin fila en product_stock_params) también queden ocultos
             //
             // Oculto queda en -/- PUBLICADO, no en un borrador de 0/0. El borrador
@@ -1047,21 +1067,23 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
                 ids.includes(r.erp_product_id) && r._erp_sucursal_id === selectedErp
                     ? { ...r, is_hidden: true, min_units: null, max_units: null, draft_min: null, draft_max: null, draft_status: 'none' } : r
             ));
+            setMarcadas(SIN_MARCAS);
             useStaff.getState().appendAuditLog('MINMAX_HIDE_FILTERED', 'batch', { count: ids.length, sucursal_id: selectedErp });
-            useToastStore.getState().showToast(ERP_NAMES[selectedErp], `Ocultó ${ids.length} producto${ids.length !== 1 ? 's' : ''}`, 'success');
+            useToastStore.getState().showToast(nombreDe(selectedErp), `Ocultó ${ids.length} producto${ids.length !== 1 ? 's' : ''}`, 'success');
         } catch (e) {
             useToastStore.getState().showToast('Error al ocultar', mensajeAmigable(e), 'error');
         } finally {
             setHidingFiltered(false);
             setHideFilteredConfirm(false);
         }
-    }, [filtered, selectedErp]);
+    }, [idsAOcultar, selectedErp, nombreDe]);
     const filterLabel = useMemo(() => {
+        if (filterAgregar && filterAbc === 'all' && filterXyz === 'all' && filterAlert === 'all' && !searchTerm) return 'Por agregar';
         if (filterAbc !== 'all' && filterXyz === 'all' && filterAlert === 'all' && !searchTerm) return `Clase ${filterAbc}`;
         if (filterAlert !== 'all' && filterAbc === 'all' && filterXyz === 'all' && !searchTerm) return ALERTA_ETIQUETA[filterAlert] ?? filterAlert;
         if (searchTerm && filterAbc === 'all' && filterXyz === 'all' && filterAlert === 'all') return `"${searchTerm}"`;
         return 'Filtrados';
-    }, [filterAbc, filterXyz, filterAlert, searchTerm]);
+    }, [filterAbc, filterXyz, filterAlert, searchTerm, filterAgregar]);
 
     const handleSort = useCallback((key) => {
         setSortBy(prev => {
@@ -1077,9 +1099,9 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
 
     const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
     const pageRows   = sorted.slice((page - 1) * pageSize, page * pageSize);
-    useEffect(() => { setPage(1); }, [filterAbc, filterXyz, filterAlert, searchTerm, sortBy, sortDir, selectedErp, filterDraft, filterSparse, filterDispatchRisk, filterAjuste, filterHidden]);
+    useEffect(() => { setPage(1); }, [filterAbc, filterXyz, filterAlert, searchTerm, sortBy, sortDir, selectedErp, filterDraft, filterSparse, filterDispatchRisk, filterAjuste, filterHidden, filterAgregar]);
 
-    const erpOptions = ERP_ORDER.map(id => ({ value: String(id), label: ERP_NAMES[id] }));
+    const erpOptions = [...ERP_ORDER, ...extras.map(e => e.erp)].map(id => ({ value: String(id), label: nombreDe(id) }));
 
     // `hideBelow` es la estrategia del portal para pantallas angostas (§32): la
     // tabla no se reflowea a tarjetas, deja caer columnas. Estas seis no
@@ -1149,9 +1171,9 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         if (cancelled) return;
         // Un tooltip vacío por error se lee como "no hay nada pendiente".
         if (branchesErr) console.error('[minmax] get_product_branch_summary', branchesErr.message);
-        const pending = (branches || []).filter(b => b.erp_sucursal_id !== 6 && b.draft_status === 'pending');
+        const pending = (branches || []).filter(b => b.erp_sucursal_id !== 6 && b.draft_status === 'pending' && !extras.some(e => e.erp === b.erp_sucursal_id));
         setBodegaTooltip({ productId, pending, rect });
-    }, [bodegaTooltip]);
+    }, [bodegaTooltip, extras]);
 
     const closeBodegaTooltip = useCallback(() => {
         tooltipCancelRef.current?.();
@@ -1187,6 +1209,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         hidingIds, setHidingIds,
         filterChangesOnly, setFilterChangesOnly,
         filterHidden, setFilterHidden,
+        extra, nombreDe, porAgregar, filterAgregar, setFilterAgregar, marcadas, marcar, desmarcar, idsAOcultar,
         hiddenIds, setHiddenIds,
         skipBlurSave,
         publishConfirm, setPublishConfirm,

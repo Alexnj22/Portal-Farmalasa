@@ -9366,6 +9366,31 @@
   "creditos_pagado_sin_abonar": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "erp_ocultas_para_mi": {
+   "area": "minmax",
+   "por": "manual",
+   "manual": true
+  },
+  "erp_sin_pedidos": {
+   "area": "minmax",
+   "por": "manual",
+   "manual": true
+  },
+  "minmax_borradores_del_historico": {
+   "area": "minmax",
+   "por": "manual",
+   "manual": true
+  },
+  "minmax_salas_extra": {
+   "area": "minmax",
+   "por": "manual",
+   "manual": true
+  },
+  "trg_historico_minmax_a_borradores": {
+   "area": "minmax",
+   "por": "manual",
+   "manual": true
   }
  }
 }

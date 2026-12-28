@@ -563,6 +563,9 @@ const post = [...versiones.keys()].filter(v => v !== BASELINE).sort();
 console.log(`\n  ${DIR}/: baseline + ${post.length} migración(es) post-baseline`);
 console.log(`  ${LEGACY}/: ${(sqls(LEGACY) ?? []).length} archivo(s) de historia pre-baseline`);
 
+// Aplicadas cuyo archivo falta subir. Declararlas no las perdona: el cruce falla igual.
+const ARCHIVO_PENDIENTE = { 20261228154939: 'archivo pendiente' };
+
 // ── 6. Cruce contra el registro de prod (--remote) ──────────────────────────────
 let cruceHecho = false;
 if (process.argv.includes('--remote')) {
@@ -633,6 +636,7 @@ if (process.argv.includes('--remote')) {
 
     for (const [version, name] of remotas) {
       if (!versiones.has(version)) {
+        if (ARCHIVO_PENDIENTE[version]) { err(`${version}: ${ARCHIVO_PENDIENTE[version]}`, []); continue; }
         err(`Aplicada en prod y sin archivo local: ${version}_${name}`,
           ['Ésta es la deriva original: `apply_migration` escribió en el servidor y el',
            'archivo nunca se guardó. Recuperable — el SQL está en la columna `statements`:',

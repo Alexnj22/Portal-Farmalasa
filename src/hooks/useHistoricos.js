@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { leerHistoricos } from '../data/historico';
+import { leerHistoricos, leerSalasExtraDeMinMax } from '../data/historico';
 
 const NINGUNA = [];
 
@@ -24,4 +24,21 @@ export function useHistoricos(elegida, puede) {
     const opciones = useMemo(() => historicos.map((s) => ({ value: String(s.id), label: s.nombre })), [historicos]);
     const historica = elegida ? historicos.find((s) => String(s.id) === String(elegida)) || null : null;
     return { opciones, historica };
+}
+
+/** Las sucursales de más que se revisan en Mín/Máx. Quién las ve lo decide la base. */
+export function useSalasExtraDeMinMax(puede) {
+    const [lista, setLista] = useState(NINGUNA);
+
+    useEffect(() => {
+        if (!puede) return undefined;
+        let vivo = true;
+        leerSalasExtraDeMinMax().then(({ data, error }) => {
+            if (error) console.error('No se pudieron leer las otras sucursales:', error.message);
+            else if (vivo) setLista(data || NINGUNA);
+        });
+        return () => { vivo = false; };
+    }, [puede]);
+
+    return puede ? lista : NINGUNA;
 }

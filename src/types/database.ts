@@ -20600,6 +20600,7 @@ export type Database = {
         Row: {
           branch_id: number
           codigo: string
+          en_pedidos: boolean
           erp_sucursal_id: number
           es_bodega: boolean
           inv_ubicaciones: Json | null
@@ -20610,6 +20611,7 @@ export type Database = {
         Insert: {
           branch_id: number
           codigo: string
+          en_pedidos?: boolean
           erp_sucursal_id: number
           es_bodega?: boolean
           inv_ubicaciones?: Json | null
@@ -20619,6 +20621,7 @@ export type Database = {
         Update: {
           branch_id?: number
           codigo?: string
+          en_pedidos?: boolean
           erp_sucursal_id?: number
           es_bodega?: boolean
           inv_ubicaciones?: Json | null
@@ -45585,6 +45588,11 @@ export type Database = {
         }[]
       }
       erp_conectado: { Args: { p_circuito: string }; Returns: boolean }
+      erp_ocultas_para_mi: {
+        Args: Record<PropertyKey, never>
+        Returns: number[]
+      }
+      erp_sin_pedidos: { Args: Record<PropertyKey, never>; Returns: number[] }
       error_en_claro: { Args: { p_mensaje: string }; Returns: string }
       error_es_de_accion: { Args: { p_mensaje: string }; Returns: boolean }
       error_es_de_pantalla: { Args: { p_mensaje: string }; Returns: boolean }
@@ -48109,10 +48117,9 @@ export type Database = {
         Args: { p_id: number; p_lineas: number[] }
         Returns: number
       }
-      inventario_inicial_dirige: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
+      inventario_inicial_dirige:
+        | { Args: Record<PropertyKey, never>; Returns: boolean }
+        | { Args: { p_id: number }; Returns: boolean }
       inventario_inicial_mios: {
         Args: Record<PropertyKey, never>
         Returns: number[]
@@ -49167,6 +49174,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      minmax_borradores_del_historico: {
+        Args: { p_productos?: number[] }
+        Returns: Json
+      }
       minmax_eff_max: {
         Args: {
           p_base_max: number
@@ -49189,6 +49200,7 @@ export type Database = {
         Args: { p_base: number; p_manual: number }
         Returns: number
       }
+      minmax_salas_extra: { Args: Record<PropertyKey, never>; Returns: Json }
       mis_avisos_fijos: { Args: Record<PropertyKey, never>; Returns: Json }
       mis_permisos_heredados: {
         Args: Record<PropertyKey, never>

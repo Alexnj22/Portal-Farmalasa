@@ -10,7 +10,7 @@ import { AnimatePresence, m as motion } from 'framer-motion';
 import {
     RefreshCw, AlertTriangle, Building2, Package, X, Download,
     CheckCircle2, Check, Info, RotateCcw, ChevronRight, History,
-    TrendingUp, TrendingDown, Layers, Settings2, Save, Clock, XCircle, Eye, BarChart2, FlaskConical, Search, MoreHorizontal, Filter,
+    TrendingUp, TrendingDown, Layers, Settings2, Save, Clock, XCircle, Eye, EyeOff, BarChart2, FlaskConical, Search, MoreHorizontal, Filter,
 } from 'lucide-react';
 import LiquidSelect from '../../components/common/LiquidSelect';
 import { dialogoDiferido } from '@nucleo/utils/dialogoDiferido';
@@ -31,7 +31,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { csvDeMinMax } from '@nucleo/utils/csvMinMax';
 import { normXyz, sortedPres, smallestPres, formatUnits, formatDominant, hasDispatchRisk } from '@nucleo/utils/minmaxTabla';
-import { ERP_NAMES, ERP_ORDER, ALERT, STAT_CFGS, VISIBLE_STAT_KEYS, AJUSTE_CFGS, MOTIVO_AJUSTE } from './tabminmax/constants';
+import { ERP_ORDER, ALERT, STAT_CFGS, VISIBLE_STAT_KEYS, AJUSTE_CFGS, MOTIVO_AJUSTE } from './tabminmax/constants';
 import CoverageBar from './tabminmax/CoverageBar';
 import StockBar from './tabminmax/StockBar';
 import AbcXyzBadge from './tabminmax/AbcXyzBadge';
@@ -41,6 +41,7 @@ import CostCards from './tabminmax/CostCards';
 import DraftCostCard from './tabminmax/DraftCostCard';
 import AbcXyzMatrix from './tabminmax/AbcXyzMatrix';
 import RowActions from './tabminmax/RowActions';
+import useMediaQuery from '../../plataforma/useMediaQuery';
 import ExpandedPanel from './tabminmax/ExpandedPanel';
 import ExpedienteMovil from '../../components/common/ExpedienteMovil';
 import { useExpedienteMovil } from '../../components/common/usarExpediente';
@@ -49,6 +50,8 @@ import LabsPanel from './tabminmax/LabsPanel';
 import BorradoresRanura from './tabminmax/BorradoresRanura';
 import { fetchProveedorPrincipal, fetchStockNetoPorSala, ocultarProductoMinMax } from '@nucleo/data/stockParams';
 import { useMinMaxData, estadoAjuste } from '@nucleo/hooks/useMinMaxData';
+import { esPorAgregar, nombreParaGuardar } from '@nucleo/utils/revisionDeSala';
+import Checkbox from '../../components/common/Checkbox';
 import PortalInput from '../../components/common/PortalInput';
 import { clickable } from '@nucleo/utils/clickable';
 import { hora12 } from '@nucleo/utils/hora';
@@ -141,7 +144,8 @@ const validateEditForRow = (edit, row) => {
 
 // netStockMap: { erp_product_id → net_sucursal_stock } fetched before calling
 // El contenido sale del núcleo (`csvDeMinMax`), el mismo que exporta el teléfono.
-function exportCsv(rows, name, sucursalName, isBodega = false, netStockMap = {}, supplierMap = {}) {
+function exportCsv(rows, erp, isBodega = false, netStockMap = {}, supplierMap = {}) {
+    const sucursalName = nombreParaGuardar(erp);
     const SEP = ';';
     const { headers: h, filas } = csvDeMinMax(rows, sucursalName, isBodega, netStockMap, supplierMap);
     const sorted = filas;
@@ -151,10 +155,10 @@ function exportCsv(rows, name, sucursalName, isBodega = false, netStockMap = {},
 
     // BOM + semicolon-separated + CRLF for Excel compatibility (Spanish locale)
     const blob = new Blob(['﻿' + [h.join(SEP), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    descargarArchivo(blob, `minmax_${name}_${hoySV()}.csv`);
+    descargarArchivo(blob, `minmax_${sucursalName}_${hoySV()}.csv`);
     // Esta función es una SOMBRA del `exportCsv` canónico —mismo nombre, otra
     // firma— así que no hereda su registro de egreso y hay que anotarlo acá.
-    registrarEgreso('minmax', { formato: 'csv', filas: sorted.length, detalle: { sucursal: sucursalName, bodega: isBodega } });
+    registrarEgreso('minmax', { formato: 'csv', filas: sorted.length, detalle: { sucursal: sucursalName, sucursal_id: erp, bodega: isBodega } });
 }
 
 // ─── ABC × XYZ Matrix ────────────────────────────────────────────────────────
@@ -233,7 +237,7 @@ const CLAVE_HISTORICO = 'h:';
 // Bloque 6.C (continuación): el estado/fetch de este componente vive en el
 // hook useMinMaxData (./tabminmax/useMinMaxData.js) — mismos nombres, misma
 // lógica, extracción mecánica. Este archivo queda solo con el JSX.
-export default function TabMinMax({ searchTerm = '', config, onConfigChange, onRecargarConfig, lockedErpId, historicos = SIN_HISTORICOS, onHistorico }) {
+export default function TabMinMax({ searchTerm = '', config, onConfigChange, onRecargarConfig, lockedErpId, historicos = SIN_HISTORICOS, extras = SIN_HISTORICOS, onHistorico }) {
     const cycleDays = config?.cycle_days ?? 45;
 
     const { hasPermission, getScope } = useAuth();
@@ -288,6 +292,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
         hidingIds, setHidingIds,
         filterChangesOnly, setFilterChangesOnly,
         filterHidden, setFilterHidden,
+        extra, nombreDe, porAgregar, filterAgregar, setFilterAgregar, marcadas, marcar, desmarcar, idsAOcultar,
         hiddenIds, setHiddenIds,
         skipBlurSave,
         publishConfirm, setPublishConfirm,
@@ -343,7 +348,11 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
         openBodegaEdit,
         openBodegaTooltip,
         closeBodegaTooltip,
-    } = useMinMaxData({ searchTerm, lockedErpId });
+    } = useMinMaxData({ searchTerm, lockedErpId, extras });
+
+    const angosto = useMediaQuery('(max-width: 1279.98px)');
+    // Mientras nada esté publicado, «BORRADOR» saldría en todas las filas.
+    const todoEnBorrador = !!extra && !data.some(r => Number(r.pub_max) > 0);
 
     // El panel del producto vive en un `<tr colSpan>` hermano, que en el
     // teléfono no se pinta: `DataTable` ahí dibuja fichas. Va al expediente.
@@ -377,8 +386,11 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
         setFilterDispatchRisk(false);
         setFilterAjuste('all');
         setFilterHidden(false);
+        setFilterAgregar(false);
         setPage(1);
     };
+
+    const agregarCount = extra ? data.filter(r => !hiddenIds.has(r.erp_product_id) && esPorAgregar(r, porAgregar)).length : 0;
 
     // Cada opción lleva su conteo, que es el dato por el que se elige: "261
     // excesos" pesa distinto que "2 excesos". Las que dan cero no se listan.
@@ -387,6 +399,8 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
             .map(cfg => ({ value: cfg.key, label: `${loading ? '–' : stats[cfg.key]} ${cfg.label}` })),
         ...(hasPublishedData && criticalACount > 0 && !loading
             ? [{ value: 'criticoA', label: `${criticalACount} Crítico A` }] : []),
+        ...(agregarCount > 0 && !loading
+            ? [{ value: 'agregar', label: `${agregarCount} Por agregar` }] : []),
         ...(sparseCount > 0 && !loading
             ? [{ value: 'sparse', label: `${sparseCount} Poca venta` }] : []),
         ...(!isBodega && dispatchRiskCount > 0 && !loading
@@ -411,6 +425,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
     // vez de recortarlas, así que manda sobre lo demás.
     const estadoSel = filterHidden ? 'ocultos'
         : filterAjuste !== 'all' ? `ajuste:${filterAjuste}`
+        : filterAgregar ? 'agregar'
         : filterSparse ? 'sparse'
         : filterDispatchRisk ? 'riesgo'
         : filterAlert !== 'all' ? filterAlert
@@ -420,6 +435,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
     const setEstadoSel = v => {
         limpiarEstado();
         if (v === 'criticoA') setFilterAbc('A');
+        else if (v === 'agregar') setFilterAgregar(true);
         else if (v === 'sparse') setFilterSparse(true);
         else if (v === 'riesgo') setFilterDispatchRisk(true);
         else if (v === 'ocultos') setFilterHidden(true);
@@ -448,11 +464,15 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                 nsResults.forEach(r => { if (r.data) r.data.forEach(row => { netStockMap[row.erp_product_id] = row.net_stock; }); });
                                 spResults.forEach(r => { if (r.data) r.data.forEach(row => { supplierMap[row.erp_product_id] = row.proveedor; }); });
                             }
-                            exportCsv(filtered, ERP_NAMES[selectedErp], ERP_NAMES[selectedErp], isBodega, netStockMap, supplierMap);
+                            exportCsv(filtered, selectedErp, isBodega, netStockMap, supplierMap);
                             };
 
     const accionesMinMax = [
-        ...(isBodega ? [] : [{
+        ...(extra && historicos.some(h => h.value === String(extra.branch_id)) ? [{
+            key: 'historico', icon: History, label: 'Ver el histórico', rotulo: 'Histórico', soloIcono: true,
+            onClick: () => onHistorico(String(extra.branch_id)),
+        }] : []),
+        ...(isBodega || extra ? [] : [{
             key: 'calcular', icon: RefreshCw, variant: 'primary',
             // El progreso vive en el rótulo: al recalcular TODAS las sucursales
             // esto dice por cuál va ("Bayer 3/7"), que es la única señal de que
@@ -553,7 +573,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                         activeCount={[
                             filterAbc !== 'all', filterXyz !== 'all', filterAlert !== 'all',
                             filterSparse, filterDispatchRisk, filterHidden,
-                            filterDraft, filterChangesOnly,
+                            filterDraft, filterChangesOnly, filterAgregar,
                         ].filter(Boolean).length}
                         acciones={accionesMinMax}
                     >
@@ -562,7 +582,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                 <FilterBar.Sucursal
                                     value={String(selectedErp)}
                                     onChange={v => { if (String(v).startsWith(CLAVE_HISTORICO)) { onHistorico(v.slice(CLAVE_HISTORICO.length)); return; } if (v) { setSelectedErp(Number(v)); setFilterAbc('all'); setFilterXyz('all'); setFilterAlert('all'); setSortBy('laboratorio'); setSortDir('asc'); setFilterDraft(false); setFilterHidden(false); } }}
-                                    options={[...erpOptions, ...historicos.map(h => ({ value: CLAVE_HISTORICO + h.value, label: h.label }))]}
+                                    options={[...erpOptions, ...historicos.filter(h => !extras.some(e => String(e.branch_id) === h.value)).map(h => ({ value: CLAVE_HISTORICO + h.value, label: h.label }))]}
                                 />
                             </FilterBar.Section>
                         )}
@@ -656,7 +676,8 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                     filteredDraftIds={filteredDraftIds}
                                     onOcultarFiltrados={() => setHideFilteredConfirm(true)}
                                     ocultando={hidingFiltered}
-                                    onDescartar={() => setDiscardConfirm(true)}
+                                    // Sin recálculo, lo descartado no vuelve.
+                                    onDescartar={extra ? null : () => setDiscardConfirm(true)}
                                     descartando={discardingAll}
                                     onPublicar={requestPublish}
                                     publicando={publishing}
@@ -667,7 +688,20 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                 </div>
             </div>
 
-            {configChanged && !calculating && (
+            {extra && !loading && (
+                <Notice variant="info">El Mín/Máx de esta sucursal no suma a Bodega ni se recalcula, y no se le generan pedidos.</Notice>
+            )}
+
+            {/* Se queda a la vista al bajar: se marca más abajo de donde se quita. */}
+            {extra && canManage && marcadas.size > 0 && (
+                <div data-surface="card" className="sticky top-[6.5rem] z-tabs flex items-center gap-3 px-4 py-2 text-body-sm font-medium">
+                    <span className="flex-1">{marcadas.size === 1 ? '1 producto marcado' : `${marcadas.size} productos marcados`}</span>
+                    <Button variant="ghost" onClick={desmarcar}>Desmarcar</Button>
+                    <Button variant="destructive" icon={EyeOff} disabled={loading || hidingFiltered} onClick={() => setHideFilteredConfirm('marcadas')}>{`Quitar ${marcadas.size}`}</Button>
+                </div>
+            )}
+
+            {configChanged && !calculating && !extra && (
                 <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-chart-1/10 border border-chart-1/30 text-body-sm text-chart-1-text font-medium">
                     <Settings2 size={13} className="shrink-0 text-chart-1-text" />
                     <span className="flex-1">Configuración guardada. Recalcula para que se apliquen los cambios.</span>
@@ -681,13 +715,14 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                 <div data-surface="card" className={glass}>
                     <EmptyState
                         icon={Package}
-                        title={`Sin datos para ${ERP_NAMES[selectedErp]}`}
+                        title={`Sin datos para ${nombreDe(selectedErp)}`}
                         subtitle={isBodega
                             ? 'Bodega se actualiza sola cuando las sucursales publican su Mín/Máx. Elige una sucursal para calcular.'
+                            : extra ? 'No hay borradores ni Mín/Máx publicado para esta sucursal.'
                             : `Toca Calcular para revisar ${config?.analysis_days ?? 180} días de ventas y generar el Mín/Máx.`}
-                        action={!isBodega ? (
+                        action={!isBodega && !extra ? (
                             <Button loading={calculating} onClick={handleRecalcular}>
-                                Calcular {ERP_NAMES[selectedErp]}</Button>
+                                Calcular {nombreDe(selectedErp)}</Button>
                         ) : undefined}
                     />
                 </div>
@@ -790,7 +825,8 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
 
                     {pageRows.map((row, rowIdx) => {
                         const isExpanded = expandedId === row.erp_product_id;
-                        const alert      = ALERT[row.alert_status] ?? ALERT.ok;
+                        // Sin inventario cargado todas estarían en rojo: ahí el color no dice nada.
+                        const alert      = (extra ? null : ALERT[row.alert_status]) ?? ALERT.ok;
                         const pres       = row.presentations || [];
                         const dead       = row.is_dead_stock;
                         const noHistory  = row.alert_status === 'no_data';
@@ -842,6 +878,12 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                     {/* Producto */}
                                     <DataCell align="left" className="!py-2.5">
                                         <div className="flex items-center gap-2 min-w-0">
+                                            {extra && canManage && !filterHidden && (
+                                                <span className="shrink-0" onClick={e => e.stopPropagation()}>
+                                                    <Checkbox size="sm" checked={marcadas.has(row.erp_product_id)}
+                                                        onChange={() => marcar(row.erp_product_id)} aria-label={`Marcar ${row.product_name}`} />
+                                                </span>
+                                            )}
                                             {/* Product photo — click to zoom; alert dot badge */}
                                             <div
                                                 className={`shrink-0 relative w-7 h-7 rounded-md overflow-visible bg-surface-card-hover/80 border border-divider flex items-center justify-center ${row.foto_url ? 'cursor-zoom-in' : ''}`}
@@ -851,7 +893,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                 {row.foto_url
                                                     ? <FotoMiniatura src={row.foto_url} lado={28} className="w-full h-full object-contain rounded-md" />
                                                     : <Package size={13} className="text-content-3" />}
-                                                {row.alert_status && row.alert_status !== 'ok' && (
+                                                {!extra && row.alert_status && row.alert_status !== 'ok' && (
                                                     <span className={`absolute -top-1 -right-1 w-2 h-2 rounded-full border border-border-card shadow-sm shrink-0 ${alert.dot}`} />
                                                 )}
                                             </div>
@@ -859,7 +901,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                 <ChevronRight size={12} className={`text-content-3 transition-transform duration-[var(--dur-base)] ${isExpanded ? 'rotate-90' : ''}`} />
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                <div className={`flex items-center gap-1.5 min-w-0 ${extra ? 'flex-wrap' : ''}`}>
                                                     <span className="text-body font-medium text-content truncate leading-tight">{row.product_name || '—'}</span>
                                                     {(() => {
                                                         /* El indicador de «este número no lo puso el cálculo», y la
@@ -910,7 +952,8 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                             </Badge>
                                                         );
                                                     })()}
-                                                    {hasDraft && !isBodega && <Badge size="sm" uppercase={false}>BORRADOR</Badge>}
+                                                    {hasDraft && !isBodega && !todoEnBorrador && <Badge size="sm" uppercase={false}>BORRADOR</Badge>}
+                                                    {extra && esPorAgregar(row, porAgregar) && <Badge variant="success" size="sm" uppercase={false} className="shrink-0">POR AGREGAR</Badge>}
                                                     {hasDraft && isBodega && <Badge variant="warning" size="sm" uppercase={false} className="shrink-0">SUC. PEND.</Badge>}
                                                     {dispatchRisk && (
                                                         <Badge
@@ -966,7 +1009,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                                     ? `${Number(row.units_sold_6m).toLocaleString('es-SV')} uds. 6m`
                                                                     : 'Sin ventas'
                                                             }
-                                                            {row.last_sale_date && <span className="text-warning-text/70 ml-0.5">· {isBodega && row.last_sale_sucursal_id ? `${ERP_NAMES[row.last_sale_sucursal_id] ?? `Suc.${row.last_sale_sucursal_id}`} ` : ''}{fechaTexto(row.last_sale_date, { day: '2-digit', month: 'short', year: '2-digit' })}</span>}
+                                                            {row.last_sale_date && <span className="text-warning-text/70 ml-0.5">· {isBodega && row.last_sale_sucursal_id ? `${nombreDe(row.last_sale_sucursal_id) ?? `Suc.${row.last_sale_sucursal_id}`} ` : ''}{fechaTexto(row.last_sale_date, { day: '2-digit', month: 'short', year: '2-digit' })}</span>}
                                                         </span>
                                                     )}
                                                     {!dead && !noHistory && !isSparse && (
@@ -980,7 +1023,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                             {Number(row.units_sold_6m) > 0 && <><span className="text-content-3 mx-0.5">·</span>{Number(row.units_sold_6m).toLocaleString('es-SV')} vend.</>}
                                                             <span className="text-content-3 mx-0.5">·</span>
                                                             {row.last_sale_date
-                                                                ? <span className="font-semibold text-content-2">{isBodega && row.last_sale_sucursal_id ? <span className="font-normal text-content-3">{ERP_NAMES[row.last_sale_sucursal_id] ?? `Suc.${row.last_sale_sucursal_id}`} · </span> : null}{fechaTexto(row.last_sale_date, { day: '2-digit', month: 'short', year: '2-digit' })}</span>
+                                                                ? <span className="font-semibold text-content-2">{isBodega && row.last_sale_sucursal_id ? <span className="font-normal text-content-3">{nombreDe(row.last_sale_sucursal_id) ?? `Suc.${row.last_sale_sucursal_id}`} · </span> : null}{fechaTexto(row.last_sale_date, { day: '2-digit', month: 'short', year: '2-digit' })}</span>
                                                                 : <span className="text-content-3 italic">sin venta</span>
                                                             }
                                                         </span>
@@ -988,7 +1031,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                     {(dead || noHistory) && (
                                                         <span className="text-caption font-semibold text-content-3">
                                                             {row.last_sale_date
-                                                                ? <><span className="text-content-3">Últ.</span> {isBodega && row.last_sale_sucursal_id ? <span className="text-content-3">{ERP_NAMES[row.last_sale_sucursal_id] ?? `Suc.${row.last_sale_sucursal_id}`} · </span> : null}{fechaTexto(row.last_sale_date, { day: '2-digit', month: 'short', year: '2-digit' })}</>
+                                                                ? <><span className="text-content-3">Últ.</span> {isBodega && row.last_sale_sucursal_id ? <span className="text-content-3">{nombreDe(row.last_sale_sucursal_id) ?? `Suc.${row.last_sale_sucursal_id}`} · </span> : null}{fechaTexto(row.last_sale_date, { day: '2-digit', month: 'short', year: '2-digit' })}</>
                                                                 : <span className="text-content-3 italic">sin ventas</span>
                                                             }
                                                         </span>
@@ -1338,6 +1381,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                             hidingIds={hidingIds}
                                             onOpenMotivo={() => setMotivoRow(row)}
                                             isBodegaRow={isBodega}
+                                            compacta={!!extra && angosto}
                                             onUnhide={async () => { await unhideProduct(row.erp_product_id); }}
                                             onHide={async () => {
                                                 setHidingIds(prev => { const n = new Set(prev); n.add(row.erp_product_id); return n; });
@@ -1446,7 +1490,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                     <div className="text-micro font-black text-warning uppercase tracking-widest mb-1.5">Sucursales pendientes</div>
                     {bodegaTooltip.pending.map(b => (
                         <div key={b.erp_sucursal_id} className="flex items-center justify-between gap-3">
-                            <span className="text-caption text-content-2 font-medium">{ERP_NAMES[b.erp_sucursal_id] ?? `Suc. ${b.erp_sucursal_id}`}</span>
+                            <span className="text-caption text-content-2 font-medium">{nombreDe(b.erp_sucursal_id) ?? `Suc. ${b.erp_sucursal_id}`}</span>
                             <span className="text-caption text-warning-text tabular-nums font-semibold">{(b.draft_min ?? 0).toLocaleString('es-SV')}·{(b.draft_max ?? 0).toLocaleString('es-SV')}</span>
                         </div>
                     ))}
@@ -1501,7 +1545,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                     trata sin competir con el título. */}
                 <CuerpoDialogo
                     titulo={historyRow.product_name}
-                    subtitulo={`${ERP_NAMES[historyRow._erp_sucursal_id]} · Historial de Mín/Máx`}
+                    subtitulo={`${nombreDe(historyRow._erp_sucursal_id)} · Historial de Mín/Máx`}
                     icono={History}
                     anchoEscritorio="max-w-md"
                     pie={<Button variant="secondary" onClick={() => setHistoryRow(null)}>Cerrar</Button>}
@@ -1621,7 +1665,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                 const sol = d.request_id
                                     ? historySolicitudes.find(s => s.id === d.request_id)
                                     : null;
-                                const sucName = log.action === 'MINMAX_ZERO_ALL_BRANCHES' ? 'Todas las sucursales' : (ERP_NAMES[d.sucursal_id] || '');
+                                const sucName = log.action === 'MINMAX_ZERO_ALL_BRANCHES' ? 'Todas las sucursales' : (nombreDe(d.sucursal_id) || '');
                                 // El `badge:` del fallback viejo no lo leía nadie —`Badge` va
                                 // por `variante`— así que una acción sin entrada salía con el
                                 // código crudo Y sin color. Ahora al menos sale neutra.
@@ -1786,7 +1830,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                 message={
                     <div className="flex flex-col gap-3 text-left">
                         <p className="text-body font-medium leading-relaxed text-content-3">
-                            Se aplicará el Mín/Máx en {ERP_NAMES[selectedErp]}. Tienes 5 segundos para cancelar.
+                            Se aplicará el Mín/Máx en {nombreDe(selectedErp)}. Tienes 5 segundos para cancelar.
                         </p>
                         {publishConfirm.ajustadas > 0 && (
                             <>
@@ -1846,14 +1890,14 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                             value={calcularConfirm.mode ?? 'single'}
                             onChange={m => setCalcularConfirm(c => ({ ...c, mode: m }))}
                             options={[
-                                { value: 'single', label: ERP_NAMES[selectedErp] },
+                                { value: 'single', label: nombreDe(selectedErp) },
                                 { value: 'all',    label: 'Todas las sucursales' },
                             ]}
                         />
                         <p className="text-body font-medium leading-relaxed text-content-3">
                             {calcularConfirm.mode === 'all'
                                 ? 'Se crean borradores nuevos para todas las sucursales. Reemplazan a los borradores sin publicar.'
-                                : `Se crean borradores nuevos para ${ERP_NAMES[selectedErp]}. Reemplazan a los borradores sin publicar.`}
+                                : `Se crean borradores nuevos para ${nombreDe(selectedErp)}. Reemplazan a los borradores sin publicar.`}
                         </p>
                     </div>
                 }
@@ -1867,7 +1911,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                 isOpen={descartarYCalcular}
                 onClose={() => setDescartarYCalcular(false)}
                 onConfirm={handleDescartarYRecalcular}
-                title={`${ERP_NAMES[selectedErp]} tiene ${draftCount} borrador${draftCount !== 1 ? 'es' : ''} sin revisar`}
+                title={`${nombreDe(selectedErp)} tiene ${draftCount} borrador${draftCount !== 1 ? 'es' : ''} sin revisar`}
                 message={`Para recalcular, primero hay que descartarlos. Vuelven al Mín/Máx publicado y el cálculo nuevo crea los suyos. No se puede deshacer.`}
                 confirmText="Descartar y recalcular"
                 cancelText="Cancelar"
@@ -1929,7 +1973,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                 message={
                     <div className="flex flex-col gap-3 text-left">
                         <p className="text-body font-medium leading-relaxed text-content-3">
-                            Se descartan los valores calculados de {ERP_NAMES[selectedErp]} y vuelven
+                            Se descartan los valores calculados de {nombreDe(selectedErp)} y vuelven
                             al Mín/Máx publicado. No se puede deshacer.
                         </p>
                         {aDescartar.sinDatos > 0 && (
@@ -1952,12 +1996,14 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
 
             {/* ── Confirm hide filtered modal (7A.6) ── */}
             <ConfirmModal
-                isOpen={hideFilteredConfirm}
+                isOpen={!!hideFilteredConfirm}
                 onClose={() => setHideFilteredConfirm(false)}
                 onConfirm={hideFiltered}
-                title={`¿Ocultar ${filtered.length} producto${filtered.length !== 1 ? 's' : ''}?`}
-                message={`Los productos de "${filterLabel}" en ${ERP_NAMES[selectedErp]} quedarán ocultos, con el Mín/Máx en borrador 0/0. Puedes revertirlo desde el filtro de ocultos.`}
-                confirmText="Ocultar"
+                title={`¿${hideFilteredConfirm === 'marcadas' ? 'Quitar' : 'Ocultar'} ${idsAOcultar.length} producto${idsAOcultar.length !== 1 ? 's' : ''}?`}
+                message={extra
+                    ? `${idsAOcultar.length === 1 ? 'Queda oculto y sin Mín/Máx. Para verlo' : 'Quedan ocultos y sin Mín/Máx. Para verlos'} otra vez: Estado › Ocultos. El borrador se pierde.`
+                    : `Los productos de "${filterLabel}" en ${nombreDe(selectedErp)} quedarán ocultos, con el Mín/Máx en borrador 0/0. Puedes revertirlo desde el filtro de ocultos.`}
+                confirmText={hideFilteredConfirm === 'marcadas' ? 'Quitar' : 'Ocultar'}
                 cancelText="Cancelar"
                 isDestructive={true}
                 isProcessing={hidingFiltered}

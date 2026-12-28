@@ -6,7 +6,7 @@ import ViewTabBar         from '../components/common/ViewTabBar';
 import TabMinMax          from './productos/TabMinMax';
 import TabQuiebres        from './productos/TabQuiebres';
 import { SkeletonText }   from '../components/common/StateViews';
-import { useHistoricos } from '@nucleo/hooks/useHistoricos';
+import { useHistoricos, useSalasExtraDeMinMax } from '@nucleo/hooks/useHistoricos';
 import { useAuth }       from '@nucleo/context/AuthContext';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 import { fetchStockConfigFull, fetchErpSucursalIdForBranchLocked } from '@nucleo/data/stockParams';
@@ -72,6 +72,7 @@ export default function MinMaxView() {
 
     const [elegido, setElegido] = useState('');
     const { opciones, historica } = useHistoricos(elegido, getScope('minmax') === 'ALL');
+    const extras = useSalasExtraDeMinMax(getScope('minmax') === 'ALL');
 
     const loadConfig = useCallback(async () => {
         const { data, error } = await fetchStockConfigFull();
@@ -114,6 +115,7 @@ export default function MinMaxView() {
             {!historica && configLoaded && activeTab === 'sucursal' && (
                 <TabMinMax
                     historicos={opciones}
+                    extras={extras}
                     onHistorico={setElegido}
                     searchTerm={debouncedSearch}
                     config={configFalla ? null : config}

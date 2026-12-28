@@ -27,6 +27,8 @@ export const leerComprasHistoricas = ({ branchId, fini, ffin, texto, proveedor, 
 export const leerCompraHistorica = (branchId, compra) => leer('historico_compra_detalle', { p_branch: branchId, p_compra: compra });
 export const leerProductosComprados = ({ branchId, texto, limite, salto }) =>
     leer('historico_compras_productos', { p_branch: branchId, p_texto: texto || null, p_limite: limite, p_salto: salto });
+/** Las que se revisan en la tabla de Mín/Máx: `[{ erp, branch_id, nombre, por_agregar }]`. */
+export const leerSalasExtraDeMinMax = () => leer('minmax_salas_extra');
 export const leerMinMaxHistorico = () => leer('historico_minmax_lista');
 /** Cada producto del histórico, con su último proveedor y su última compra. */
 export const leerProductosDelHistorico = () => leer('historico_productos_lista');

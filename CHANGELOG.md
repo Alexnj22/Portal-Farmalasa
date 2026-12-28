@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.0 — Mín/Máx: revisar sucursales que no reciben pedidos
+
+- En Mín/Máx, administración puede revisar una sucursal que no recibe pedidos: corregir los borradores, publicarlos y ver su histórico. Su Mín/Máx no suma a Bodega ni se recalcula, y la pantalla lo dice.
+- Los productos que se sugieren de otras sucursales llevan «Por agregar» y tienen su filtro en Estado. Se pueden marcar varios y quitarlos juntos; al cambiar un filtro se desmarcan.
+- Ahí las filas van sin color de alerta. En pantallas angostas las acciones van todas en «Más».
+- En la app se revisa igual; varios se quitan con el filtro puesto, sin casillas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.7 — Mis documentos: detalles de la revisión de diseño
 
 - En «Mis documentos», cada solicitud dice qué días, con quién o cuánto, igual en el portal y en la app. La pestaña «Mis solicitudes» muestra cuántas esperan tu respuesta. Un cambio de turno en un día sin horario publicado se frena al pedirlo. En la app, las vacaciones dicen desde cuándo es el próximo período y el rechazo se confirma al primer toque.

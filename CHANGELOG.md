@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.6 — App: inventario inicial en Android, «Otro lote» no cierra la app
+
+- En Android, al guardar y seguir con otro lote la app ya no se cierra, y el cursor queda en «Lote».
+
+Gemelo: inventario_inicial — es sólo de la app en Android
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.5 — App: inventario inicial, el aviso de lote repetido dice lo que se va a sumar
 
 - Al contar otra vez el mismo lote, el aviso dice cuánto se va a sumar, y no lo da por guardado.

@@ -243,7 +243,8 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     setF((x) => ({ ...x, lote: '', vence: '', cantidad: '', vineta: '', costo: '', nuestro: '', precioDe: '' }));
     onSigue?.({ enEspera });
     lista.current?.scrollTo({ y: 0, animated: true });
-    campos.current.lote?.focus();
+    // Con la hoja ya pintada de nuevo.
+    setTimeout(() => campos.current.lote?.focus(), Platform.OS === 'android' ? 150 : 0);
   };
 
   const textoCosto = `Su costo por ${porPres} $`;
@@ -261,6 +262,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
           keyboardVerticalOffset={Platform.OS === 'ios' ? arriba + 6 : 0}>
           {pres == null ? <Cargando /> : (
             <ScrollView ref={lista} contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+              <TopeDeFoco arriba />
               {producto?.foto_url ? <View style={{ alignItems: 'center' }}><FotoDeProducto uri={producto.foto_url} lado={96} /></View> : null}
               {enVivo.abierto ? <Aviso tono="cuidado" texto={enVivo.abierto} /> : null}
               {!recontar && enVivo.textos.length ? <Aviso tono="cuidado" texto={enVivo.textos.slice(0, 4).join('\n')} /> : null}

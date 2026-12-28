@@ -46,6 +46,8 @@ import { filaDeProductoVendido as mapAggRow, totalesDeProductos, CODIGOS_ESPECIA
 
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import BotonReimprimir from './ventas/BotonReimprimir';
+import VentasHistoricas from './ventas/VentasHistoricas';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import StatCard from '../components/common/StatCard';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SALES_BRANCH_IDS = [4, 25, 27, 28, 29, 2];
@@ -2790,13 +2792,16 @@ export default function VentasView() {
         [branches]
     );
 
-    const branchOptions = useMemo(() =>
-        salesBranches.map(b => ({ value: String(b.id), label: b.name })),
-        [salesBranches]
-    );
+    // El histórico de sólo consulta cambia la lectura completa: nunca llega a las
+    // consultas de siempre.
+    const { opciones: opcionesHistoricas, historica } = useHistoricos(filterBranch, getScope('ventas') === 'ALL');
+    const branchOptions = useMemo(() => [
+        ...salesBranches.map(b => ({ value: String(b.id), label: b.name })),
+        ...opcionesHistoricas,
+    ], [salesBranches, opcionesHistoricas]);
 
     const searchPlaceholder =
-        activeTab === 'ventas'     ? 'Buscar correlativo, cliente o producto...' :
+        activeTab === 'ventas'     ? (historica ? 'Buscar número, vendedor o producto...' : 'Buscar correlativo, cliente o producto...') :
         activeTab === 'vendedores' ? 'Buscar vendedor...' :
                                      'Buscar producto...';
 
@@ -2815,6 +2820,12 @@ export default function VentasView() {
 
     return (
         <GlassViewLayout icon={TrendingUp} title="Ventas" filtersContent={filtersContent}>
+            {historica && (
+                <VentasHistoricas key={historica.id} pestana={activeTab} historico={historica} searchTerm={debouncedSearch}
+                    filterBranch={filterBranch} setFilterBranch={setFilterBranch} branchOptions={branchOptions}
+                    monthRange={monthRange} setMonthRange={setMonthRange} privacyMode={privacyMode} setPrivacyMode={setPrivacyMode} />
+            )}
+            {!historica && (<>
             {/* Ventas: always mounted — it owns the PeriodPicker and stats cards */}
             <div className={activeTab === 'ventas' ? '' : 'hidden'}>
                 <TabVentas branches={salesBranches} filterBranch={filterBranch} setFilterBranch={setFilterBranch}
@@ -2835,6 +2846,7 @@ export default function VentasView() {
                     searchTerm={debouncedSearch} monthRange={monthRange} setMonthRange={setMonthRange}
                     branchOptions={branchOptions} privacyMode={privacyMode} setPrivacyMode={setPrivacyMode} />
             )}
+            </>)}
         </GlassViewLayout>
     );
 }

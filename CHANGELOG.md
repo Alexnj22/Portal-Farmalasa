@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.119 — El marcador conserva sus marcas cuando alguien cierra sesión
+
+- Cerrar la sesión limpia las marcas que veía esa persona, pero no las del marcador abierto en otra pestaña: con ellas decide si toca entrada o salida.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.118 — Las marcas de asistencia avisan si la lectura no contesta
 
 - Si la lectura de las marcas no contesta en 30 segundos, se dice y se vuelve a intentar sola. Al cerrar la sesión ya no quedan en la computadora las marcas que veía esa persona.

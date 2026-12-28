@@ -71,7 +71,7 @@ export const createSystemArranque = (set, get) => ({
             _announcementsChannel: null,
         });
         // En una computadora compartida, las marcas que podía ver una persona no
-        // le quedan a la siguiente.
+        // le quedan a la siguiente. Las del marcador se quedan.
         get().olvidarMarcas?.();
     },
 
@@ -97,7 +97,7 @@ export const createSystemArranque = (set, get) => ({
         if (!force && current.bootPromise) return await current.bootPromise;
 
         const bootPromise = (async () => {
-            set({ isBootSyncing: true, bootStatus: 'loading', employeesStatus: 'loading' });
+            set({ isBootSyncing: true, bootStatus: 'loading', employeesStatus: 'loading', marcasDelMarcador: false });
 
             try {
                 // Bloque 6.B — split en dos grupos que arrancan ambos de inmediato
@@ -694,6 +694,7 @@ export const createSystemArranque = (set, get) => ({
                     employees: mappedEmployees,
                     branches: data.branches || [],
                     attendanceLoaded: false,
+                    marcasDelMarcador: true,
                 });
 
                 almacen.guardar(CACHE_KEYS.SHIFTS, JSON.stringify(mappedShifts));

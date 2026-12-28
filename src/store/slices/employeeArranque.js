@@ -95,7 +95,12 @@ export const createEmployeeArranque = (set, get) => ({
     // persona anterior y se descarta.
     sesionDeMarcas: 0,
 
-    olvidarMarcas: () => set((state) => ({
+    // Las del marcador son del equipo, no de una persona: con ellas decide si
+    // toca entrada o salida. El aviso de «sesión cerrada» llega a todas las
+    // pestañas, a veces cuando el marcador ya cargó, y no las debe tocar.
+    marcasDelMarcador: false,
+
+    olvidarMarcas: () => set((state) => (state.marcasDelMarcador ? state : {
         attendanceLoaded: false, attendanceDias: 0, marcasCargadas: {},
         sesionDeMarcas: (state.sesionDeMarcas || 0) + 1,
         employees: (state.employees || []).map((e) => (e.attendance?.length ? { ...e, attendance: [] } : e)),

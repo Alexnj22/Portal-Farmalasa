@@ -78,12 +78,12 @@ describe('los asuetos del año del plan', () => {
 describe('generate-vacation-plan', () => {
     let handler;
     beforeEach(() => {
-        T.prompts = []; T.escrito = []; T.feriados = { data: FILAS, error: null }; T.filtro = null;
+        T.prompts = []; T.escrito = []; T.feriados = { data: FILAS, error: null }; T.filtro = null; T.alGuardar = null;
         T.empleados = [
             { id: 'A', name: 'Persona A', hire_date: '2020-01-01', branch_id: 29, contract_type: 'INDEFINIDO' },
             { id: 'S', name: 'Persona Servicios', hire_date: '2020-01-01', branch_id: 4, contract_type: 'SERVICIOS' },
         ];
-        T.db = { from: (tabla) => {
+        T.db = { rpc: async (fn, args) => { T.escrito.push([fn, args]); return { data: { plan: 'h', guardados: 1 }, error: T.alGuardar ?? null }; }, from: (tabla) => {
             const q = {
                 then: (ok, mal) => Promise.resolve(tabla === 'employees' ? { data: T.empleados, error: null }
                     : tabla === 'branches' ? { data: SUCURSALES, error: null }
@@ -110,6 +110,10 @@ describe('generate-vacation-plan', () => {
         expect(p).not.toContain('2026-');
         expect(p).toContain('Persona A');
         expect(p).not.toContain('Persona Servicios');
+        // Se guarda entero de una vez, y por nada más.
+        expect(T.escrito).toEqual([['guardar_propuesta_de_vacaciones', { p_anio: 2027, p_por: 'jefa', p_filas: [
+            { employee_id: 'A', start_date: '2027-02-08', end_date: '2027-02-22', days: 15 }] }]]);
+        expect((await res.json()).count).toBe(1);
     });
     it.each([
         ['falla la lectura', { data: null, error: { message: 'sin conexión' } }, /No se pudieron leer los feriados de 2027: sin conexión/],

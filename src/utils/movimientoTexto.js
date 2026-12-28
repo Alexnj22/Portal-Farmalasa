@@ -157,6 +157,7 @@ export function resumenDePersonal(req, miId = null) {
     const m = typeof req?.metadata === 'object' && req.metadata ? req.metadata : {};
     switch (req?.type) {
         case 'VACATION': return m.startDate ? tramo(m.startDate, m.endDate) : '';
+        case 'VACATION_CHANGE': return m.requested_start ? `Pide del ${tramo(m.requested_start, m.requested_end)}` : '';
         case 'DISABILITY': {
             if (!m.startDate) return '';
             const dias = Number(m.days) || (m.endDate

@@ -1,18 +1,26 @@
 import { supabase } from '../../supabaseClient';
 import { notifyEmployees } from '../../utils/notify';
 import {
-    fetchVacationHeaders as fetchVacationHeadersData, updateVacationHeaderStatus,
-    updateVacationPlansBulkPreApprove, fetchVacationChangeRequests as fetchVacationChangeRequestsData,
+    fetchVacationHeaders as fetchVacationHeadersData, avanzarPlanDeVacaciones, fetchVacationChangeRequests as fetchVacationChangeRequestsData,
     updateVacationPlan, fetchVacationPlans as fetchVacationPlansData, fetchOverlappingVacationPlans,
     insertVacationPlan,
 } from '../../data/vacationPlans';
-import { resolverApprovalRequest, updateApprovalRequest } from '../../data/requests';
 import { SUPABASE_URL } from '@plataforma/config';
 import { fechaTexto, fechaNumerica } from '../../utils/fecha';
 import { motivoSinPrestacion } from '../../utils/contrato';
 
 let turnoDePlanes = 0;
 let enPantalla = null; // { year, branchId }: lo último que pidió la pantalla
+
+const fmtDate = (d) => (d ? fechaTexto(d, { day: '2-digit', month: 'long', year: 'numeric' }) : '—');
+const avisarConfirmadas = (plan) => notifyEmployees([String(plan.employee_id)], {
+    type: 'REQUEST_DECIDED',
+    title: '🌴 Vacaciones confirmadas',
+    body: `Tus vacaciones están confirmadas del ${fmtDate(plan.start_date)} al ${fmtDate(plan.end_date)} (${plan.days} días).`,
+    link: '/mis-documentos?tab=SOLICITUDES',
+    push: true,
+    metadata: { status: 'APPROVED', startDate: plan.start_date, endDate: plan.end_date, days: plan.days },
+});
 
 export const createVacationPlanSlice = (set, get) => ({
     vacationPlans: [],
@@ -28,40 +36,26 @@ export const createVacationPlanSlice = (set, get) => ({
         return data || [];
     },
 
-    updateHeaderStatus: async (headerId, status) => {
-        const { error } = await updateVacationHeaderStatus(headerId, status);
-        if (error) { console.error('updateHeaderStatus:', error); return false; }
+    /**
+     * Pre-aprueba (`PRE_APPROVED`) o confirma (`CONFIRMED`) el plan del año. La
+     * base mueve las vacaciones y el encabezado juntos, o nada. Al confirmar, a
+     * cada quien le llega su aviso.
+     * @returns {Promise<{ ok: boolean, cuantos?: number, error?: any }>}
+     */
+    avanzarPlan: async (headerId, a) => {
+        const { data, error } = await avanzarPlanDeVacaciones(headerId, a);
+        if (error) { console.error('avanzarPlan:', error); return { ok: false, error }; }
+        const movidos = Array.isArray(data) ? data : [];
+        const ids = new Set(movidos.map(p => p.id));
         set(state => ({
-            vacationHeaders: state.vacationHeaders.map(h =>
-                h.id === headerId ? { ...h, status } : h
-            ),
+            vacationHeaders: state.vacationHeaders.map(h => (h.id === headerId ? { ...h, status: a } : h)),
+            vacationPlans: state.vacationPlans.map(vp => (ids.has(vp.id) ? { ...vp, status: a } : vp)),
         }));
         // Un plan de vacaciones es un derecho laboral con fechas: quién lo movió
-        // y cuándo tiene que poder reconstruirse. Las columnas de la fila guardan
-        // el estado ACTUAL y se pisan solas.
-        await get().appendAuditLog('CAMBIAR_ESTADO_PLAN_VACACIONES', headerId, { estado: status });
-        return true;
-    },
-
-    // Bulk-promote all DRAFT plans for a year → PRE_APPROVED + header → PRE_APPROVED
-    preApprovePlan: async (headerId) => {
-        const { error: plansErr } = await updateVacationPlansBulkPreApprove(headerId);
-        if (plansErr) { console.error('preApprovePlan plans:', plansErr); return false; }
-
-        const { error: headerErr } = await updateVacationHeaderStatus(headerId, 'PRE_APPROVED');
-        if (headerErr) { console.error('preApprovePlan header:', headerErr); return false; }
-
-        set(state => ({
-            vacationHeaders: state.vacationHeaders.map(h =>
-                h.id === headerId ? { ...h, status: 'PRE_APPROVED' } : h
-            ),
-            vacationPlans: state.vacationPlans.map(vp =>
-                vp.plan_header_id === headerId && vp.status === 'DRAFT'
-                    ? { ...vp, status: 'PRE_APPROVED' }
-                    : vp
-            ),
-        }));
-        return true;
+        // y cuándo tiene que poder reconstruirse.
+        await get().appendAuditLog('CAMBIAR_ESTADO_PLAN_VACACIONES', headerId, { estado: a, cuantos: movidos.length });
+        if (a === 'CONFIRMED') await Promise.all(movidos.map(p => avisarConfirmadas(p).catch(e => console.error('aviso de vacaciones:', e))));
+        return { ok: true, cuantos: movidos.length };
     },
 
     generateAIPlan: async (year) => {
@@ -110,85 +104,6 @@ export const createVacationPlanSlice = (set, get) => ({
             }));
         set({ vacationChangeRequests: enriched, vacationChangesError: null });
         return enriched;
-    },
-
-    processChangeRequest: async (requestId, action, vacationPlanId, newStart, newEnd, approverNote = '', approverId = null) => {
-        // action: 'APPROVED' | 'REJECTED'
-
-        /* La solicitud se decide ANTES de tocar el plan, y no al revés.
-         *
-         * Con el orden viejo, una pantalla vieja —otra pestaña, otra persona—
-         * podía rechazar un cambio que ya se había aprobado: el plan volvía a
-         * PRE_APPROVED y perdía las fechas nuevas, y recién entonces el UPDATE
-         * de la solicitud no hacía nada. Decidir primero convierte esto en el
-         * candado de todo lo que sigue.
-         */
-        const { error: reqErr, count } = await resolverApprovalRequest(requestId, {
-            status: action,
-            // El motivo del rechazo. Este camino no lo escribía —la pantalla ni
-            // lo pedía—, así que un cambio de vacaciones rechazado no dejaba
-            // rastro de por qué: ni en la tarjeta, ni en el detalle, ni en la
-            // base. La pantalla lo exige desde el 2026-08-18.
-            ...(String(approverNote ?? '').trim()
-                ? { approver_note: String(approverNote).trim() } : {}),
-            /* Y QUIÉN decidió. Tampoco se escribía: la función nació el
-             * 2026-05-21 haciendo un `update({ status, updated_at })` —el
-             * comentario decía «Update approval_request status» y era
-             * literal—, y su firma nunca recibió al aprobador, así que no
-             * había qué guardar. La auditoría de tiempos, escrita después,
-             * sí lo hace: era inconsistencia entre dos implementaciones, no
-             * una decisión. Nadie lo notó porque este camino no tiene ni una
-             * fila en producción.
-             *
-             * Va en los DOS desenlaces: la tarjeta dice «Aprobó» o «Rechazó»
-             * seguido de la persona, y sin esto muestra «Sin registro». */
-            ...(approverId ? { approver_id: approverId } : {}),
-            updated_at: new Date().toISOString(),
-        });
-        if (reqErr) { console.error('processChangeRequest request:', reqErr); return false; }
-        if (count === 0) return false;   // ya la decidieron; el plan no se toca
-
-        if (action === 'APPROVED' && vacationPlanId && newStart && newEnd) {
-            const days = Math.round((new Date(newEnd + 'T12:00:00') - new Date(newStart + 'T12:00:00')) / 86400000) + 1;
-            const { error: planErr } = await updateVacationPlan(vacationPlanId, {
-                start_date: newStart,
-                end_date: newEnd,
-                days,
-                status: 'APPROVED',
-                change_requested_start: null,
-                change_requested_end: null,
-                updated_at: new Date().toISOString(),
-            });
-            if (planErr) {
-                console.error('processChangeRequest plan:', planErr);
-                /* La solicitud ya quedó decidida y el plan no se movió: hay que
-                 * devolverla a pendiente o queda cerrada sin haber hecho nada, y
-                 * nadie vuelve a mirarla. */
-                await updateApprovalRequest(requestId, { status: 'PENDING', updated_at: new Date().toISOString() });
-                return false;
-            }
-            set(state => ({
-                vacationPlans: state.vacationPlans.map(vp =>
-                    vp.id === vacationPlanId
-                        ? { ...vp, start_date: newStart, end_date: newEnd, days, status: 'APPROVED', change_requested_start: null, change_requested_end: null }
-                        : vp
-                ),
-            }));
-        } else if (action === 'REJECTED' && vacationPlanId) {
-            // Revert plan status to PRE_APPROVED, clear requested dates
-            await updateVacationPlan(vacationPlanId, { status: 'PRE_APPROVED', change_requested_start: null, change_requested_end: null, updated_at: new Date().toISOString() });
-            set(state => ({
-                vacationPlans: state.vacationPlans.map(vp =>
-                    vp.id === vacationPlanId
-                        ? { ...vp, status: 'PRE_APPROVED', change_requested_start: null, change_requested_end: null }
-                        : vp
-                ),
-            }));
-        }
-        set(state => ({
-            vacationChangeRequests: state.vacationChangeRequests.filter(r => r.id !== requestId),
-        }));
-        return true;
     },
 
     fetchVacationPlans: async (year, branchId = null) => {
@@ -281,6 +196,8 @@ export const createVacationPlanSlice = (set, get) => ({
                 branch_id:   planData.branch_id,
                 start_date:  planData.start_date,
                 end_date:    planData.end_date,
+                start_time:  planData.start_time || null,
+                end_time:    planData.end_time || null,
                 days:        planData.days || 15,
                 status:      'PLANNED',
                 notes:       planData.notes || null,
@@ -330,6 +247,8 @@ export const createVacationPlanSlice = (set, get) => ({
             const { data, error } = await updateVacationPlan(planId, {
                 start_date:  updates.start_date,
                 end_date:    updates.end_date,
+                start_time:  updates.start_time || null,
+                end_time:    updates.end_time || null,
                 days:        updates.days,
                 notes:       updates.notes ?? null,
                 metadata,
@@ -357,24 +276,12 @@ export const createVacationPlanSlice = (set, get) => ({
 
     updateVacationPlanStatus: async (planId, status) => {
         try {
-            const { error } = await updateVacationPlan(planId, { status, updated_at: new Date().toISOString() });
+            const { error } = await updateVacationPlan(planId, { status, updated_at: new Date().toISOString() }, true);
             if (error) throw error;
 
             if (status === 'CONFIRMED') {
                 const plan = get().vacationPlans.find(vp => vp.id === planId);
-                if (plan?.employee_id) {
-                    const fmtDate = (d) => d
-                        ? fechaTexto(d, { day: '2-digit', month: 'long', year: 'numeric' })
-                        : '—';
-                    await notifyEmployees([String(plan.employee_id)], {
-                        type: 'REQUEST_DECIDED',
-                        title: '🌴 Vacaciones confirmadas',
-                        body: `Tus vacaciones han sido confirmadas del ${fmtDate(plan.start_date)} al ${fmtDate(plan.end_date)} (${plan.days} días). ¡Disfrútalas!`,
-                        link: '/solicitudes-personales',
-                        push: true,
-                        metadata: { status: 'APPROVED', startDate: plan.start_date, endDate: plan.end_date, days: plan.days },
-                    });
-                }
+                if (plan?.employee_id) await avisarConfirmadas(plan).catch(e => console.error('aviso de vacaciones:', e));
             }
 
             set(state => ({
@@ -392,7 +299,7 @@ export const createVacationPlanSlice = (set, get) => ({
 
     deleteVacationPlan: async (planId) => {
         try {
-            const { error } = await updateVacationPlan(planId, { status: 'CANCELLED', updated_at: new Date().toISOString() });
+            const { error } = await updateVacationPlan(planId, { status: 'CANCELLED', updated_at: new Date().toISOString() }, true);
             if (error) throw error;
             set(state => ({
                 vacationPlans: state.vacationPlans.map(vp =>

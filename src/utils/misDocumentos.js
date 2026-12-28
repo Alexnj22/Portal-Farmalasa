@@ -65,7 +65,7 @@ export function pestanasDeDocumentos(todos, porContestar = 0) {
 export function misSolicitudes(filas, miId) {
     const yo = String(miId ?? '');
     if (!yo) return { porContestar: [], mias: [] };
-    const personales = (filas || []).filter((r) => TIPOS_PERSONALES.includes(r.type));
+    const personales = (filas || []).filter((r) => TIPOS_PERSONALES.includes(r.type) || r.type === 'VACATION_CHANGE');
     return {
         porContestar: ordenarCola(personales.filter((r) => r.type === 'SHIFT_CHANGE' && r.status === 'PENDING'
             && Number(r.current_level ?? 1) === 1 && paraQuien(r) === yo && deQuienEs(r) !== yo)),

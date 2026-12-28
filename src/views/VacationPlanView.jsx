@@ -28,13 +28,17 @@ import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
 import { hora12 } from '@nucleo/utils/hora';
 import { asuetosDeSucursal } from '@nucleo/utils/asuetos';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
-import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones, motivoSinVacaciones, planesVisibles } from '@nucleo/utils/planDeVacaciones';
+import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones, motivoSinVacaciones, planesVisibles, AVISO_DE_CHOQUE } from '@nucleo/utils/planDeVacaciones';
+import { useDecidirSolicitud } from '@nucleo/hooks/useDecidirSolicitud';
+import { aQuienLeToca, puedeDecidirSolicitud } from '@nucleo/utils/bandejaDeSolicitudes';
+import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { dialogoDiferido } from '@nucleo/utils/dialogoDiferido';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // El motivo del rechazo se baja al rechazar, no al entrar (2026-10-24).
+const ConfirmModal = dialogoDiferido(() => import('../components/common/ConfirmModal'));
 const PromptModal = dialogoDiferido(() => import('../components/common/PromptModal'));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -62,18 +66,19 @@ const fmtHora = (t) => hora12(t);
 const STATUS_META = {
     DRAFT:            { label: 'Borrador',      bg: 'bg-surface-card-hover',   text: 'text-content-3',   border: 'border-divider',   bar: 'bg-content-3', variante: 'neutral'   },
     PRE_APPROVED:     { label: 'Pre-aprobado',  bg: 'bg-chart-1/10',    text: 'text-chart-1-text',    border: 'border-chart-1/30',    bar: 'bg-chart-1', variante: 'chart-1'    },
-    CHANGE_REQUESTED: { label: 'Cambio sol.',   bg: 'bg-warning/10',   text: 'text-warning-text',   border: 'border-warning/30',   bar: 'bg-warning', variante: 'warning'   },
-    APPROVED:         { label: 'Aprobado',      bg: 'bg-success/10', text: 'text-success-text', border: 'border-success/30', bar: 'bg-success', variante: 'success' },
     PLANNED:          { label: 'Planificado',   bg: 'bg-chart-1/10',    text: 'text-chart-1-text',    border: 'border-chart-1/30',    bar: 'bg-chart-1', variante: 'chart-1'    },
     CONFIRMED:        { label: 'Confirmado',    bg: 'bg-success/10', text: 'text-success-text', border: 'border-success/30', bar: 'bg-success', variante: 'success' },
     TAKEN:            { label: 'Tomado',        bg: 'bg-surface-card-hover',  text: 'text-content-3',   border: 'border-divider',   bar: 'bg-content-3', variante: 'neutral'   },
     CANCELLED:        { label: 'Cancelado',     bg: 'bg-danger/10',     text: 'text-danger',     border: 'border-danger/30',     bar: 'bg-danger/60', variante: 'danger'     },
 };
 
+// Lo que se puede editar o cancelar uno por uno.
+const EDITABLES = new Set(['DRAFT', 'PRE_APPROVED', 'PLANNED', 'CONFIRMED']);
+
 const HEADER_STATUS_META = {
     DRAFT:        { label: 'Borrador',     color: 'text-content-3',   bg: 'bg-surface-card-hover', variante: 'neutral'   },
     PRE_APPROVED: { label: 'Pre-aprobado', color: 'text-chart-1-text',    bg: 'bg-chart-1/10', variante: 'chart-1'     },
-    FINALIZED:    { label: 'Finalizado',   color: 'text-success-text', bg: 'bg-success/10', variante: 'success'  },
+    CONFIRMED:    { label: 'Confirmado',   color: 'text-success-text', bg: 'bg-success/10', variante: 'success'  },
 };
 
 // `STATUS_META` guardaba `bg`/`text`/`border` —la paleta SOFT de `Badge`
@@ -328,9 +333,9 @@ const GanttChart = ({ plans, year }) => {
                 </div>
 
                 {/* Legend */}
-                <div className="flex items-center gap-4 mt-4 ml-[160px]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-4 ml-[160px]">
                     {Object.entries(STATUS_META).filter(([k]) => k !== 'CANCELLED').map(([k, m]) => (
-                        <div key={k} className="flex items-center gap-1.5">
+                        <div key={k} className="flex items-center gap-1.5 whitespace-nowrap">
                             <div className={`w-3 h-3 rounded-sm ${m.bar}`} />
                             <span className="text-micro font-black text-content-2 uppercase tracking-widest">{m.label}</span>
                         </div>
@@ -362,9 +367,8 @@ const VacationPlanView = () => {
     const updateVacationPlanStatus   = useStaffStore(s => s.updateVacationPlanStatus);
     const deleteVacationPlan         = useStaffStore(s => s.deleteVacationPlan);
     const generateAIPlan             = useStaffStore(s => s.generateAIPlan);
-    const preApprovePlan             = useStaffStore(s => s.preApprovePlan);
+    const avanzarPlan                = useStaffStore(s => s.avanzarPlan);
     const fetchVacationChangeRequests = useStaffStore(s => s.fetchVacationChangeRequests);
-    const processChangeRequest       = useStaffStore(s => s.processChangeRequest);
 
     const uniqueBranches = useMemo(() => {
         const seen = new Set();
@@ -403,7 +407,8 @@ const VacationPlanView = () => {
     // Panel edit state — when set, left panel is in edit mode
     const [editingPlan, setEditingPlan] = useState(null); // { id, employee_id, start_date, end_date, notes, employee_obj }
     const [confirmingEdit, setConfirmingEdit] = useState(false);
-    const [processingRequestId, setProcessingRequestId] = useState(null);
+    const [porConfirmar, setPorConfirmar] = useState(null); // el plan entero que se va a confirmar
+    const [avanzando, setAvanzando] = useState(false);
     /* La solicitud de cambio que se está rechazando, mientras se escribe por qué.
      *
      * Hasta el 2026-08-18 «Rechazar» resolvía de una y NO guardaba motivo en
@@ -427,6 +432,9 @@ const VacationPlanView = () => {
         fetchVacationChangeRequests(year);
     }, [year, branchFilter, fetchVacationPlans, fetchVacationChangeRequests]);
     useEffect(() => { leerPlanes(); }, [leerPlanes]);
+
+    // De toda la red: confirmar mueve el plan entero, no lo que deja ver el filtro.
+    const sinConfirmar = vacationPlans.filter(vp => vp.plan_header_id === activeHeader?.id && vp.status === 'PRE_APPROVED').length;
 
     const assignedEmployeeIds = useMemo(() => {
         return new Set(
@@ -636,8 +644,9 @@ const VacationPlanView = () => {
     };
 
     const handleConfirmPlan = async (planId) => {
-        await updateVacationPlanStatus(planId, 'CONFIRMED');
-        useToastStore.getState().showToast('Confirmado', 'Vacaciones confirmadas.', 'success');
+        const ok = await updateVacationPlanStatus(planId, 'CONFIRMED');
+        if (ok) useToastStore.getState().showToast('Confirmado', 'Vacaciones confirmadas.', 'success');
+        else    useToastStore.getState().showToast('No se confirmó', 'Las vacaciones siguen sin confirmar. Intenta de nuevo.', 'error');
     };
 
     const handleCancelPlan = async (planId) => {
@@ -655,36 +664,23 @@ const VacationPlanView = () => {
         }
     };
 
-    const handlePreApprove = async () => {
-        if (!activeHeader) return;
-        const ok = await preApprovePlan(activeHeader.id, year);
-        if (ok) useToastStore.getState().showToast('Pre-aprobado', 'El plan es ahora visible para los empleados.', 'success');
-        else    useToastStore.getState().showToast('Error', 'No se pudo pre-aprobar el plan.', 'error');
+    const avanzar = async (a) => {
+        if (!activeHeader || avanzando) return;
+        setAvanzando(true);
+        const r = await avanzarPlan(activeHeader.id, a);
+        setAvanzando(false);
+        setPorConfirmar(null);
+        const n = r.cuantos === 1 ? '1 persona' : `${r.cuantos} personas`;
+        if (!r.ok) useToastStore.getState().showToast(a === 'CONFIRMED' ? 'No se confirmó' : 'No se pre-aprobó', mensajeAmigable(r.error), 'error');
+        else if (a === 'CONFIRMED') useToastStore.getState().showToast('Plan confirmado', `Vacaciones confirmadas de ${n}.`, 'success');
+        else useToastStore.getState().showToast('Pre-aprobado', `Ya lo ven ${n}.`, 'success');
     };
 
-    const handleProcessRequest = async (req, action, motivo = '') => {
-        setProcessingRequestId(req.id);
-        const meta = req.metadata || {};
-        const ok = await processChangeRequest(
-            req.id,
-            action,
-            meta.vacation_plan_id,
-            action === 'APPROVED' ? meta.requested_start : null,
-            action === 'APPROVED' ? meta.requested_end : null,
-            motivo,
-            user?.id ?? null,
-        );
-        setProcessingRequestId(null);
+    // Decidir un cambio pedido: el mismo camino de Solicitudes personales.
+    const { decidir, ocupado: decidiendo } = useDecidirSolicitud({ onAplicado: leerPlanes });
+    const decidirCambio = async (req, modo, nota = '') => {
+        await decidir({ req, modo, nota });
         setRechazandoCambio(null);
-        if (ok) {
-            useToastStore.getState().showToast(
-                action === 'APPROVED' ? 'Cambio aprobado' : 'Cambio rechazado',
-                action === 'APPROVED' ? 'Vacaciones actualizadas.' : 'Se mantienen las fechas originales.',
-                action === 'APPROVED' ? 'success' : 'warning'
-            );
-        } else {
-            useToastStore.getState().showToast('Error', 'No se pudo procesar la solicitud.', 'error');
-        }
     };
 
     // Vacation balance: only count confirmed/approved/taken — not pending or cancelled
@@ -750,8 +746,8 @@ const VacationPlanView = () => {
                             { value: 'ALL',              label: 'Todos los estados' },
                             { value: 'DRAFT',            label: 'Borrador'          },
                             { value: 'PRE_APPROVED',     label: 'Pre-aprobado'      },
-                            { value: 'CHANGE_REQUESTED', label: 'Cambio sol.'       },
-                            { value: 'APPROVED',         label: 'Aprobado'          },
+                            { value: 'PLANNED',          label: 'Planificado'       },
+                            { value: 'CONFIRMED',        label: 'Confirmado'        },
                             { value: 'TAKEN',            label: 'Tomado'            },
                         ]}
                         compact clearable={false} icon={ListFilter} bare
@@ -848,7 +844,7 @@ const VacationPlanView = () => {
                                 {startDate && endDate && (
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <InputLabel>Empieza a las (opcional)</InputLabel>
+                                            <InputLabel>Sale a mitad de turno (opcional)</InputLabel>
                                             <div className="rounded-2xl bg-surface-card">
                                                 <TimePicker12
                                                     value={startTime}
@@ -858,7 +854,7 @@ const VacationPlanView = () => {
                                             </div>
                                         </div>
                                         <div>
-                                            <InputLabel>Se reincorpora a las (opcional)</InputLabel>
+                                            <InputLabel>Vuelve a mitad de turno (opcional)</InputLabel>
                                             <div className="rounded-2xl bg-surface-card">
                                                 <TimePicker12
                                                     value={endTime}
@@ -981,10 +977,13 @@ const VacationPlanView = () => {
                                         )}
                                         {/* Pre-approve */}
                                         {activeHeader?.status === 'DRAFT' && vacationPlans.filter(vp => vp.status === 'DRAFT').length > 0 && (
-                                            <Button tone="chart-1" icon={ShieldCheck} onClick={handlePreApprove}>Pre-aprobar plan</Button>
+                                            <Button tone="chart-1" icon={ShieldCheck} loading={avanzando} onClick={() => avanzar('PRE_APPROVED')}>Pre-aprobar plan</Button>
                                         )}
                                         {activeHeader?.status === 'PRE_APPROVED' && (
                                             <Badge variant="chart-1" icon={CheckCircle2} uppercase={false}>Visible para empleados</Badge>
+                                        )}
+                                        {activeHeader?.status === 'PRE_APPROVED' && sinConfirmar > 0 && (
+                                            <Button tone="success" icon={Check} loading={avanzando} onClick={() => setPorConfirmar(activeHeader)}>Confirmar plan</Button>
                                         )}
                                     </div>
                                 )}
@@ -1050,11 +1049,11 @@ const VacationPlanView = () => {
                                                 return (
                                                         <DataRow key={p.id} className={`group/row ${isEditing ? 'bg-warning/10' : ''}`}>
                                                             <DataCell>
-                                                                <div className="flex items-center gap-2.5 flex-wrap">
-                                                                    <IconoEnCaja tamano="sm" forma="circulo" className="overflow-hidden border border-surface-card shadow-sm font-black text-label">
+                                                                <div className="flex items-center gap-2.5">
+                                                                    <IconoEnCaja tamano="sm" forma="circulo" className="shrink-0 overflow-hidden border border-surface-card shadow-sm font-black text-label">
                                                                         <AvatarConEstado emp={p.employee} px={28} marco="" />
                                                                     </IconoEnCaja>
-                                                                    <p className="font-bold text-content-2 group-hover/row:text-brand-text transition-colors">{p.employee ? shortEmployeeName(p.employee) : '—'}</p>
+                                                                    <p className="font-bold text-content-2 whitespace-nowrap group-hover/row:text-brand-text transition-colors">{p.employee ? shortEmployeeName(p.employee) : '—'}</p>
                                                                     {p.metadata?.original_start_date && (
                                                                         <Badge variant="warning" size="sm" icon={Pencil} className="group/badge relative">
                                                                             Editado
@@ -1087,7 +1086,7 @@ const VacationPlanView = () => {
                                                             <DataCell><StatusBadge status={p.status} /></DataCell>
                                                             <DataCell align="right">
                                                                 <div className="flex items-center justify-end gap-1 lg:opacity-0 lg:group-hover/row:opacity-100 focus-within:opacity-100 transition-opacity duration-[var(--dur-base)]">
-                                                                    {(p.status === 'PLANNED' || p.status === 'CONFIRMED') && (
+                                                                    {EDITABLES.has(p.status) && (
                                                                         <Button
                                                                             icon={Pencil}
                                                                             iconOnly
@@ -1099,10 +1098,10 @@ const VacationPlanView = () => {
                                                                             disabled={!canEdit}
                                                                         />
                                                                     )}
-                                                                    {p.status === 'PLANNED' && (
+                                                                    {['PRE_APPROVED', 'PLANNED'].includes(p.status) && (
                                                                         <Button tone="success" size="xs" icon={Check} disabled={!canEdit} title="Confirmar" iconOnly onClick={() => handleConfirmPlan(p.id)} />
                                                                     )}
-                                                                    {(p.status === 'PLANNED' || p.status === 'CONFIRMED') && (
+                                                                    {EDITABLES.has(p.status) && (
                                                                         <Button variant="destructive" size="xs" icon={Trash2} disabled={!canEdit} title="Cancelar" iconOnly onClick={() => handleCancelPlan(p.id)} />
                                                                     )}
                                                                 </div>
@@ -1124,7 +1123,7 @@ const VacationPlanView = () => {
                                 <div className="space-y-3">
                                     {vacationChangeRequests.map(req => {
                                         const meta = req.metadata || {};
-                                        const isProcessing = processingRequestId === req.id;
+                                        const leToca = puedeDecidirSolicitud(req, { miId: user?.id, miSala: salaDelUsuario(user), hasPermission, getScope });
                                         const emp = req.employee;
                                         return (
                                             <div key={req.id} className="bg-warning/10 border border-warning/30 rounded-2xl p-4">
@@ -1136,27 +1135,25 @@ const VacationPlanView = () => {
                                                         <div>
                                                             <p className="text-body-sm font-black text-content">{shortEmployeeName(emp)}</p>
                                                             <p className="text-caption text-content-3 font-medium">
-                                                                Solicita: <strong>{fmtShort(meta.requested_start)}</strong>
+                                                                Pide: <strong>{fmtShort(meta.requested_start)}</strong>
                                                                 <ArrowRight size={10} className="inline mx-1" strokeWidth={2.5} />
                                                                 <strong>{fmtShort(meta.requested_end)}</strong>
                                                             </p>
-                                                            {meta.original_start && (
-                                                                <p className="text-micro text-content-3 mt-0.5">
-                                                                    Original: {fmtShort(meta.original_start)} → {fmtShort(meta.original_end)}
-                                                                </p>
-                                                            )}
+                                                            <p className="text-micro text-content-3 mt-0.5">
+                                                                Ahora: {fmtShort(meta.current_start)} → {fmtShort(meta.current_end)}
+                                                            </p>
+                                                            {meta.choca && <p className="text-caption font-bold text-danger-text mt-0.5">{AVISO_DE_CHOQUE}</p>}
                                                             {req.note && (
                                                                 <p className="text-caption text-warning-text mt-1 italic">"{req.note}"</p>
                                                             )}
                                                         </div>
                                                     </div>
-                                                    {canEdit && (
+                                                    {leToca ? (
                                                         <div className="flex items-center gap-2">
-                                                            <Button tone="success" icon={Check} loading={isProcessing} onClick={() => handleProcessRequest(req, 'APPROVED')}>
-                                                                Aprobar</Button>
-                                                            <Button variant="destructive" icon={X} disabled={isProcessing} onClick={() => setRechazandoCambio(req)}>Rechazar</Button>
+                                                            <Button tone="success" icon={Check} loading={decidiendo} onClick={() => decidirCambio(req, 'approve')}>Aprobar</Button>
+                                                            <Button variant="destructive" icon={X} disabled={decidiendo} onClick={() => setRechazandoCambio(req)}>Rechazar</Button>
                                                         </div>
-                                                    )}
+                                                    ) : <p className="text-caption text-content-3 font-medium">{aQuienLeToca(req, user?.id)}</p>}
                                                 </div>
                                             </div>
                                         );
@@ -1169,6 +1166,11 @@ const VacationPlanView = () => {
                 </div>
             </GlassViewLayout>
 
+            <ConfirmModal isOpen={Boolean(porConfirmar)} onClose={() => setPorConfirmar(null)} onConfirm={() => avanzar('CONFIRMED')}
+                title={`Confirmar el plan ${porConfirmar?.year ?? ''}`}
+                message={`Se confirman las vacaciones de ${branchFilter !== 'ALL' ? 'todas las sucursales' : sinConfirmar === 1 ? '1 persona' : `${sinConfirmar} personas`} y a cada quien le llega su aviso.`}
+                confirmText="Confirmar" cancelText="No" isDestructive={false} isProcessing={avanzando} />
+
             {/* Un rechazo se explica. `required` no es adorno: sin motivo el
                 empleado ve «rechazado» y no sabe qué corregir, y en la base no
                 quedaba nada — este camino ni siquiera escribía `approver_note`.
@@ -1177,12 +1179,12 @@ const VacationPlanView = () => {
             <PromptModal
                 isOpen={Boolean(rechazandoCambio)}
                 onClose={() => setRechazandoCambio(null)}
-                onConfirm={(motivo) => handleProcessRequest(rechazandoCambio, 'REJECTED', motivo)}
+                onConfirm={(motivo) => decidirCambio(rechazandoCambio, 'reject', motivo)}
                 title="Rechazar el cambio"
-                message="Se mantienen las fechas originales. Dile por qué."
+                message="Se mantienen las fechas de antes. Dile por qué."
                 placeholder="Por qué no se puede cambiar..."
                 confirmText="Rechazar"
-                isProcessing={Boolean(processingRequestId)}
+                isProcessing={decidiendo}
                 required
             />
         </>

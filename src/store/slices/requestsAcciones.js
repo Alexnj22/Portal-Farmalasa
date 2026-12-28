@@ -1271,7 +1271,8 @@ export const createRequestsSlice = (set, get) => ({
             // del legajo: hablan de una factura o de una existencia, no de la
             // persona. Ver REQUEST_TYPES_QUE_SE_APLICAN.
             const registerEmployeeEvent = get().registerEmployeeEvent;
-            if (registerEmployeeEvent && !REQUEST_TYPES_QUE_SE_APLICAN.has(req.type)) {
+            // El cambio de vacaciones lo anota la base al mover el plan.
+            if (registerEmployeeEvent && req.type !== 'VACATION_CHANGE' && !REQUEST_TYPES_QUE_SE_APLICAN.has(req.type)) {
                 await registerEmployeeEvent(req.employee.id, {
                     type: req.type,
                     date: meta.startDate || meta.date || hoySV(),
@@ -1578,6 +1579,7 @@ export const createRequestsSlice = (set, get) => ({
                 if (quienPide) {
                     await notifyEmployee(quienPide, approverId, req.type, 'REJECTED', approverNote, parseMeta(req.metadata), null, requestId);
                 }
+                emitir('requests-updated'); // el número de «Mis solicitudes» baja
                 return true;
             }
 

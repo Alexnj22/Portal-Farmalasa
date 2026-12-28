@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.9 — Plan de vacaciones: confirmar el plan y pedir otra fecha
+
+- En «Mis documentos» cada quien ve sus vacaciones del plan y puede «Pedir otra fecha» con el motivo. La responde Talento Humano. Si otra persona de la sucursal ya sale en esas fechas, se avisa.
+- Un cambio aprobado mueve la fecha y las vacaciones confirmadas siguen confirmadas.
+- El plan pre-aprobado se confirma entero con «Confirmar plan», y a cada quien le llega su aviso.
+- Si generar el plan falla a medias, no queda un plan vacío.
+- Las horas son opcionales: «Sale a mitad de turno» y «Vuelve a mitad de turno». Se guardan con las vacaciones.
+- Los nombres ya no bajan de renglón en la tabla y la leyenda se ve completa.
+- «Mis solicitudes»: al rechazar un cambio de turno, el número de la pestaña baja en el momento.
+- El recordatorio de anotar el anticipo en la planilla le sale sólo a quien lo aprueba.
+
+Gemelo: notificaciones — la campana del portal usa el detalle de Solicitudes, que ya cambió
+Gemelo: requests — el detalle de la app es el de los avisos y va en este mismo cambio
+Gemelo: traslados — sólo cambia el detalle de una solicitud personal
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.8 — Inventario inicial: detalles de la página y de la app
 
 - En la app, la sucursal, cerrar y aprobar van arriba en «Revisar», y al abrir otro el título lo dice.

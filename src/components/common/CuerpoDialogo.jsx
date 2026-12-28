@@ -92,7 +92,7 @@ const CuerpoDialogo = memo(({
                 max-h-[88dvh] flex flex-col ${className}`}>
             <div className="p-6 sm:p-8 flex flex-col items-center text-center flex-1 min-h-0 overflow-y-auto">
                 {Icono && (
-                    <div className={`w-14 h-14 rounded-2xl grid place-items-center mb-4 border
+                    <div className={`w-14 h-14 shrink-0 rounded-2xl grid place-items-center mb-4 border
                         bg-surface-card-hover shadow-sm ${TONO_ESCRITORIO[tono] || TONO_ESCRITORIO.brand}`}>
                         <Icono size={26} strokeWidth={2.5} />
                     </div>

@@ -139,53 +139,15 @@ FORMATO DE RESPUESTA:
       throw new Error("El plan generado está vacío.");
     }
 
-    // 7. Upsert header (one per year)
-    const { data: header, error: headerErr } = await supabase
-      .from("vacation_plan_headers")
-      .upsert(
-        {
-          year,
-          status: "DRAFT",
-          ai_generated: true,
-          generated_by: quien.id,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "year" }
-      )
-      .select()
-      .single();
-
-    if (headerErr) throw headerErr;
-
-    // 8. Soft-cancel any existing DRAFT plans for this year (regeneration)
-    const { error: errEscritura } = await supabase
-      .from("vacation_plans")
-      .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
-      .eq("plan_header_id", header.id)
-      .eq("status", "DRAFT");
-    if (errEscritura) throw new Error(`cancelar borradores: ${errEscritura.message}`);
-
-    // 9. Insert new plans
-    const rows = aiPlan.map((item) => {
-      const emp = empList.find((e) => e.employee_id === item.employee_id);
-      return {
-        plan_header_id: header.id,
-        year,
-        employee_id: item.employee_id,
-        branch_id: emp?.sucursal_id ?? null,
-        start_date: item.start_date,
-        end_date: item.end_date,
-        days: item.days ?? 15,
-        status: "DRAFT",
-        created_by: quien.id,
-      };
+    // 7. Guardar la propuesta entera o nada: el encabezado, los borradores de
+    // antes y los nuevos van en una sola transacción.
+    const { data: guardado, error: errGuardar } = await supabase.rpc("guardar_propuesta_de_vacaciones", {
+      p_anio: year, p_por: quien.id, p_filas: aiPlan,
     });
-
-    const { error: insertErr } = await supabase.from("vacation_plans").insert(rows);
-    if (insertErr) throw insertErr;
+    if (errGuardar) throw new Error(errGuardar.message);
 
     return new Response(
-      JSON.stringify({ success: true, header_id: header.id, count: rows.length }),
+      JSON.stringify({ success: true, header_id: guardado.plan, count: guardado.guardados }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {

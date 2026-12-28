@@ -5,8 +5,8 @@
 // los días usados y la lista salen del núcleo (`planDeVacaciones`), los mismos
 // del portal.
 //
-// Las solicitudes de cambio se aprueban o rechazan acá (con motivo), con la
-// misma acción del portal (`processChangeRequest`). Cada persona lleva su
+// Las solicitudes de cambio se aprueban o rechazan acá (con motivo), por el
+// mismo camino de Solicitudes personales (`decidirSolicitud`). Cada persona lleva su
 // saldo del año (15 menos los días usados) y el comentario del plan, y el año
 // entero se ve como una línea de tiempo por persona (el Gantt del portal).
 // Con la llave de editar el plan: «Asignar vacaciones» (`vacaciones/plan`, con
@@ -22,6 +22,8 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { diasUsadosPorPersona, ESTADO_PLAN, planesVisibles } from '@nucleo/utils/planDeVacaciones';
+import { puedeDecidirSolicitud } from '@nucleo/utils/bandejaDeSolicitudes';
+import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { fechaTexto, hoySV, NOMBRES_DE_MES } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -42,7 +44,7 @@ import FijoArriba from '../componentes/FijoArriba';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
 import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
-const COLOR_PLAN = { get DRAFT() { return colorSistema.texto2; }, get PRE_APPROVED() { return MARCA.azulClaro; }, CHANGE_REQUESTED: MARCA.ambar, APPROVED: MARCA.verde,
+const COLOR_PLAN = { get DRAFT() { return colorSistema.texto2; }, get PRE_APPROVED() { return MARCA.azulClaro; },
   get PLANNED() { return MARCA.azulClaro; }, CONFIRMED: MARCA.verde, get TAKEN() { return colorSistema.texto2; }, CANCELLED: MARCA.rojo };
 const corta = (f) => fechaTexto(f, { day: 'numeric', month: 'short' });
 
@@ -56,14 +58,13 @@ export default function Vacaciones() {
   const cambios = useStaffStore((s) => s.vacationChangeRequests);
   const fetchVacationPlans = useStaffStore((s) => s.fetchVacationPlans);
   const fetchVacationChangeRequests = useStaffStore((s) => s.fetchVacationChangeRequests);
-  const processChangeRequest = useStaffStore((s) => s.processChangeRequest);
   const updateVacationPlanStatus = useStaffStore((s) => s.updateVacationPlanStatus);
   const deleteVacationPlan = useStaffStore((s) => s.deleteVacationPlan);
   const encabezados = useStaffStore((s) => s.vacationHeaders);
   const generando = useStaffStore((s) => s.isGeneratingPlan);
   const fetchVacationHeaders = useStaffStore((s) => s.fetchVacationHeaders);
   const generateAIPlan = useStaffStore((s) => s.generateAIPlan);
-  const preApprovePlan = useStaffStore((s) => s.preApprovePlan);
+  const avanzarPlan = useStaffStore((s) => s.avanzarPlan);
   const [vista, setVista] = useState('lista');
   const todas = getScope?.('vacation_plan') === 'ALL';
   const anioActual = Number(hoySV().slice(0, 4));
@@ -109,8 +110,9 @@ export default function Vacaciones() {
   const puedeEditar = hasPermission('vacation_plan', 'can_edit');
   // El encabezado del plan del año y sus dos acciones del portal: generar (o
   // rehacer) la propuesta (`generateAIPlan`) y pre-aprobarla para que la vean
-  // los empleados (`preApprovePlan`).
+  // los empleados o confirmarlo entero (`avanzarPlan`).
   const encabezado = (encabezados || []).find((h) => h.year === anio) || null;
+  const sinConfirmar = delAnio.filter((p) => p.plan_header_id === encabezado?.id && p.status === 'PRE_APPROVED').length;
   const borradores = delAnio.filter((p) => p.status === 'DRAFT').length;
   const generar = () => Alert.alert(encabezado ? 'Rehacer la propuesta' : 'Generar la propuesta', `El portal propone las vacaciones de ${anio}. Lo que esté en borrador se reemplaza.`, [
     { text: 'Cancelar', style: 'cancel' },
@@ -119,23 +121,29 @@ export default function Vacaciones() {
       if (r?.success) { listo('Plan generado', `${r.count} vacaciones propuestas por el portal.`); cargar(); } else fallo('No se generó', r?.error || 'No se pudo generar el plan.');
     } },
   ]);
-  const preAprobar = () => Alert.alert('Pre-aprobar el plan', `El plan ${anio} pasa a ser visible para los empleados.`, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Pre-aprobar', onPress: async () => {
-      const ok = await Promise.resolve(preApprovePlan(encabezado.id, anio)).catch(() => false);
-      if (ok) { listo('Pre-aprobado', 'El plan es ahora visible para los empleados.'); cargar(); } else fallo('No se pudo pre-aprobar', '');
-    } },
+  const avanzar = async (a) => {
+    const r = await Promise.resolve(avanzarPlan(encabezado.id, a)).catch((e) => ({ ok: false, error: e }));
+    if (!r.ok) { fallo(a === 'CONFIRMED' ? 'No se confirmó' : 'No se pre-aprobó', mensajeAmigable(r.error)); return; }
+    const n = r.cuantos === 1 ? '1 persona' : `${r.cuantos} personas`;
+    listo(a === 'CONFIRMED' ? 'Plan confirmado' : 'Pre-aprobado', a === 'CONFIRMED' ? `Vacaciones confirmadas de ${n}.` : `Ya lo ven ${n}.`);
+    cargar();
+  };
+  const preAprobar = () => Alert.alert('Pre-aprobar el plan', `Cada quien ve sus vacaciones de ${anio} y puede pedir otra fecha.`, [
+    { text: 'Cancelar', style: 'cancel' }, { text: 'Pre-aprobar', onPress: () => avanzar('PRE_APPROVED') },
+  ]);
+  const confirmarPlan = () => Alert.alert(`Confirmar el plan ${anio}`, `Se confirman las vacaciones de ${sala !== 'ALL' ? 'todas las sucursales' : sinConfirmar === 1 ? '1 persona' : `${sinConfirmar} personas`} y a cada quien le llega su aviso.`, [
+    { text: 'Cancelar', style: 'cancel' }, { text: 'Confirmar', onPress: () => avanzar('CONFIRMED') },
   ]);
   // Editar, confirmar o cancelar un plan, como los botones de la fila del
-  // portal (sólo planificado o confirmado; confirmar, sólo planificado).
+  // portal (confirmar, sólo lo pre-aprobado o planificado).
   const acciones = (p) => {
-    if (!puedeEditar || !['PLANNED', 'CONFIRMED'].includes(p.status)) return;
+    if (!puedeEditar || !['DRAFT', 'PRE_APPROVED', 'PLANNED', 'CONFIRMED'].includes(p.status)) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     const quien = p.employee ? shortEmployeeName(p.employee) : 'esta persona';
     const ops = [['Editar', () => router.push({ pathname: '/vacaciones/plan', params: { id: String(p.id) } })]];
-    if (p.status === 'PLANNED') ops.push(['Confirmar', async () => {
-      try { await updateVacationPlanStatus(p.id, 'CONFIRMED'); listo('Vacaciones confirmadas', quien); cargar(); }
-      catch (e) { fallo('No se pudo confirmar', mensajeSiHay(e, '')); }
+    if (['PRE_APPROVED', 'PLANNED'].includes(p.status)) ops.push(['Confirmar', async () => {
+      const ok = await updateVacationPlanStatus(p.id, 'CONFIRMED');
+      if (ok) { listo('Vacaciones confirmadas', quien); cargar(); } else fallo('No se confirmó', 'Las vacaciones siguen sin confirmar. Intenta de nuevo.');
     }]);
     ops.push(['Cancelar el plan', () => Alert.alert('Cancelar vacaciones', `Se cancela el plan de ${quien} (${corta(p.start_date)} – ${corta(p.end_date)}).`, [
       { text: 'No', style: 'cancel' },
@@ -187,16 +195,17 @@ export default function Vacaciones() {
         {puedeEditar ? (
           <View style={{ marginHorizontal: 16, gap: 8 }}>
             <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
-              {encabezado ? `Plan ${anio}: ${({ DRAFT: 'Borrador', PRE_APPROVED: 'Pre-aprobado · visible para empleados', FINALIZED: 'Finalizado' })[encabezado.status] || encabezado.status}${encabezado.ai_generated ? ' · propuesto por el portal' : ''}` : `Plan ${anio}: sin plan generado`}
+              {encabezado ? `Plan ${anio}: ${({ DRAFT: 'Borrador', PRE_APPROVED: 'Pre-aprobado · visible para empleados', CONFIRMED: 'Confirmado' })[encabezado.status] || encabezado.status}${encabezado.ai_generated ? ' · propuesto por el portal' : ''}` : `Plan ${anio}: sin plan generado`}
             </Text>
             {!encabezado || encabezado.status === 'DRAFT' ? (
               <BotonGrande texto={generando ? 'Generando…' : encabezado ? 'Rehacer la propuesta' : 'Generar la propuesta'} borde color={MARCA.violetaClaro} deshabilitado={generando} onPress={generar} />
             ) : null}
             {encabezado?.status === 'DRAFT' && borradores > 0 ? <BotonGrande texto="Pre-aprobar el plan" color={MARCA.azul} onPress={preAprobar} /> : null}
+            {encabezado?.status === 'PRE_APPROVED' && sinConfirmar > 0 ? <BotonGrande texto="Confirmar el plan" color={MARCA.verde} onPress={confirmarPlan} /> : null}
           </View>
         ) : null}
-        <SolicitudesDeCambio cambios={(cambios || []).filter((c) => c.status === 'PENDING')} puedeDecidir={hasPermission('vacation_plan', 'can_edit')}
-          procesar={processChangeRequest} aprobadorId={user?.id} alTerminar={cargar} />
+        <SolicitudesDeCambio cambios={(cambios || []).filter((c) => c.status === 'PENDING')}
+          puedeDecidir={(r) => puedeDecidirSolicitud(r, { miId: user?.id, miSala: salaDelUsuario(user), hasPermission, getScope })} miId={user?.id} alTerminar={cargar} />
         {vista === 'anio' ? <GanttDelAnio planes={visibles} anio={anio} colorDe={(st) => COLOR_PLAN[st] ?? colorSistema.texto2} /> : null}
         {aproximado && texto ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto="No hay coincidencia exacta: se muestran nombres parecidos." /></View> : null}
         {cargandoPlanes && !delAnio.length ? <Cargando /> : vista === 'anio' ? null : porMes.map(([mes, lista]) => (

@@ -111,6 +111,9 @@ export const faltaMotivo = ({ rechazando, parcial, nota }) =>
 /** El anticipo no se descuenta solo de la planilla: a quien lo aprueba se le recuerda. */
 export function recordatorioDeAnticipo(req, miId) {
     if (req?.type !== 'ADVANCE' || !miId || String(req.employee_id ?? req.employee?.id ?? '') === String(miId)) return null;
+    // A quien no le toca aprobarlo, o no lo aprobó, no le sirve.
+    const leToca = req.status === 'PENDING' ? req.le_toca?.a_mi !== false : String(req.approver_id ?? miId) === String(miId);
+    if (!leToca) return null;
     if (req.status === 'PENDING') return 'Si lo apruebas, anótalo en la planilla. No se descuenta solo.';
     if (req.status === 'APPROVED') return 'Anótalo en la planilla. No se descuenta solo.';
     return null;

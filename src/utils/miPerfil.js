@@ -119,7 +119,7 @@ export function ausenciaDelDia(eventos, dia) {
 
 /** Las próximas vacaciones planificadas o confirmadas que todavía no terminan. */
 export function proximasVacaciones(planes = [], hoy = hoySV()) {
-    return planes.find((vp) => vp.end_date >= hoy && (vp.status === 'PLANNED' || vp.status === 'CONFIRMED')) || null;
+    return planes.find((vp) => vp.end_date >= hoy && ['PRE_APPROVED', 'PLANNED', 'CONFIRMED'].includes(vp.status)) || null;
 }
 
 /**

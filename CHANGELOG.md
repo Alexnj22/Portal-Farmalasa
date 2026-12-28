@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.123 — El marcador avisa si no guardó el horario declarado
+
+- Al marcar en un día libre y declarar las horas, si el horario no se guarda el marcador lo dice. La entrada queda marcada igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.122 — El Monitor sin marcas y la ficha de empleado a 1024
 
 - **Monitor, portal y app:** si no hay marcas que sirvan (no se pudieron leer o ya vencieron), los contadores que dependen de ellas dicen «—» y las personas salen por sucursal, sin estado. Antes decía «Pendientes 11» y «Sin marcar» en cada una. Los filtros quedan apagados hasta que se lean.

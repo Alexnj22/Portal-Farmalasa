@@ -272,6 +272,9 @@
       "agotado",
       "revisar"
     ],
+    "historico_venta_lineas": [
+      "suelta"
+    ],
     "historico_productos": [
       "agotado",
       "mismo_codigo",

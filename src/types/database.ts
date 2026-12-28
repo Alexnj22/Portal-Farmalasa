@@ -21675,6 +21675,7 @@ export type Database = {
           orden: number
           producto_id: number | null
           servicio: string | null
+          suelta: boolean
           venta_id: number
         }
         ComputedFields: never
@@ -21686,6 +21687,7 @@ export type Database = {
           orden: number
           producto_id?: number | null
           servicio?: string | null
+          suelta?: boolean
           venta_id: number
         }
         Update: {
@@ -21696,6 +21698,7 @@ export type Database = {
           orden?: number
           producto_id?: number | null
           servicio?: string | null
+          suelta?: boolean
           venta_id?: number
         }
         Relationships: [

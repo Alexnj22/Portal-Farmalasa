@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.137 — Histórico: corregir una unidad ajusta sus ventas
+
+- En el histórico de sólo consulta, al corregir la unidad de un producto, sus ventas sueltas se ajustan a la nueva. Antes quedaban con la anterior.
+- Sólo la base; la página no cambia.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.136 — El historial dice «Ingreso en vacaciones»
 
 - El ingreso de una persona en sus vacaciones aparecía en su historial como «Regreso anticipado». Ahora se llama igual que el botón y el formulario. Se archiva la migración que protege los papeles adjuntos de las solicitudes.

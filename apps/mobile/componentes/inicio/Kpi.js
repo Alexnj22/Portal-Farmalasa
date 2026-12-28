@@ -24,7 +24,10 @@ const Fallo = createContext(false);
 
 export default function Kpi(props) {
   const fallo = useContext(Fallo);
-  return <Tarjeta {...props} {...(fallo ? { valor: '—', apoyo: null, visual: null, pide: false, onPress: undefined, color: '#8E8E93' } : null)} />;
+  if (fallo) return <Tarjeta {...props} valor="—" apoyo={null} visual={null} pide={false} onPress={undefined} color="#8E8E93" />;
+  // Sólo ESTA baldosa no se pudo leer: lo dice ella, y se puede abrir igual.
+  if (props.fallo) return <Tarjeta {...props} valor="—" apoyo="No se pudo cargar" visual={null} pide={false} color="#8E8E93" />;
+  return <Tarjeta {...props} />;
 }
 
 function Tarjeta({ icono, rotulo, valor, apoyo, color, pide = false, onPress, visual }) {

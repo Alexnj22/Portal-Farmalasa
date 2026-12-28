@@ -107,7 +107,7 @@ export function ConsultaPrecios() {
 // la ficha del producto.
 export function ConsultaInventario({ ctx }) {
   const miErp = BRANCH_A_ERP[ctx?.sala] ?? null;
-  const { dato, cargando } = useDato(miErp ? `faltantes-otra-sala:${miErp}` : null, async () => {
+  const { dato, cargando, error } = useDato(miErp ? `faltantes-otra-sala:${miErp}` : null, async () => {
     const { filas, error } = await fetchFaltantesConStockEnOtraSala(miErp, 20);
     if (error) throw error;
     return filas;
@@ -119,6 +119,7 @@ export function ConsultaInventario({ ctx }) {
       <Renglon primero titulo="Busca un producto o su principio activo" detalle="Existencia por sucursal y por lote"
         izquierda={<Chip icono="Search" color={MARCA.azul} tamano={30} />} onPress={() => router.navigate('/buscar')} />
       {miErp && cargando && !dato ? <Esqueleto lineas={2} /> : null}
+      {error ? <Vacio texto="No se pudo ver qué falta en tu sucursal." /> : null}
       {faltantes.length ? (
         <>
           <Text style={{ color: colorSistema.texto2, fontSize: 12, fontWeight: '700', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginTop: 8, marginBottom: 2 }}>Sin existencia, puedes solicitar en estas sucursales</Text>
@@ -169,7 +170,7 @@ export function Traslados({ ctx }) {
 
 // ── Bitácoras de mi sala ────────────────────────────────────────────────────
 export function Bitacoras({ ctx }) {
-  const { dato, cargando } = useDato(`bitacora:${ctx.sala}`, async () => {
+  const { dato, cargando, error } = useDato(`bitacora:${ctx.sala}`, async () => {
     const r = await fetchBitacoraDia(ctx.sala, hoySV());
     if (r.error) throw r.error;
     return pendientesDelDia(r.dia);
@@ -179,7 +180,7 @@ export function Bitacoras({ ctx }) {
   const ir = () => ctx.abrir(ronda ? '/bitacoras?ronda=1' : '/bitacoras');
   return (
     <Widget titulo="Bitácoras de mi sucursal" icono="Thermometer" color={MARCA.rojo} cuenta={p.vencidas} onAbrir={ir} accion={ronda ? 'Pasar la ronda' : 'Anotar'}>
-      {cargando && !dato ? <Esqueleto lineas={2} /> : (
+      {cargando && !dato ? <Esqueleto lineas={2} /> : error ? <Vacio texto="No se pudo cargar." /> : (
         <View style={{ gap: 10 }}>
           {p.vencidas ? <Renglon primero titulo={`${p.vencidas} lectura${p.vencidas > 1 ? 's' : ''} vencida${p.vencidas > 1 ? 's' : ''}`} onPress={ir}
             izquierda={<Chip icono="AlertTriangle" color={MARCA.rojo} tamano={30} />} /> : null}
@@ -200,7 +201,7 @@ export function Bitacoras({ ctx }) {
 // `app/receta/[id].js` para completarlo; sin él, el libro.
 export function RecetasPendientes({ ctx }) {
   const farmacia = (ctx.sucursales || []).find((b) => String(b.id) === String(ctx.sala))?.type === 'FARMACIA';
-  const { dato, cargando } = useDato(farmacia ? `recetas:${ctx.sala}` : null, async () => {
+  const { dato, cargando, error } = useDato(farmacia ? `recetas:${ctx.sala}` : null, async () => {
     const hoy = hoySV();
     const r = await fetchLibro(ctx.sala, { desde: sumarDias(hoy, -400), hasta: hoy, estado: 'pendiente' });
     if (r.error) throw r.error;
@@ -213,7 +214,7 @@ export function RecetasPendientes({ ctx }) {
   const tarde = lista.filter((r) => diasEntre(String(r.fecha).slice(0, 10), hoy) >= 2).length;
   return (
     <Widget titulo="Recetas pendientes" icono="Pill" color={MARCA.violeta} cuenta={lista.length} onAbrir={() => ctx.abrir('/bitacoras')} accion="Ver el libro">
-      {cargando && !dato ? <Esqueleto lineas={3} /> : lista.length ? (
+      {cargando && !dato ? <Esqueleto lineas={3} /> : error ? <Vacio texto="No se pudo cargar." /> : lista.length ? (
         <View>
           {tarde ? <Vacio texto={`${tarde} llevan 2 días o más`} /> : null}
           {lista.slice(0, 5).map((r, i) => (

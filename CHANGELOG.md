@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.114 — Inicio dice si algo no se pudo leer
+
+- En la app, «Solicitudes» decía «0 · Al día» cuando no se había podido leer. Ahora dice «—» y «No se pudo cargar».
+- Lo mismo en las demás baldosas y tarjetas de Inicio, en la app y en el portal: ventas, presentes, ausencias, facturas, cotizaciones, traslados, cortes, alertas, reservas, bitácoras y recetas.
+- En la app, deslizar hacia abajo también vuelve a leer las solicitudes.
+
+Gemelo: monitor — sólo un punto de más en el aviso de la app
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.113 — Ingreso en vacaciones: sólo si la persona está de vacaciones
 
 Autorizar el ingreso de alguien en vacaciones suma horas debidas a su favor. Ahora no deja guardar si la persona no está de vacaciones hoy o si la fecha cae fuera de ellas; antes sólo avisaba. Tampoco ofrece turnos archivados. Igual en el portal y en la app.

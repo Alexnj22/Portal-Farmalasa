@@ -12,7 +12,7 @@ import { fetchMetaSala } from '@nucleo/data/metas';
 import { SALAS_VENTA } from '@nucleo/utils/metasUtils';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { cumplenEl, empleadosActivos, presentesEl, problemasPorSala, sumarSalas } from '@nucleo/utils/inicio';
+import { baldosaDePendientes, cumplenEl, empleadosActivos, presentesEl, problemasPorSala, sumarSalas } from '@nucleo/utils/inicio';
 import { diaSV } from '@nucleo/utils/fecha';
 import { Titulo } from './Tarjeta';
 import Widget, { Chip, Cuenta, Esqueleto, Renglon, Vacio } from './Widget';
@@ -53,21 +53,24 @@ export function Hoy({ pestana, datos, ctx }) {
   // Notificaciones): así cuenta también los ajustes de Mín·Máx, que viven en
   // otra tabla y el conteo viejo no veía — decía «Al día» con uno esperando.
   const solicitudes = usePorDecidir((s) => s.items.filter((i) => i.tipo === 'solicitud' || i.tipo === 'minmax').length);
+  const fallas = datos.fallas || {};
+  const bSolicitudes = baldosaDePendientes(solicitudes, usePorDecidir((s) => s.solicitudesSinLeer), { hay: 'por decidir', nada: 'Al día' });
+  const bAlertas = baldosaDePendientes(alertas, fallas.alertasOp, { hay: `alerta${alertas > 1 ? 's' : ''}`, nada: 'Sin alertas', cero: '✓' });
 
   const K = {
-    ventas: <Kpi key="v" icono="TrendingUp" rotulo="Ventas hoy" valor={dinero(ventasTotal)} color={MARCA.verde} onPress={() => abrir('/ventas-hoy')}
+    ventas: <Kpi key="v" icono="TrendingUp" rotulo="Ventas hoy" fallo={fallas.ventas} valor={dinero(ventasTotal)} color={MARCA.verde} onPress={() => abrir('/ventas-hoy')}
       visual={<Curva valores={porHora} color={MARCA.verde} />} />,
-    presentes: <Kpi key="p" icono="UserCheck" rotulo="Presentes" valor={datos.marcasSinLeer ? '—' : `${presentes}`} apoyo={datos.marcasSinLeer ? 'no se pudo leer' : emps.length ? `de ${emps.length}` : null} color={MARCA.azul} onPress={puede('monitor') ? () => abrir('/monitor') : null}
-      visual={emps.length && !datos.marcasSinLeer ? <Avance parte={presentes} total={emps.length} color={MARCA.azul} /> : null} />,
-    solicitudes: <Kpi key="s" icono="ClipboardList" rotulo="Solicitudes" valor={`${solicitudes}`} apoyo={solicitudes ? 'por decidir' : 'Al día'} color={MARCA.ambar} pide={solicitudes > 0} onPress={() => abrir('/solicitudes')} />,
-    alertas: <Kpi key="a" icono="Building2" rotulo="Sucursales" valor={alertas ? `${alertas}` : '✓'} apoyo={alertas ? `alerta${alertas > 1 ? 's' : ''}` : 'Sin alertas'} color={alertas ? MARCA.rojo : MARCA.verde} pide={alertas > 0} onPress={puede('branches') ? () => abrir('/sucursales') : null} />,
+    presentes: <Kpi key="p" icono="UserCheck" rotulo="Presentes" fallo={fallas.asistencia} valor={`${presentes}`} apoyo={emps.length ? `de ${emps.length}` : null} color={MARCA.azul} onPress={puede('monitor') ? () => abrir('/monitor') : null}
+      visual={emps.length ? <Avance parte={presentes} total={emps.length} color={MARCA.azul} /> : null} />,
+    solicitudes: <Kpi key="s" icono="ClipboardList" rotulo="Solicitudes" {...bSolicitudes} color={MARCA.ambar} pide={solicitudes > 0} onPress={() => abrir('/solicitudes')} />,
+    alertas: <Kpi key="a" icono="Building2" rotulo="Sucursales" {...bAlertas} color={alertas ? MARCA.rojo : MARCA.verde} pide={alertas > 0} onPress={puede('branches') ? () => abrir('/sucursales') : null} />,
     activos: <Kpi key="ac" icono="Users" rotulo="Activos" valor={`${emps.length}`} color={MARCA.azul} onPress={puede('staff_list') ? () => abrir('/personal') : null} />,
-    ausentes: <Kpi key="au" icono="UserX" rotulo="Ausencias" valor={`${ausentes}`} apoyo={ausentes ? 'hoy' : 'Nadie falta'} color={MARCA.rojo} pide={ausentes > 0} />,
-    facturado: <Kpi key="f" icono="BarChart2" rotulo="Facturado hoy" valor={dinero(facturado)} color={MARCA.ambar} onPress={puede('facturacion') ? () => abrir('/facturacion') : null} />,
-    documentos: <Kpi key="d" icono="FileText" rotulo="Facturas" valor={`${(datos.facturas || []).length}`} apoyo="hoy" color={MARCA.violeta} />,
-    cotizaciones: <Kpi key="c" icono="Receipt" rotulo="Cotizaciones" valor={`${datos.cotizaciones?.n ?? 0}`} apoyo="activas" color={MARCA.azul} onPress={puede('cotizaciones') ? () => abrir('/cotizaciones') : null} />,
-    traslados: <Kpi key="t" icono="ArrowLeftRight" rotulo="Traslados" valor={`${datos.traslados ?? 0}`} apoyo="por confirmar" color={MARCA.azul} pide={(datos.traslados ?? 0) > 0} onPress={() => abrir('/traslados')} />,
-    cortes: <Kpi key="co" icono="Wallet" rotulo="Cortes" valor={`${datos.cortes ?? 0}`} apoyo="por confirmar" color={MARCA.verde} pide={(datos.cortes ?? 0) > 0} onPress={() => abrir('/cortes')} />,
+    ausentes: <Kpi key="au" icono="UserX" rotulo="Ausencias" fallo={datos.ausencias === null} valor={`${ausentes}`} apoyo={ausentes ? 'hoy' : 'Nadie falta'} color={MARCA.rojo} pide={ausentes > 0} />,
+    facturado: <Kpi key="f" icono="BarChart2" rotulo="Facturado hoy" fallo={fallas.facturas} valor={dinero(facturado)} color={MARCA.ambar} onPress={puede('facturacion') ? () => abrir('/facturacion') : null} />,
+    documentos: <Kpi key="d" icono="FileText" rotulo="Facturas" fallo={fallas.facturas} valor={`${(datos.facturas || []).length}`} apoyo="hoy" color={MARCA.violeta} />,
+    cotizaciones: <Kpi key="c" icono="Receipt" rotulo="Cotizaciones" fallo={fallas.cotizaciones} valor={`${datos.cotizaciones?.n ?? 0}`} apoyo="activas" color={MARCA.azul} onPress={puede('cotizaciones') ? () => abrir('/cotizaciones') : null} />,
+    traslados: <Kpi key="t" icono="ArrowLeftRight" rotulo="Traslados" fallo={fallas.traslados} valor={`${datos.traslados ?? 0}`} apoyo="por confirmar" color={MARCA.azul} pide={(datos.traslados ?? 0) > 0} onPress={() => abrir('/traslados')} />,
+    cortes: <Kpi key="co" icono="Wallet" rotulo="Cortes" fallo={fallas.cortes} valor={`${datos.cortes ?? 0}`} apoyo="por confirmar" color={MARCA.verde} pide={(datos.cortes ?? 0) > 0} onPress={() => abrir('/cortes')} />,
   };
   const PARES = {
     general: [[puede('dash_sales') ? 'ventas' : 'activos', 'presentes'], ['solicitudes', 'alertas']],
@@ -85,7 +88,7 @@ export function Hoy({ pestana, datos, ctx }) {
 // ── Pendiente para ti ───────────────────────────────────────────────────────
 export function Pendientes({ datos, ctx }) {
   const porDecidir = usePorDecidir((s) => s.items);
-  const sinLeer = usePorDecidir((s) => s.sinLeer);
+  const sinLeer = usePorDecidir((s) => s.sinLeer) || !!datos.fallas?.cortes;
   const filas = [
     { id: 'solicitudes', n: porDecidir.filter((i) => i.tipo === 'solicitud' || i.tipo === 'minmax').length, icono: 'ClipboardList', texto: 'Solicitudes por decidir', ruta: '/solicitudes', color: MARCA.ambar },
     { id: 'traslados', n: porDecidir.filter((i) => i.tipo === 'traslado' || i.tipo === 'envio').length, icono: 'ArrowLeftRight', texto: 'Traslados por contestar', ruta: '/traslados', color: MARCA.azul },
@@ -94,6 +97,7 @@ export function Pendientes({ datos, ctx }) {
   const total = filas.reduce((s, f) => s + f.n, 0);
   return (
     <Widget titulo="Pendiente para ti" icono="Bell" color={MARCA.ambar} cuenta={total}>
+      {filas.length && sinLeer ? <Vacio texto="No se pudo cargar todo. Puede haber más." /> : null}
       {filas.length ? filas.map((f, i) => (
         <Renglon key={f.id} primero={!i} titulo={f.texto} onPress={() => ctx.abrir(f.ruta)}
           izquierda={<Chip icono={f.icono} color={f.color} tamano={30} />}
@@ -118,12 +122,12 @@ export function Ventas({ datos, ctx }) {
       <Pressable onPress={() => abrir()} style={{ paddingHorizontal: 4 }}>
         <Titulo texto="Ventas de hoy" icono="TrendingUp" color={MARCA.verde} accion="Ver todo" />
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: -4 }}>
-          <Text style={{ color: colorSistema.texto, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatMoney(total)}</Text>
+          <Text style={{ color: colorSistema.texto, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{datos.fallas?.ventas ? '—' : formatMoney(total)}</Text>
           <LeyendaCorta />
         </View>
       </Pressable>
       {salas.length ? <RejillaDeSalas salas={salas} nombre={nombre} onElegir={abrir} />
-        : <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>Todavía no hay ventas hoy.</Text>}
+        : <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{datos.fallas?.ventas ? 'No se pudo cargar.' : 'Todavía no hay ventas hoy.'}</Text>}
     </View>
   );
 }
@@ -162,23 +166,23 @@ export function Meta({ datos, ctx }) {
   const todas = ctx.getScope?.('dash_meta_sala') === 'ALL';
   const salas = salasDeVenta(ctx.sucursales, SALAS_VENTA);
   const [elegida, setElegida] = useState(() => (SALAS_VENTA.includes(Number(ctx.sala)) ? String(ctx.sala) : String(SALAS_VENTA[0])));
-  const { dato: deLaElegida, cargando } = useDato(todas ? `meta:${elegida}` : null, () => fetchMetaSala(elegida));
+  const { dato: deLaElegida, cargando, error } = useDato(todas ? `meta:${elegida}` : null, () => fetchMetaSala(elegida));
   if (todas) {
     return (
-      <MetaDe m={deLaElegida} cargando={cargando} ctx={ctx}
+      <MetaDe m={deLaElegida} cargando={cargando} sinLeer={!!error} ctx={ctx}
         selector={<SelectorDeSala salas={salas} activa={elegida} onCambiar={setElegida} />} />
     );
   }
-  return datos.meta ? <MetaDe m={datos.meta} ctx={ctx} /> : null;
+  return datos.meta || datos.fallas?.meta ? <MetaDe m={datos.meta} sinLeer={datos.fallas?.meta} ctx={ctx} /> : null;
 }
 
-function MetaDe({ m, ctx, selector = null, cargando = false }) {
+function MetaDe({ m, ctx, selector = null, cargando = false, sinLeer = false }) {
   const vistaCompleta = useAuth().hasPermission('dash_meta_sala_vista_completa');
   if (!m) {
     return (
       <Widget titulo="Meta del mes" icono="Target" color={MARCA.azul} onAbrir={ctx.puede('metas') ? () => ctx.abrir('/metas') : null}>
         {selector}
-        {cargando ? <Esqueleto lineas={2} /> : <Vacio texto="Esta sucursal no tiene meta este mes" />}
+        {cargando ? <Esqueleto lineas={2} /> : <Vacio texto={sinLeer ? 'No se pudo cargar.' : 'Esta sucursal no tiene meta este mes'} />}
       </Widget>
     );
   }
@@ -225,19 +229,19 @@ export function Equipo({ datos, ctx }) {
   const cumple = cumplenEl(emps, datos.hoy);
   const ausentes = (datos.ausencias || []).length;
   return (
-    <Widget titulo="Equipo hoy" icono="Users" color={MARCA.azul} cuenta={datos.marcasSinLeer ? null : presentes.length} onAbrir={ctx.puede('monitor') ? () => ctx.abrir('/monitor') : null}>
+    <Widget titulo="Equipo hoy" icono="Users" color={MARCA.azul} cuenta={datos.fallas?.asistencia ? 0 : presentes.length} onAbrir={ctx.puede('monitor') ? () => ctx.abrir('/monitor') : null}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {(datos.marcasSinLeer ? [] : presentes).slice(0, 6).map((e, i) => (
+        {(datos.fallas?.asistencia ? [] : presentes).slice(0, 6).map((e, i) => (
           <View key={e.id} style={{ marginLeft: i ? -6 : 0 }}>
             <Avatar empleado={e} tamano={36} />
           </View>
         ))}
-        <Text style={{ marginLeft: presentes.length ? 12 : 0, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>
-          {datos.marcasSinLeer ? 'No se pudieron leer las marcas' : presentes.length ? `${presentes.length} en turno` : 'Nadie ha marcado aún'}
+        <Text style={{ marginLeft: presentes.length && !datos.fallas?.asistencia ? 12 : 0, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>
+          {datos.fallas?.asistencia ? 'No se pudieron leer las marcaciones' : presentes.length ? `${presentes.length} en turno` : 'Nadie ha marcado aún'}
         </Text>
       </View>
       <Text style={{ color: colorSistema.texto2, fontSize: 14, marginTop: 10 }}>
-        {[ausentes ? `${ausentes} ausente${ausentes > 1 ? 's' : ''}` : 'Nadie falta', cumple.length ? `🎂 ${cumple.map((e) => shortEmployeeName(e).split(' ')[0]).join(', ')} cumple${cumple.length > 1 ? 'n' : ''} hoy` : null].filter(Boolean).join(' · ')}
+        {[ausentes ? `${ausentes} ausente${ausentes > 1 ? 's' : ''}` : datos.ausencias === null ? 'No se pudo ver quién falta' : datos.ausencias ? 'Nadie falta' : null, cumple.length ? `🎂 ${cumple.map((e) => shortEmployeeName(e).split(' ')[0]).join(', ')} cumple${cumple.length > 1 ? 'n' : ''} hoy` : null].filter(Boolean).join(' · ')}
       </Text>
     </Widget>
   );
@@ -282,11 +286,11 @@ export const ROTULO_WIDGET = {
 };
 
 export const SECCIONES = [
-  { id: 'pendientes', pestanas: ['general', 'operacion'], visible: (d) => d.solicitudes != null || d.traslados != null || d.cortes != null, Componente: Pendientes },
+  { id: 'pendientes', pestanas: ['general', 'operacion'], visible: (d) => ['solicitudes', 'traslados', 'cortes'].some((k) => d[k] != null || d.fallas?.[k]), Componente: Pendientes },
   { id: 'ventas', pestanas: ['general', 'comercial'], permiso: 'dash_sales', Componente: Ventas },
   { id: 'ventas_hora', pestanas: ['general', 'comercial'], permiso: 'dash_sales', Componente: VentasPorHora },
   { id: 'pedir_ajuste', pestanas: ['general', 'operacion'], permiso: O.PERMISOS_DE_AJUSTE, Componente: O.PedirAjuste },
-  { id: 'meta', pestanas: ['general', 'comercial'], permiso: 'dash_meta_sala', visible: (d) => !!d.meta || d.metaTodas, Componente: Meta },
+  { id: 'meta', pestanas: ['general', 'comercial'], permiso: 'dash_meta_sala', visible: (d) => !!d.meta || d.metaTodas || d.fallas?.meta, Componente: Meta },
   { id: 'equipo', pestanas: ['general'], permiso: 'dash_shifts', Componente: Equipo },
   { id: 'sucursales', pestanas: ['general'], permiso: 'dash_branches', Componente: W.AlertasSucursales },
   { id: 'datos_pedidos', pestanas: ['general', 'comercial'], permiso: 'dash_dato_pedido', Componente: G.DatosQueFaltan },

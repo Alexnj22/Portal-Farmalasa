@@ -38,13 +38,13 @@ const DIAS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 // Como el portal, se puede ir a semanas anteriores (‹ ›): esas no están en la
 // copia del store (trae los últimos días), así que se leen de la base
 // (`fetchPresentesPorDia`, paginada).
-export function Tendencia({ ctx, datos: d0 }) {
+export function Tendencia({ datos: d0, ctx }) {
   const emps = deLaSala(ctx, 'dash_trend');
   const [atras, setAtras] = useState(0);
   const hoy = hoySV();
   const fin = sumarDias(hoy, -7 * atras);
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(fin, i - 6));
-  const { dato: viejas, cargando } = useDato(atras ? `asistencia:${dias[0]}` : null, async () => {
+  const { dato: viejas, cargando, error } = useDato(atras ? `asistencia:${dias[0]}` : null, async () => {
     const r = await fetchPresentesPorDia(dias[0], dias[6]);
     if (!r) throw new Error('No se pudo leer la asistencia');
     return r;
@@ -54,6 +54,7 @@ export function Tendencia({ ctx, datos: d0 }) {
     ? dias.map((d) => [...(viejas?.[d] || [])].filter((id) => ids.has(id)).length)
     : dias.map((d) => presentesEl(emps, d));
   const max = Math.max(1, ...cuentas, emps.length);
+  const sinLeer = atras ? !!error : !!d0?.fallas?.asistencia;
   const vacia = cuentas.every((c) => !c);
   const rango = `${fechaTexto(dias[0], { day: 'numeric', month: 'short' })} – ${fechaTexto(dias[6], { day: 'numeric', month: 'short' })}`;
   const flecha = (texto, onPress, deshabilitada) => (
@@ -72,7 +73,7 @@ export function Tendencia({ ctx, datos: d0 }) {
         </Pressable>
         {flecha('›', () => setAtras((n) => Math.max(0, n - 1)), !atras)}
       </View>
-      {atras && cargando && !viejas ? <Esqueleto lineas={3} /> : !atras && d0?.marcasSinLeer ? <Vacio texto="No se pudieron leer las marcas" /> : vacia ? <Vacio texto={atras ? 'Sin marcaciones en esa semana' : 'Sin marcaciones esta semana'} /> : (
+      {atras && cargando && !viejas ? <Esqueleto lineas={3} /> : sinLeer ? <Vacio texto="No se pudieron leer las marcaciones" /> : vacia ? <Vacio texto={atras ? 'Sin marcaciones en esa semana' : 'Sin marcaciones esta semana'} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
           {dias.map((d, i) => {
             const esHoy = d === hoy;
@@ -103,7 +104,7 @@ const ESTADOS = [
   { id: 'ABSENT', rotulo: 'Sin marcar', color: MARCA.rojo },
 ];
 
-export function Turnos({ ctx, datos: d }) {
+export function Turnos({ datos: d, ctx }) {
   const turnos = useStaffStore((s) => s.shifts);
   const emps = deLaSala(ctx, 'dash_shifts');
   const grupos = useMemo(() => {
@@ -112,11 +113,12 @@ export function Turnos({ ctx, datos: d }) {
     return g;
   }, [emps, turnos]);
   const [abierto, setAbierto] = useState(null);
+  const sinLeer = !!d?.fallas?.asistencia;
   const conGente = ESTADOS.filter((e) => grupos[e.id].length);
   return (
-    <Widget titulo="Estado de turnos" icono="Users" color={MARCA.verde} cuenta={d?.marcasSinLeer ? null : grupos.WORKING.length}
+    <Widget titulo="Estado de turnos" icono="Users" color={MARCA.verde} cuenta={sinLeer ? 0 : grupos.WORKING.length}
       onAbrir={ctx.puede('monitor') ? () => ctx.abrir('/monitor') : null}>
-      {d?.marcasSinLeer ? <Vacio texto="No se pudieron leer las marcas" /> : conGente.length ? (
+      {sinLeer ? <Vacio texto="No se pudieron leer las marcaciones" /> : conGente.length ? (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {conGente.map((e) => (
@@ -170,7 +172,7 @@ export function Ausencias({ datos: d, ctx }) {
 
 // ── Solicitudes pendientes ──────────────────────────────────────────────────
 export function SolicitudesPendientes({ ctx }) {
-  const { dato, cargando } = useDato('pendientes-rrhh', async () => datos(await fetchPendingApprovalRequests()) || []);
+  const { dato, cargando, error } = useDato('pendientes-rrhh', async () => datos(await fetchPendingApprovalRequests()) || []);
   const porId = new Map((ctx.empleados || []).map((e) => [String(e.id), e]));
   const alcance = ctx.getScope?.('dash_requests') !== 'ALL';
   const lista = (dato || []).filter((r) => {
@@ -180,7 +182,7 @@ export function SolicitudesPendientes({ ctx }) {
   });
   return (
     <Widget titulo="Solicitudes pendientes" icono="ClipboardList" color={MARCA.ambar} cuenta={lista.length} onAbrir={() => ctx.abrir('/solicitudes')}>
-      {cargando && !dato ? <Esqueleto lineas={3} /> : lista.length ? lista.slice(0, 5).map((r, i) => {
+      {cargando && !dato ? <Esqueleto lineas={3} /> : error ? <Vacio texto="No se pudo cargar." /> : lista.length ? lista.slice(0, 5).map((r, i) => {
         const e = porId.get(String(r.employee_id));
         return (
           <Renglon key={r.id} primero={!i} titulo={shortEmployeeName(e)} detalle={rotuloDeSolicitud(r.type)}
@@ -295,13 +297,14 @@ export function AlertasSucursales({ datos: d, ctx }) {
     .filter((x) => x.problema);
   const edita = ctx.puede('dash_branches', 'can_edit');
   return (
-    <Widget titulo="Alertas de sucursales" icono="Building2" color={lista.length ? MARCA.ambar : MARCA.verde} cuenta={lista.length}
+    <Widget titulo="Alertas de sucursales" icono="Building2" color={lista.length || d?.fallas?.alertasOp ? MARCA.ambar : MARCA.verde} cuenta={lista.length}
       onAbrir={ctx.puede('branches') ? () => ctx.abrir('/sucursales') : null}>
+      {d?.fallas?.alertasOp ? <Vacio texto="No se pudieron leer las alertas de hoy" /> : null}
       {lista.length ? lista.map(({ b, problema }, i) => (
         <Renglon key={b.id} primero={!i} titulo={b.name} detalle={problema}
           izquierda={<Chip icono="AlertTriangle" color={MARCA.ambar} tamano={30} />}
           onPress={edita ? () => ctx.abrir(`/sucursales/${b.id}`) : null} />
-      )) : <Vacio texto="Todo en orden" bien />}
+      )) : d?.fallas?.alertasOp ? null : <Vacio texto="Todo en orden" bien />}
     </Widget>
   );
 }

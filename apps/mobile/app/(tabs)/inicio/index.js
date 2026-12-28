@@ -33,6 +33,7 @@ import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import Encabezado, { saludo } from '../../../componentes/inicio/Encabezado';
 import Segmentos from '../../../componentes/Segmentos';
 import FijoArriba from '../../../componentes/FijoArriba';
+import { usePorDecidir } from '../../../componentes/porDecidir';
 import useDatosInicio from '../../../componentes/inicio/useDatosInicio';
 import { anotar, ordenar, ordenarSegunWeb, ordenWebDeLaPestana } from '../../../componentes/inicio/uso';
 import { Hoy, SECCIONES, WIDGET_WEB } from '../../../componentes/inicio/Secciones';
@@ -48,7 +49,8 @@ const PESTANAS = [
 ];
 
 export default function Inicio() {
-  const { user, getScope, isSU } = useAuth();
+  const auth = useAuth();
+  const { user, getScope, isSU } = auth;
   const empleados = useStaffStore((s) => s.employees);
   const sucursales = useStaffStore((s) => s.branches);
   const comunicados = useStaffStore((s) => s.announcements);
@@ -143,7 +145,7 @@ export default function Inicio() {
     <ScrollView style={{ flex: 1 }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingBottom: 24, gap: 16 }}
-      refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); setRecarga((n) => n + 1); await recargar(); setRecargando(false); }} />}>
+      refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); setRecarga((n) => n + 1); await Promise.all([recargar(), usePorDecidir.getState().cargar(auth)]); setRecargando(false); }} />}>
       <FranjaDelPortal />
       <Encabezado sala={nombreSala} saludo={saludo(user)} />
       {puede('dash_kpi') ? <Hoy pestana={pestana} datos={datos} ctx={{ ...ctx, abrir: (r) => abrirSeccion('hoy', r) }} /> : null}

@@ -799,7 +799,11 @@ const SalesBranchSkeleton = () => (
 // no, los cuatro números son del color de lectura y la fila entera se lee como
 // contexto en calma. La jerarquía no es de tamaño: es de **estado**, así que no
 // salta el layout cuando el número cambia.
-const KpiCard = ({ icon: Icon, label, value, sub, color, onClick, pide = false }) => (
+const KpiCard = ({ icon: Icon, label, value, sub, color: colorPropio, onClick, pide: pidePropio = false, fallo = false }) => {
+  // Sin leer no es cero: ni el número, ni el color de estado, ni «Al día».
+  const color = fallo ? 'var(--content-3)' : colorPropio;
+  const pide = pidePropio && !fallo;
+  return (
   <div data-surface="card" {...clickable(onClick)}
     style={pide ? { boxShadow: `0 0 0 1.5px ${tinte(color, 45)}, var(--shadow-glass-3)` } : undefined}
     className={`group animate-kpi-enter relative rounded-3xl border border-border-card p-4 flex flex-col gap-3 ${pide ? '' : 'shadow-[var(--shadow-glass-3)]'} ${onClick ? 'cursor-pointer hover:shadow-[var(--shadow-glass-4)] active:scale-[0.97] transition-[transform,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-spring)]' : ''}`}>
@@ -816,11 +820,12 @@ const KpiCard = ({ icon: Icon, label, value, sub, color, onClick, pide = false }
       {/* `text-content` sigue siendo el default; el `style` sólo lo pisa cuando
           la ficha pide acción. Sin la clase, el número heredaba el color del
           contenedor y en un tema quedaba distinto que en otro. */}
-      <p className="text-display font-black text-content leading-none" style={pide ? { color } : undefined}>{value}</p>
-      {sub && <span className="text-label font-bold text-content-3 pb-0.5">{sub}</span>}
+      <p className="text-display font-black text-content leading-none" style={pide ? { color } : undefined}>{fallo ? '—' : value}</p>
+      {(fallo || sub) && <span className="text-label font-bold text-content-3 pb-0.5">{fallo ? 'No se pudo cargar' : sub}</span>}
     </div>
   </div>
-);
+  );
+};
 
 // Liquid-glass widget card — fills grid cell height, content scrolls internally
 //
@@ -1984,6 +1989,8 @@ const DashboardView = ({ openModal }) => {
   const [cotizError,     setCotizError]     = useState(false);
   const [topProdError,   setTopProdError]   = useState(false);
   const [alertasOp,      setAlertasOp]      = useState([]);
+  // null = todavía no se leen (o este cargo no las pide); true = no se pudo.
+  const [alertasError,   setAlertasError]   = useState(null);
   // Widgets hijos que avisan que están vacíos (para bajarlos a una fila en el
   // teléfono). Un setter estable por id para no re-renderizar en bucle.
   const [vaciosHijos,    setVaciosHijos]    = useState({});
@@ -2252,9 +2259,10 @@ const DashboardView = ({ openModal }) => {
   useRefrescoEnVivo(cargarFacturacion, { ms: 5 * 60 * 1000 });
 
   // Alertas operativas de sala (cortes, caja, ventas). Si falla, el widget
-  // sigue con las de la ficha y lo dice en consola.
+  // sigue con las de la ficha y lo dice.
   const cargarAlertasOp = useCallback(() => fetchAlertasOperativas().then(({ data, error }) => {
-    if (error) { console.error('[dash] alertas operativas', error); return; }
+    if (error) { console.error('[dash] alertas operativas', error); setAlertasError(true); return; }
+    setAlertasError(false);
     setAlertasOp(Array.isArray(data) ? data : []);
   }), []);
   const veAlertas = showWidget('branches', 'dash_branches');
@@ -2972,7 +2980,7 @@ const DashboardView = ({ openModal }) => {
       const textoPct = (p) => `${p > 0 ? '+' : ''}${p}%`;
       return wrapWidget('sales',
         <WidgetCard noClip icon={BarChart2} category="ventas"
-          resumen={{ valor: formatMoney(totalHoyV),
+          resumen={todayError ? { texto: 'No se pudo leer', tono: 'danger' } : { valor: formatMoney(totalHoyV),
             texto: pctTotal == null ? 'vendido hoy' : `hoy · ${textoPct(pctTotal)} vs. el ${diaPasado} pasado`,
             tono: pctTotal != null && pctTotal < 0 ? 'warning' : undefined }}
           title={typeof salesView==='number'?`Horas · ${DAY_NAMES[salesView]}`:salesView==='HOURS'?'Promedio por hora':'Ventas por día'}
@@ -3179,7 +3187,7 @@ const DashboardView = ({ openModal }) => {
         : absences;
       return wrapWidget('absences',
         <WidgetCard title="Ausencias activas" icon={UserX} category="personal"
-          resumen={displayAbsences.length ? { valor: displayAbsences.length, texto: displayAbsences.length===1?'persona ausente hoy':'personas ausentes hoy' } : { texto: 'Nadie ausente' }}
+          resumen={absError ? { texto: 'No se pudo leer', tono: 'danger' } : displayAbsences.length ? { valor: displayAbsences.length, texto: displayAbsences.length===1?'persona ausente hoy':'personas ausentes hoy' } : { texto: 'Nadie ausente' }}
           action={puedeAbrir('/solicitudes')&&<Button variant="ghost" size="xs" onClick={()=>navigate('/solicitudes')}>Ver <ChevronRight size={11}/></Button>}>
           <div className="divide-y divide-divider overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] h-full">
             {absLoading?[0,1,2].map(i=>(
@@ -3274,7 +3282,7 @@ const DashboardView = ({ openModal }) => {
         : branches;
       return wrapWidget('branches',
         <WidgetCard title="Alertas · Sucursales" icon={Building2} category="general"
-          resumen={displayBranchAlerts.length ? { valor: displayBranchAlerts.length, texto: displayBranchAlerts.length===1?'sucursal con alerta':'sucursales con alerta', tono: 'warning' } : { texto: 'Todas en orden' }}
+          resumen={displayBranchAlerts.length ? { valor: displayBranchAlerts.length, texto: displayBranchAlerts.length===1?'sucursal con alerta':'sucursales con alerta', tono: 'warning' } : alertasError ? { texto: 'No se pudo leer', tono: 'danger' } : { texto: 'Todas en orden' }}
           action={puedeAbrir('/sucursales')&&<Button variant="ghost" size="xs" onClick={()=>navigate('/sucursales')}>Ver <ChevronRight size={11}/></Button>}>
           <div className="p-3 flex flex-col gap-2 h-full overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {displayBranches.length === 0 ? (
@@ -3293,7 +3301,9 @@ const DashboardView = ({ openModal }) => {
                  del canónico. Se veía distinta de las otras nueve porque lo
                  era. El número de sucursales activas ya lo dice la baldosa de
                  arriba, así que no se pierde nada al pasar a la línea. */
-              <EmptyState linea icon={CheckCircle2} title="Todo en orden" />
+              alertasError
+                ? <EmptyState linea icon={AlertTriangle} title="No se pudieron leer las alertas" action={<Button size="sm" variant="secondary" onClick={cargarAlertasOp}>Reintentar</Button>} />
+                : <EmptyState linea icon={CheckCircle2} title="Todo en orden" />
             ):(
               displayBranchAlerts.map(b=>{
                 const issue=(problemasPorSala.get(String(b.id))||[]).join(' · ');
@@ -4409,17 +4419,17 @@ const DashboardView = ({ openModal }) => {
                 {/* `0% del total` cuando nadie marcó todavía se lee como un
                     cálculo que falló, no como la hora del día. Un cero con
                     motivo tiene que decir el motivo. */}
-                <KpiCard icon={UserCheck}     label="Presentes hoy"         value={hayMarcaciones&&!attError?kpiPresent:'—'}              color="var(--success)" sub={attError?'No se pudo leer':!hayMarcaciones?'Aún sin marcaciones':kpiPresent===0?'Sin marcaciones hoy':(kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:undefined)}/>
+                <KpiCard icon={UserCheck}     fallo={attError} label="Presentes hoy"         value={hayMarcaciones?kpiPresent:'—'}              color="var(--success)" sub={!hayMarcaciones?'Aún sin marcaciones':kpiPresent===0?'Sin marcaciones hoy':(kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:undefined)}/>
                 {/* Solicitudes y Sucursales tienen su widget en esta misma
                     pestaña: acá se decía lo mismo dos veces. Quien ve ventas
                     tiene en su lugar lo que ningún widget dice de un vistazo;
                     quien no, conserva las dos de antes. */}
                 {canSee('dash_sales') ? (<>
-                  <KpiCard icon={BarChart2}    label="Vendido hoy"           value={formatMoney(ventasKpi.total, { decimales: 0 })} color={ventasKpi.pct!=null&&ventasKpi.pct<0?'var(--warning)':'var(--success)'} sub={ventasKpi.pct==null?'sin comparación':`${ventasKpi.pct>0?'+':''}${ventasKpi.pct}% vs. el ${ventasKpi.dia} pasado`}/>
-                  <KpiCard icon={Receipt}      label="Ticket promedio"       value={formatMoney(ventasKpi.promedio)} color="var(--brand-purple)" sub={`${ventasKpi.tickets} ticket${ventasKpi.tickets===1?'':'s'} hoy`}/>
+                  <KpiCard icon={BarChart2}    fallo={todayError} label="Vendido hoy"           value={formatMoney(ventasKpi.total, { decimales: 0 })} color={ventasKpi.pct!=null&&ventasKpi.pct<0?'var(--warning)':'var(--success)'} sub={ventasKpi.pct==null?'sin comparación':`${ventasKpi.pct>0?'+':''}${ventasKpi.pct}% vs. el ${ventasKpi.dia} pasado`}/>
+                  <KpiCard icon={Receipt}      fallo={todayError} label="Ticket promedio"       value={formatMoney(ventasKpi.promedio)} color="var(--brand-purple)" sub={`${ventasKpi.tickets} ticket${ventasKpi.tickets===1?'':'s'} hoy`}/>
                 </>) : (<>
-                <KpiCard icon={ClipboardList} label="Solicitudes pendientes" value={kpiPending}              color="var(--warning)" pide={kpiPending>0} sub={kpiPending===0?'Al día':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
-                <KpiCard icon={Building2}     label="Sucursales"            value={kpiBranches.length}      color={kpiBranchAlerts.length>0?'var(--danger)':'var(--success)'} pide={kpiBranchAlerts.length>0} sub={kpiBranchAlerts.length>0?`${kpiBranchAlerts.length} alerta${kpiBranchAlerts.length>1?'s':''}`:'Sin alertas'} onClick={puedeAbrir('/sucursales')?()=>navigate('/sucursales'):undefined}/>
+                <KpiCard icon={ClipboardList} fallo={reqError} label="Solicitudes pendientes" value={kpiPending}              color="var(--warning)" pide={kpiPending>0} sub={kpiPending===0?'Al día':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
+                <KpiCard icon={Building2}     label="Sucursales"            value={kpiBranches.length}      color={kpiBranchAlerts.length>0?'var(--danger)':alertasError===false?'var(--success)':'var(--content-3)'} pide={kpiBranchAlerts.length>0} sub={kpiBranchAlerts.length>0?`${kpiBranchAlerts.length} alerta${kpiBranchAlerts.length>1?'s':''}`:alertasError?'Alertas sin leer':alertasError===false?'Sin alertas':undefined} onClick={puedeAbrir('/sucursales')?()=>navigate('/sucursales'):undefined}/>
                 </>)}
               </div>
         )}
@@ -4428,15 +4438,15 @@ const DashboardView = ({ openModal }) => {
             {/* Cotizaciones y Facturación ya son widgets de esta pestaña. La
                 tira dice ahora cómo va el día: cuánto, contra qué, y dónde. */}
             {canSee('dash_sales') ? (<>
-            <KpiCard icon={BarChart2}     label="Vendido hoy"           value={formatMoney(ventasKpi.total, { decimales: 0 })} color={ventasKpi.pct!=null&&ventasKpi.pct<0?'var(--warning)':'var(--success)'} pide={ventasKpi.pct!=null&&ventasKpi.pct<0} sub={ventasKpi.pct==null?'sin comparación':`${ventasKpi.pct>0?'+':''}${ventasKpi.pct}% vs. el ${ventasKpi.dia} pasado`}/>
-            <KpiCard icon={FileText}      label="Tickets hoy"           value={ventasKpi.tickets}       color="var(--brand)" sub="transacciones"/>
-            <KpiCard icon={Receipt}       label="Ticket promedio"       value={formatMoney(ventasKpi.promedio)} color="var(--brand-purple)" sub="por venta"/>
-            <KpiCard icon={TrendingUp}    label={ventasKpi.mejor?'Mejor sucursal hoy':'Facturado hoy'} value={ventasKpi.mejor ? (salesBranches.find(b=>String(b.id)===ventasKpi.mejor.id)?.name ?? '—') : formatMoney(factStats.total, { decimales: 0 })} color="var(--warning)" sub={ventasKpi.mejor ? formatMoney(ventasKpi.mejor.total, { decimales: 0 }) : 'total del día'}/>
+            <KpiCard icon={BarChart2}     fallo={todayError} label="Vendido hoy"           value={formatMoney(ventasKpi.total, { decimales: 0 })} color={ventasKpi.pct!=null&&ventasKpi.pct<0?'var(--warning)':'var(--success)'} pide={ventasKpi.pct!=null&&ventasKpi.pct<0} sub={ventasKpi.pct==null?'sin comparación':`${ventasKpi.pct>0?'+':''}${ventasKpi.pct}% vs. el ${ventasKpi.dia} pasado`}/>
+            <KpiCard icon={FileText}      fallo={todayError} label="Tickets hoy"           value={ventasKpi.tickets}       color="var(--brand)" sub="transacciones"/>
+            <KpiCard icon={Receipt}       fallo={todayError} label="Ticket promedio"       value={formatMoney(ventasKpi.promedio)} color="var(--brand-purple)" sub="por venta"/>
+            <KpiCard icon={TrendingUp}    fallo={todayError || (!ventasKpi.mejor && factError)} label={ventasKpi.mejor?'Mejor sucursal hoy':'Facturado hoy'} value={ventasKpi.mejor ? (salesBranches.find(b=>String(b.id)===ventasKpi.mejor.id)?.name ?? '—') : formatMoney(factStats.total, { decimales: 0 })} color="var(--warning)" sub={ventasKpi.mejor ? formatMoney(ventasKpi.mejor.total, { decimales: 0 }) : 'total del día'}/>
             </>) : (<>
-            <KpiCard icon={Receipt}       label="Cotizaciones activas"  value={cotizStats.activas}      color="var(--brand)" sub="vigentes" onClick={puedeAbrir('/cotizaciones')?()=>navigate('/cotizaciones'):undefined}/>
-            <KpiCard icon={TrendingUp}    label="Monto cotizado"        value={formatMoney(cotizStats.total, { decimales: 0 })} color="var(--success)" sub="en cotizaciones"/>
-            <KpiCard icon={FileText}      label="Facturas hoy"          value={factStats.count}         color="var(--brand-purple)" sub={factStats.count===1?'factura':'facturas'} onClick={puedeAbrir('/facturacion')?()=>navigate('/facturacion'):undefined}/>
-            <KpiCard icon={BarChart2}     label="Facturado hoy"         value={formatMoney(factStats.total, { decimales: 0 })} color="var(--warning)" sub="total del día"/>
+            <KpiCard icon={Receipt}       fallo={cotizError} label="Cotizaciones activas"  value={cotizStats.activas}      color="var(--brand)" sub="vigentes" onClick={puedeAbrir('/cotizaciones')?()=>navigate('/cotizaciones'):undefined}/>
+            <KpiCard icon={TrendingUp}    fallo={cotizError} label="Monto cotizado"        value={formatMoney(cotizStats.total, { decimales: 0 })} color="var(--success)" sub="en cotizaciones"/>
+            <KpiCard icon={FileText}      fallo={factError} label="Facturas hoy"          value={factStats.count}         color="var(--brand-purple)" sub={factStats.count===1?'factura':'facturas'} onClick={puedeAbrir('/facturacion')?()=>navigate('/facturacion'):undefined}/>
+            <KpiCard icon={BarChart2}     fallo={factError} label="Facturado hoy"         value={formatMoney(factStats.total, { decimales: 0 })} color="var(--warning)" sub="total del día"/>
             </>)}
           </div>
         )}
@@ -4445,9 +4455,9 @@ const DashboardView = ({ openModal }) => {
             ? <div key="kpi-rrhh-skel" className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0,1,2,3].map(i=><KpiCardSkeleton key={i}/>)}</div>
             : <div key="kpi-rrhh" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard icon={Users}         label="Empleados activos"     value={kpiEmps.length}          color="var(--brand)"/>
-                <KpiCard icon={UserCheck}     label="Presentes hoy"         value={hayMarcaciones&&!attError?kpiPresent:'—'}              color="var(--success)" sub={attError?'No se pudo leer':!hayMarcaciones?'Aún sin marcaciones':kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:'0%'}/>
-                <KpiCard icon={UserX}         label="Ausencias activas"     value={kpiAbsCount}             color="var(--danger)" sub={kpiAbsCount===0?'Sin ausencias':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
-                <KpiCard icon={ClipboardList} label="Solicitudes pendientes" value={kpiPending}              color="var(--warning)" sub={kpiPending===0?'Al día':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
+                <KpiCard icon={UserCheck}     fallo={attError} label="Presentes hoy"         value={hayMarcaciones?kpiPresent:'—'}              color="var(--success)" sub={!hayMarcaciones?'Aún sin marcaciones':kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:'0%'}/>
+                <KpiCard icon={UserX}         fallo={absError} label="Ausencias activas"     value={kpiAbsCount}             color="var(--danger)" sub={kpiAbsCount===0?'Sin ausencias':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
+                <KpiCard icon={ClipboardList} fallo={reqError} label="Solicitudes pendientes" value={kpiPending}              color="var(--warning)" sub={kpiPending===0?'Al día':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
               </div>
         )}
           </>);

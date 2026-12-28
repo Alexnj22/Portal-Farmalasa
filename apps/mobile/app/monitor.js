@@ -118,7 +118,7 @@ export default function Monitor() {
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await refrescar(); setAhora(new Date()); setRecargando(false); }} />}>
         {grupos.length ? <FiltrosActivos grupos={grupos} /> : null}
-        {sinLeer ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={`${alDia ? `No se pudieron leer las marcas nuevas. Lo que ves es de las ${hora12(alDia)}.` : 'No se pudieron leer las marcas.'} Desliza hacia abajo para volver a intentar.`} /></View> : (
+        {sinLeer ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={`${alDia ? `No se pudieron leer las marcas nuevas. Lo que ves es de las ${hora12(alDia)}` : 'No se pudieron leer las marcas.'} Desliza hacia abajo para volver a intentar.`} /></View> : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 20 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: MARCA.verde }} />
             <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{alDia ? `En vivo · actualizado a las ${hora12(alDia)}` : 'Leyendo las marcas…'}</Text>

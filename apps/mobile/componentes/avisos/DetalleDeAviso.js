@@ -18,7 +18,9 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import Indicador from '../Indicador';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { recordatorioDeAnticipo } from '@nucleo/utils/decisionDeSolicitud';
 import { cargarFilaDeAviso, esAvisoDeMinMax } from '@nucleo/data/solicitudDeAviso';
 import { adaptarMinMax } from '@nucleo/store/slices/requestsSlice';
 import { fetchContextoDeSolicitudMinMax } from '@nucleo/data/minmaxRequests';
@@ -440,6 +442,12 @@ function IdVenta({ meta }) {
   return id ? <Tenue>{`ID de venta ${id}`}</Tenue> : null;
 }
 
+function RecordatorioDeAnticipo({ req }) {
+  const { user } = useAuth();
+  const texto = recordatorioDeAnticipo(req, user?.id);
+  return texto ? <Advertencia texto={texto} /> : null;
+}
+
 // ── El bloque de cada tipo ───────────────────────────────────────────────────
 
 function BloquePorTipo({ req, meta, empleados, onPuede }) {
@@ -499,7 +507,12 @@ function BloquePorTipo({ req, meta, empleados, onPuede }) {
     );
   }
   if (t === 'ADVANCE' && meta.amount) {
-    return <Caja rotulo="Monto solicitado"><Fuerte tamano={16}>{`$${Number(meta.amount).toLocaleString('es-SV')}`}</Fuerte></Caja>;
+    return (
+      <>
+        <Caja rotulo="Monto solicitado"><Fuerte tamano={16}>{`$${Number(meta.amount).toLocaleString('es-SV')}`}</Fuerte></Caja>
+        <RecordatorioDeAnticipo req={req} />
+      </>
+    );
   }
   if (t === 'CERTIFICATE' && meta.certificateType) {
     return (

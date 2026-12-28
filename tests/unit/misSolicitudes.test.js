@@ -3,7 +3,7 @@ import { notifyEmployees } from '@nucleo/utils/notify';
 import { notifyEmployee } from '@nucleo/store/slices/requestsSlice';
 import { misSolicitudes, pestanasDeDocumentos } from '@nucleo/utils/misDocumentos';
 import { TIPOS_PARA_UNO_MISMO, TIPOS_PERSONALES } from '@nucleo/utils/solicitudPersonal';
-import { rotulosDeDecision } from '@nucleo/utils/decisionDeSolicitud';
+import { recordatorioDeAnticipo, rotulosDeDecision } from '@nucleo/utils/decisionDeSolicitud';
 import { puedeDecidirSolicitud } from '@nucleo/utils/bandejaDeSolicitudes';
 
 vi.mock('@nucleo/utils/notify', () => ({ notifyEmployees: vi.fn() }));
@@ -22,7 +22,7 @@ describe('mis solicitudes', () => {
         s('cerrada-de-otra', { type: 'SHIFT_CHANGE', employee_id: OTRA, approver_id: YO, status: 'REJECTED' }),
         s('ajena', { employee_id: OTRA, approver_id: YO }),
         s('ajena-sin-mi', { type: 'DISABILITY', employee_id: OTRA }),
-        s('de-la-sala', { type: 'VOID_REQUEST' }),
+        s('de-la-sala', { type: 'ANNULMENT_REQUEST' }),
     ];
     it('trae sólo lo propio y los cambios de turno que esperan mi respuesta', () => {
         const r = misSolicitudes(filas, YO);
@@ -50,11 +50,19 @@ describe('mis solicitudes', () => {
         expect(rotulosDeDecision(filas[3], false, 'jefe').aprobar).toBe('Aprobar');
         expect(rotulosDeDecision(filas[4], false, YO).aprobar).toBe('Aprobar');
     });
+    it('a quien aprueba un anticipo se le recuerda la planilla; a quien lo pide, no', () => {
+        const a = s('a', { type: 'ADVANCE' });
+        expect(recordatorioDeAnticipo(a, 'jefe')).toMatch(/anótalo en la planilla/);
+        expect(recordatorioDeAnticipo({ ...a, status: 'APPROVED' }, 'jefe')).toMatch(/Anótalo en la planilla/);
+        expect(recordatorioDeAnticipo({ ...a, status: 'REJECTED' }, 'jefe')).toBeNull();
+        expect(recordatorioDeAnticipo(a, YO)).toBeNull();
+        expect(recordatorioDeAnticipo(s('b'), 'jefe')).toBeNull();
+    });
     it('el aviso del cambio de turno nombra a la otra persona y abre esa solicitud', async () => {
         const meta = { targetEmployeeName: 'Beto José Muestra Ruiz' };
         await notifyEmployee(YO, 'jefe', 'SHIFT_CHANGE', 'APPROVED', '', meta, null, 'sol-1');
         await notifyEmployee(YO, 'jefe', 'SHIFT_CHANGE', 'REJECTED', 'No se puede', meta, null, 'sol-1');
-        await notifyEmployee(YO, 'jefe', 'VOID_REQUEST', 'APPROVED', '', {}, null, 'sol-2');
+        await notifyEmployee(YO, 'jefe', 'ANNULMENT_REQUEST', 'APPROVED', '', {}, null, 'sol-2');
         const [si, no, sala] = notifyEmployees.mock.calls.map((c) => c[1]);
         expect(si.body).toBe('Tu cambio de turno con Beto Muestra fue aprobado.');
         expect(no.body).toBe('Tu cambio de turno con Beto Muestra fue rechazado. Motivo: "No se puede"');

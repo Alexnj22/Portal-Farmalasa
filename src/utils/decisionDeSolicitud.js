@@ -108,6 +108,14 @@ export function resumenDeDecision({ req, lineas, seleccion, cantidades, editable
 export const faltaMotivo = ({ rechazando, parcial, nota }) =>
     (rechazando || parcial) && !String(nota ?? '').trim();
 
+/** El anticipo no se descuenta solo de la planilla: a quien lo aprueba se le recuerda. */
+export function recordatorioDeAnticipo(req, miId) {
+    if (req?.type !== 'ADVANCE' || !miId || String(req.employee_id ?? req.employee?.id ?? '') === String(miId)) return null;
+    if (req.status === 'PENDING') return 'Si lo apruebas, anótalo en la planilla. No se descuenta solo.';
+    if (req.status === 'APPROVED') return 'Anótalo en la planilla. No se descuenta solo.';
+    return null;
+}
+
 /** Los rótulos de los botones: un abono no se «aprueba», se confirma; y «rechazar» lo devuelve. */
 export function rotulosDeDecision(req, parcial, miId = null) {
     const abono = esAbonoPorConfirmar(req);

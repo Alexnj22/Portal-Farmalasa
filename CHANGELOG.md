@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.5 — Quien aprueba un anticipo ve que falta anotarlo en la planilla
+
+- Al aprobar un anticipo, el detalle recuerda en una línea que falta anotarlo en la planilla. Está en el portal y en la app.
+
+Gemelo: requests — la app lo muestra en el detalle de sus avisos (DetalleDeAviso)
+
+Gemelo: notificaciones — en el portal la línea va en el detalle de Solicitudes
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.4 — Mis documentos: pide y sigue tus solicitudes
 
 - En «Mis documentos», portal y app, hay una sección nueva: «Mis solicitudes». Ahí cada quien pide vacaciones, permisos, incapacidades, anticipos, constancias y cambios de turno, ve cómo van, cancela lo pendiente y contesta los cambios de turno que le proponen. El aviso abre esa solicitud. No hace falta el permiso de Solicitudes personales.

@@ -1,4 +1,7 @@
 import React, { useState, useEffect, memo } from 'react';
+import { recordatorioDeAnticipo } from '@nucleo/utils/decisionDeSolicitud';
+import { useAuth } from '@nucleo/context/AuthContext';
+import Notice from '../../components/common/Notice';
 import {
     ArrowLeftRight, Stethoscope, FileImage, AlertTriangle, CalendarDays,
     Banknote, FileCheck2, Ban, CreditCard, Receipt, CheckCircle2,
@@ -541,6 +544,12 @@ const BloqueRecibido = ({ req, recibido, despachado, employeesById }) => {
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const cifra = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v).toLocaleString('es-SV') : '—');
 
+function RecordatorioDeAnticipo({ req }) {
+    const { user } = useAuth();
+    const texto = recordatorioDeAnticipo(req, user?.id);
+    return texto ? <Notice variant="info">{texto}</Notice> : null;
+}
+
 function ContextoMinMax({ meta, rechazada }) {
     const [ctx, setCtx] = useState(null);
     useEffect(() => {
@@ -876,13 +885,16 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
 
     if (t === 'ADVANCE' && meta.amount) {
         return (
-            <Caja tono="hover" className="flex items-center gap-2">
-                <Banknote size={13} className="text-content-2 flex-shrink-0" strokeWidth={2} />
-                <div>
-                    <Rotulo>Monto solicitado</Rotulo>
-                    <p className="text-body font-black text-content-2">${Number(meta.amount).toLocaleString('es-SV')}</p>
-                </div>
-            </Caja>
+            <div className="space-y-2">
+                <Caja tono="hover" className="flex items-center gap-2">
+                    <Banknote size={13} className="text-content-2 flex-shrink-0" strokeWidth={2} />
+                    <div>
+                        <Rotulo>Monto solicitado</Rotulo>
+                        <p className="text-body font-black text-content-2">${Number(meta.amount).toLocaleString('es-SV')}</p>
+                    </div>
+                </Caja>
+                <RecordatorioDeAnticipo req={req} />
+            </div>
         );
     }
 

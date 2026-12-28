@@ -1,17 +1,22 @@
 import React, { useMemo } from 'react';
-import { AlertTriangle, Calendar, Clock, FileText, Palmtree } from 'lucide-react';
-import LiquidSelect from '../common/LiquidSelect';
+import { AlertTriangle, Calendar, FileText, Palmtree } from 'lucide-react';
+import TimePicker12 from '../common/TimePicker12';
+import Checkbox from '../common/Checkbox';
+import Notice from '../common/Notice';
 import LiquidDatePicker from '../common/LiquidDatePicker';
 import AvatarConEstado from '../common/AvatarConEstado';
-import { useStaffStore } from '@nucleo/store/staffStore';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { formatDate } from '@nucleo/utils/helpers';
 import PortalTextarea from '../common/PortalTextarea';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
+import { clickable } from '@nucleo/utils/clickable';
 import { hoySV } from '@nucleo/utils/fecha';
-import { vacacionEnCurso, ingresoFueraDelPeriodo, turnosParaIngreso } from '@nucleo/utils/reingresoYRecontratacion';
+import { vacacionEnCurso, ingresoFueraDelPeriodo, horasDelIngreso } from '@nucleo/utils/reingresoYRecontratacion';
 
 const FormVacationRecall = ({ formData, setFormData }) => {
-    const { shifts } = useStaffStore();
+    const { hasPermission } = useAuth();
+    const horas = horasDelIngreso(formData);
 
     const emp = formData?.employee;
 
@@ -21,24 +26,22 @@ const FormVacationRecall = ({ formData, setFormData }) => {
     const vacStart = activeVacation?.date || formData?.vacStart;
     const vacEnd   = activeVacation?.metadata?.endDate || formData?.vacEnd;
 
-    const shiftOptions = useMemo(() =>
-        turnosParaIngreso(shifts).map(s => ({ value: String(s.id), label: `${s.name} (${s.start} – ${s.end})` })),
-        [shifts]
-    );
-
     const set = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
 
     const labelClass = "text-caption font-black uppercase tracking-widest text-content-3 mb-1.5 block";
 
     return (
         <div className="space-y-4">
+            {!hasPermission('schedules', 'can_edit') && (
+                <Notice variant="warning">Autorizar un ingreso cambia el horario de ese día. Necesitas permiso para editar Horarios.</Notice>
+            )}
             {/* Alerta */}
             <div className="bg-warning/10 border border-warning/30 rounded-2xl p-4 flex gap-3">
                 <AlertTriangle size={18} className="text-warning shrink-0 mt-0.5" strokeWidth={2.5} />
                 <div>
                     <p className="text-label font-black uppercase tracking-widest text-warning-text">Ingreso durante Vacaciones</p>
                     <p className="text-label text-warning-text/80 mt-0.5 leading-snug">
-                        Este empleado está de vacaciones. Al autorizar su ingreso, las horas trabajadas quedarán registradas como <b>horas debidas</b> a su favor.
+                        Este empleado está de vacaciones. Al autorizar su ingreso, las horas de ese día quedan como <b>horas debidas</b> a su favor.
                     </p>
                 </div>
             </div>
@@ -46,9 +49,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
             {/* Info empleado */}
             {emp && (
                 <div data-surface="card" className="p-4 flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0">
-                        <AvatarConEstado emp={emp} px={64} marco="" />
-                    </div>
+                    <AvatarConEstado emp={emp} px={44} marco="" />
                     <div>
                         <p className="text-body font-black text-content">{shortEmployeeName(emp)}</p>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -76,17 +77,34 @@ const FormVacationRecall = ({ formData, setFormData }) => {
                 )}
             </div>
 
-            {/* Turno a asignar */}
-            <div>
-                <label className={labelClass}>Turno a Trabajar</label>
-                <LiquidSelect
-                    value={formData?.recall_shift_id || ''}
-                    onChange={val => set('recall_shift_id', val)}
-                    options={shiftOptions}
-                    placeholder="Seleccionar turno..."
-                    icon={Clock}
-                    menuPosition="fixed"
-                />
+            {/* Las horas del día */}
+            <div className="grid grid-cols-2 gap-3">
+                <div>
+                    <span className={rotuloCampo('text-content-2')}>Entrada</span>
+                    <TimePicker12 value={formData?.recall_start || ''} onChange={val => set('recall_start', val)} />
+                </div>
+                <div>
+                    <span className={rotuloCampo('text-content-2')}>Salida</span>
+                    <TimePicker12 value={formData?.recall_end || ''} onChange={val => set('recall_end', val)} defaultMeridiem="PM" />
+                </div>
+            </div>
+            <div className="space-y-2">
+                <div className="flex items-center gap-2 min-h-[var(--tap-min)] cursor-pointer" {...clickable(() => set('recall_lunch', !formData?.recall_lunch))}>
+                    <Checkbox checked={!!formData?.recall_lunch} size="sm" />
+                    <span className="text-body-sm font-bold text-content">Almuerzo</span>
+                </div>
+                {formData?.recall_lunch && (
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <span className={rotuloCampo('text-content-2')}>Sale</span>
+                            <TimePicker12 value={formData?.recall_lunch_start || ''} onChange={val => set('recall_lunch_start', val)} defaultMeridiem="PM" />
+                        </div>
+                        <div>
+                            <span className={rotuloCampo('text-content-2')}>Regresa</span>
+                            <TimePicker12 value={formData?.recall_lunch_end || ''} onChange={val => set('recall_lunch_end', val)} defaultMeridiem="PM" />
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Motivo */}
@@ -104,7 +122,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
             <div className="bg-chart-1/10 border border-chart-1/30 rounded-xl p-3 flex gap-2">
                 <FileText size={13} className="text-chart-1-text shrink-0 mt-0.5" strokeWidth={2.5} />
                 <p className="text-caption text-chart-1-text leading-snug">
-                    Las horas trabajadas se calcularán automáticamente según el turno seleccionado y se acumularán en el saldo de horas debidas del empleado.
+                    {horas > 0 ? <b>Quedan {horas} horas debidas por ese día. </b> : null}El almuerzo no se cuenta.
                 </p>
             </div>
         </div>

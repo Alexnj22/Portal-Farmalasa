@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.132 — Ingreso en vacaciones: entrada, salida y almuerzo
+
+- Al autorizar el ingreso de alguien en vacaciones se escriben la entrada, la salida y el almuerzo, y se ve cuántas horas quedan debidas. Las horas, el horario de ese día y el historial se guardan juntos: si algo falla, no se guarda nada. Un ingreso ya no se edita: se cancela, se restan las horas y el día vuelve a como estaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.131 — Los filtros de la app en Android responden aunque la lista llene la pantalla
 
 - En Android, la hoja de filtros se abre completa. En Personal, con el histórico en la lista, la hoja llenaba justo la pantalla y al subirla dejaba de responder: no se podía elegir el histórico ni otra sucursal.

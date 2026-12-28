@@ -5,7 +5,9 @@
 
 import { contratoConPlazo } from './contrato';
 import { finDeContrato } from './alertasDePersona';
+import { datosDelDiaParaGuardar, reparosDeLaCelda } from './edicionDeHorario';
 import { diasEntre, fechaTexto, hoySV } from './fecha';
+import { resolverTurnoDelDia } from './turnoDelDia';
 
 /** Las vacaciones que está gozando HOY (no canceladas), si las hay. */
 export function vacacionEnCurso(empleado, hoy) {
@@ -18,11 +20,23 @@ export function vacacionEnCurso(empleado, hoy) {
 /** ¿La fecha del ingreso cae fuera del período de vacaciones? */
 export const ingresoFueraDelPeriodo = (fecha, inicio, fin) => !!(fecha && inicio && fin && (fecha < inicio || fecha > fin));
 
-/** Los turnos que se pueden asignar: un turno archivado no se ofrece. */
-export const turnosParaIngreso = (turnos) => (turnos || []).filter((t) => t.is_active !== false);
+/** Las horas con que arranca el formulario, y lo que cambia al mover una. */
+export const HORAS_DE_INGRESO = { recall_start: '', recall_end: '', recall_lunch: false, recall_lunch_start: '12:00', recall_lunch_end: '13:00' };
 
-/** Fecha, turno y motivo son obligatorios. */
-export const ingresoCompleto = (f = {}) => !!(f.recall_date && f.recall_shift_id && f.recall_reason?.trim());
+const celda = (f) => ({
+    turno: '', inicio: f.recall_start, fin: f.recall_end,
+    conPausa: !!f.recall_lunch, pausa: f.recall_lunch_start, regreso: f.recall_lunch_end,
+    conLactancia: false, lactancia: null,
+});
+
+/** El día como lo guarda el horario: entrada, salida y almuerzo. */
+export const diaDelIngreso = (f = {}) => datosDelDiaParaGuardar(celda(f));
+
+/** Las horas que quedan debidas por ese día, o `null` si falta la entrada o la salida. */
+export function horasDelIngreso(f = {}) {
+    if (!f.recall_start || !f.recall_end) return null;
+    return Math.round(resolverTurnoDelDia(diaDelIngreso(f), []).minutosPagados / 6) / 10;
+}
 
 /**
  * Por qué no se puede autorizar el ingreso, o `null`. Suma horas debidas: sin
@@ -31,8 +45,14 @@ export const ingresoCompleto = (f = {}) => !!(f.recall_date && f.recall_shift_id
 export function faltaParaIngreso(f = {}, vacacion = null) {
     if (!vacacion) return 'Esta persona no está de vacaciones hoy.';
     if (ingresoFueraDelPeriodo(f.recall_date, vacacion.date, vacacion.metadata?.endDate)) return 'La fecha debe estar dentro de sus vacaciones.';
-    return ingresoCompleto(f) ? null : 'Fecha, turno y motivo son obligatorios.';
+    if (!f.recall_date || !f.recall_start || !f.recall_end || !f.recall_reason?.trim()) return 'Fecha, entrada, salida y motivo son obligatorios.';
+    if (f.recall_lunch && !(f.recall_lunch_start && f.recall_lunch_end)) return 'Falta la hora del almuerzo.';
+    return reparosDeLaCelda(celda(f), [], null)[0] ?? null;
 }
+
+/** Lo que se dice al autorizarlo. Una semana sin publicar no le avisa a la persona su turno. */
+export const textoDeIngresoAutorizado = (r) => `${r.horas} h de ese día. Total debidas: ${r.total} h.`
+    + (r.publicada === false ? ' El horario de esa semana está sin publicar: publícalo para que lo vea.' : '');
 
 /** Los tipos de contrato que ofrece la recontratación (incluye medio tiempo). */
 export const CONTRATOS_DE_RECONTRATACION = [

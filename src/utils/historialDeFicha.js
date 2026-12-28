@@ -100,6 +100,14 @@ export const esSancion = (ev) => SANCIONES.includes(ev?.type);
 export const eventoVigente = (ev) => !!ev?.eventoId && !ev.isSystem && !esSancion(ev)
     && ev.metadata?.status !== 'CANCELLED' && ev.metadata?.status !== 'SUPERSEDED';
 
+/** Un ingreso en vacaciones no se corrige: se cancela y se autoriza otra vez, para que las horas cuadren. */
+export const eventoCorregible = (ev) => eventoVigente(ev) && ev.type !== 'VACATION_RECALL';
+
+/** Lo que se le dice a quien canceló un evento. `r`: lo que devolvió `cancelEmployeeEvent`. */
+export const textoDeCancelado = (r) => (r?.dia_devuelto === false
+    ? 'Se restaron las horas debidas. El horario de ese día ya había cambiado: revísalo.'
+    : 'El evento quedó cancelado.');
+
 /**
  * El documento que respalda una novedad: el de `metadata.document_id` si lo
  * hay, o el que se subió con su `event_id` (que es como se adjuntan hoy).

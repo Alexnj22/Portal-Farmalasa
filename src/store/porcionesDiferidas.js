@@ -116,7 +116,7 @@ export const SOLICITUDES = {
   acciones: [
     'resolverPersonasDeSolicitudes', 'fetchRequests', 'createRequest', '_aprobarFacturacion',
     '_aprobarCaja', '_decidirIngreso', '_decidirDistribucion', '_aprobarInventario',
-    '_runFinalApproval', 'approveRequest', '_solicitudParaDecidir', 'rejectRequest',
+    '_runFinalApproval', '_cerrarCambioDeTurno', 'approveRequest', '_solicitudParaDecidir', 'rejectRequest',
     'approvePeerRequest', 'rejectPeerRequest', 'cancelRequest',
   ],
   internas: ['_decisionesDeAbono', '_avisoDeCaja'],

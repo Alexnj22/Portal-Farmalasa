@@ -19,7 +19,7 @@
 //      rechazar es un paso aparte, porque exige escribir por qué.
 //
 // Las reglas son las del núcleo, iguales al portal: quién decide
-// (`utils/accionesDeAviso`), qué es un parcial y qué índices viajan
+// (`utils/bandejaDeSolicitudes`), qué es un parcial y qué índices viajan
 // (`utils/decisionDeSolicitud`) y la decisión misma (`decidirSolicitud`).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
@@ -32,14 +32,14 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { cargarFilaDeAviso } from '@nucleo/data/solicitudDeAviso';
 import { detalleDeMinMax, detalleDeSolicitud } from '@nucleo/utils/tarjetaDeSolicitud';
-import { puedeDecidirAviso } from '@nucleo/utils/accionesDeAviso';
 import { REQUEST_STATUS, REQUEST_TYPES, adaptarMinMax } from '@nucleo/store/slices/requestsSlice';
 import { buscadorDePersonas, esParcial, fmtFechaHora } from '@nucleo/utils/movimientoTexto';
-import { sePuedeCancelarPropia } from '@nucleo/utils/bandejaDeSolicitudes';
+import { puedeDecidirSolicitud, sePuedeCancelarPropia } from '@nucleo/utils/bandejaDeSolicitudes';
 import {
   acotarCantidad, ajustesPosibles, cantidadesIniciales, esAbonoPorConfirmar, faltaMotivo,
   lineasDeDecision, resumenDeDecision, rotulosDeDecision, seleccionInicial,
 } from '@nucleo/utils/decisionDeSolicitud';
+import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { nombreDelIconoDeTipo } from '@nucleo/constants/tipoIconos';
 import { ERP_NAMES } from '@nucleo/constants/erp';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
@@ -78,7 +78,7 @@ export default function Solicitud() {
   const clave = String(id ?? '');
   const esMinMax = clave.startsWith('minmax:');
   const idReal = esMinMax ? clave.slice(7) : clave;
-  const { user, hasPermission } = useAuth();
+  const { user, hasPermission, getScope } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
   const personasDeSolicitudes = useStaffStore((s) => s.personasDeSolicitudes);
   const resolverPersonas = useStaffStore((s) => s.resolverPersonasDeSolicitudes);
@@ -88,6 +88,7 @@ export default function Solicitud() {
   const [recargando, setRecargando] = useState(false);
   const [rechazando, setRechazando] = useState(false);
   const [nota, setNota] = useState('');
+  const [sePuede, setSePuede] = useState(true); // un cambio de turno puede no poderse
   const [ajuste, setAjuste] = useState(null);   // { lineas, seleccion, cantidades }
   const [vuelta, setVuelta] = useState(0);      // remonta el cuerpo al recargar
 
@@ -151,13 +152,13 @@ export default function Solicitud() {
   const pendiente = estado === 'PENDING';
   const detalle = fila ? (esMinMax ? detalleDeMinMax(fila) : detalleDeSolicitud(fila)) : null;
 
-  // El aviso que describe esta solicitud: con él se pregunta quién decide (la
-  // misma regla que la campana) y se pinta el cuerpo.
+  // El aviso que describe esta solicitud: con él se pinta el cuerpo. Quién
+  // decide lo contesta la misma regla de la bandeja.
   const aviso = useMemo(() => ({
     type: esMinMax ? 'MINMAX_PENDING' : 'REQUEST_PENDING',
     metadata: { request_type: esMinMax ? 'MINMAX' : tipo, request_id: idReal },
   }), [esMinMax, tipo, idReal]);
-  const decidible = !!req && pendiente && puedeDecidirAviso(aviso, hasPermission);
+  const decidible = !!req && puedeDecidirSolicitud({ ...req, status: estado }, { miId: user?.id, miSala: salaDelUsuario(user), hasPermission, getScope });
   const { editable = false, conCantidad = false, porLinea = false } = req ? ajustesPosibles(req, { decidible, rechazando }) : {};
   const resumen = resumenDeDecision({ req, lineas, seleccion: vigente.seleccion, cantidades: vigente.cantidades, editable, conCantidad, porLinea });
   const rotulos = rotulosDeDecision(req, resumen.parcial);
@@ -235,7 +236,7 @@ export default function Solicitud() {
 
             {/* Cada bloque es su propia tarjeta (`suelto`): sin un marco común
                 que quedaba vacío en los tipos sin bloque propio. */}
-            <DetalleDeAviso key={vuelta} n={aviso} suelto />
+            <DetalleDeAviso key={vuelta} n={aviso} suelto onPuede={setSePuede} />
 
             <ExtrasDelDetalle req={req} />
             <QueSignificaDecidir req={req} />
@@ -262,7 +263,7 @@ export default function Solicitud() {
             {decidible && !rechazando ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Boton texto={rotulos.aprobar} color={MARCA.verde} relleno icono={ICONO.marcado}
-                  deshabilitado={ocupado || sinMotivo || resumen.nadaSeleccionado} onPress={() => decidir('approve')} />
+                  deshabilitado={ocupado || sinMotivo || resumen.nadaSeleccionado || !sePuede} onPress={() => decidir('approve')} />
                 <Boton texto={rotulos.rechazar} color={MARCA.rojo} icono={ICONO.cancelar} deshabilitado={ocupado}
                   onPress={() => { Haptics.selectionAsync().catch(() => {}); setRechazando(true); }} />
               </View>

@@ -37,8 +37,8 @@ export function archivoTemporal(nombre, contenido, opciones) {
 
 /** Comparte un archivo que ya está en el teléfono. */
 export async function compartirArchivo(uri) {
-  const nombre = decodeURIComponent(String(uri).split('/').pop());
   try {
+    const nombre = decodeURIComponent(String(uri).split('/').pop());
     if (Platform.OS === 'ios') {
       const r = await Share.share({ url: uri, title: nombre });
       return r.action === Share.sharedAction;

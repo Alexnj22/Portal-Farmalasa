@@ -47,6 +47,9 @@ export default function FeedbackOverlay({
   const theme = THEME_MAP[color] || THEME_MAP.slate;
   const isUrgent = announcement?.priority === 'URGENT';
   const isBirthday = announcement?.isBirthday === true;
+  // Un aviso largo («tu horario no se guardó, dile a…») se lee en varios
+  // renglones y en letra normal: en uno solo se salía de la pantalla.
+  const subtextoLargo = (subtext || '').length > 45;
 
   const handleAnnouncementClose = () => {
     setIsSuccess(true);
@@ -115,7 +118,7 @@ export default function FeedbackOverlay({
                 </div>
 
                 {/* Nombre: Píldora encrustada */}
-                <div className="absolute -bottom-4 z-content px-6 py-2.5 rounded-full bg-white/[0.03] backdrop-blur-3xl border border-white/20 shadow-[var(--shadow-glass-3)] max-w-[120%] w-max flex items-center justify-center">
+                <div className="absolute -bottom-4 z-content px-6 py-2.5 rounded-full bg-white/[0.03] backdrop-blur-3xl border border-white/20 shadow-[var(--shadow-glass-3)] max-w-[min(20rem,90vw)] w-max flex items-center justify-center">
                   <h2 className="text-caption sm:text-label md:text-body-sm font-black text-white uppercase tracking-widest drop-shadow-md truncate">
                     {shortEmployeeName(employee)}
                   </h2>
@@ -131,11 +134,11 @@ export default function FeedbackOverlay({
 
               {/* 🚨 NUEVO CONTENEDOR MAESTRO: Obliga a que los hijos midan igual */}
               {/* w-max toma el ancho del texto más largo. items-stretch iguala el ancho de los demás. */}
-              <div className="flex flex-col items-stretch gap-3 w-max max-w-[95vw] mx-auto">
+              <div className="flex flex-col items-stretch gap-3 w-max max-w-full mx-auto">
                 
                 {/* Subtexto (Píldora adaptable al 100% del contenedor padre) */}
                 <div className={`flex items-center justify-center bg-white/5 backdrop-blur-2xl rounded-3xl px-8 py-3.5 [@media(max-height:800px)]:py-2 border shadow-sm w-full ${color === 'red' ? 'border-danger/40' : 'border-white/10'}`}>
-                  <p className="text-body-sm sm:text-body-lg md:text-subtitle text-white font-bold uppercase tracking-[0.15em] text-center whitespace-nowrap">
+                  <p className={`text-white font-bold text-center text-balance ${subtextoLargo ? 'text-body-lg md:text-subtitle leading-snug' : 'text-body-sm sm:text-body-lg md:text-subtitle uppercase tracking-[0.15em]'}`}>
                     {subtext}
                   </p>
                 </div>
@@ -143,7 +146,7 @@ export default function FeedbackOverlay({
                 {warning && (
                   <div className="flex items-center justify-center gap-2 px-8 py-3 bg-warning/10 backdrop-blur-xl border border-warning/30 text-warning rounded-3xl font-black uppercase tracking-widest text-label animate-pulse shadow-sm w-full">
                     <AlertTriangle size={16} strokeWidth={2.5} className="shrink-0" />
-                    <span className="whitespace-nowrap">{warning}</span>
+                    <span className="text-balance text-center">{warning}</span>
                   </div>
                 )}
 

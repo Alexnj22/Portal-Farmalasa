@@ -8435,6 +8435,14 @@
    "area": "datos-personales",
    "por": "tablas"
   },
+  "solicitud_minmax_nace_pendiente": {
+   "area": "solicitudes",
+   "por": "trigger"
+  },
+  "solicitud_nace_pendiente": {
+   "area": "solicitudes",
+   "por": "trigger"
+  },
   "solicitud_se_aplica_sola": {
    "area": "solicitudes",
    "por": "código"

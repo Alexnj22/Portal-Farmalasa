@@ -2,7 +2,7 @@
 // Notificaciones de la app, con la misma regla (2026-09-30). Vivía dentro de
 // `useAccionesDeAviso`, que es de la web; el teléfono la habría tenido que
 // copiar, y una copia de «quién puede aprobar» es justo lo que no puede haber.
-import { MODULO_QUE_DECIDE } from '../constants/solicitudModulos';
+import { moduloQueDecide } from '../constants/solicitudModulos';
 
 /* Cada solicitud con SU permiso, y desde v2.576.0 eso ya no es «uno por
  * pantalla» sino uno por FAMILIA: quien puede anular una factura no
@@ -10,12 +10,14 @@ import { MODULO_QUE_DECIDE } from '../constants/solicitudModulos';
  * tipo en `metadata.request_type`, así que se resuelve por solicitud y no
  * por una bandera calculada una vez para todas.
  *
- * `MODULO_QUE_DECIDE` es el mismo mapa que usa la bandeja y el espejo de
- * `modulo_de_aprobacion()` en Postgres. */
+ * `moduloQueDecide` es la misma regla que usa la bandeja y el espejo de
+ * `modulo_de_aprobacion()` en Postgres. Sin tipo no se sabe quién la decide:
+ * no se ofrece nada. */
 export function moduloDelAviso(n) {
     if (n?.type === 'MINMAX_PENDING') return 'requests_minmax';
     if (n?.type !== 'REQUEST_PENDING') return null;
-    return MODULO_QUE_DECIDE[n.metadata?.request_type] ?? 'requests';
+    const tipo = n.metadata?.request_type;
+    return tipo ? moduloQueDecide(tipo) : null;
 }
 
 /* Un traslado NO se decide con Aprobar: confirmarlo relee la existencia de la
@@ -39,6 +41,12 @@ export function puedeDecidirAviso(n, hasPermission) {
     return !!modulo && hasPermission(modulo, 'can_approve')
         && !!n.metadata?.request_id && !n.metadata?.resuelta;
 }
+
+/* Decidir con un toque DESDE la tarjeta del aviso. El cambio de turno no: hay
+ * que ver antes los dos horarios, si la otra persona aceptó y si alguien se
+ * queda sin descanso, y eso sólo está al abrir la solicitud. */
+export const seDecideEnLaTarjeta = (n, hasPermission) =>
+    n?.metadata?.request_type !== 'SHIFT_CHANGE' && puedeDecidirAviso(n, hasPermission);
 
 export function trasladoPorResolver(n, hasPermission) {
     return n?.type === 'REQUEST_PENDING' && esAvisoDeTraslado(n) && !n.metadata?.resuelta

@@ -5,8 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const datos = vi.hoisted(() => ({
     resolverApprovalRequest: vi.fn(async () => ({ error: null, count: 1 })),
-    decidirCambioDeTurnoComoPar: vi.fn(async () => ({ data: { ok: true, estado: 'APPROVED' }, error: null })),
-    fetchEmployeeRango: vi.fn(async () => ({ data: { rango: 0 }, error: null })),
 }));
 vi.mock('@nucleo/data/requests', async (orig) => ({ ...(await orig()), ...datos }));
 vi.mock('@nucleo/utils/notify', async (orig) => ({ ...(await orig()), notifyEmployees: vi.fn(async () => {}) }));
@@ -25,12 +23,11 @@ const armar = (cargar) => {
     return get;
 };
 const incapacidad = { id: 1, type: 'DISABILITY', status: 'PENDING', current_level: 1, approver_id: 'jefe', employee_id: 'e1', employee: { id: 'e1', name: 'Ana', branch_id: 4 }, metadata: {} };
-const turno = { ...incapacidad, id: 2, type: 'SHIFT_CHANGE', approver_id: 'par', metadata: {} };
 
 describe('aprobar cuando lo del expediente no baja', () => {
     beforeEach(() => { vi.clearAllMocks(); });
 
-    it.each([['una incapacidad', incapacidad, 'jefe'], ['un cambio de turno que cierra el compañero', turno, 'par']])(
+    it.each([['una incapacidad', incapacidad, 'jefe']])(
         '%s: no escribe nada, lo dice, y al reintentar se aprueba con su evento', async (_, req, quien) => {
             const evento = vi.fn(async () => 'ev');
             let intento = 0;
@@ -41,13 +38,12 @@ describe('aprobar cuando lo del expediente no baja', () => {
             });
             expect(await get().approveRequest(req.id, quien, '', req)).toBe(YA_AVISADO);
             expect(datos.resolverApprovalRequest).not.toHaveBeenCalled();
-            expect(datos.decidirCambioDeTurnoComoPar).not.toHaveBeenCalled();
             const t = useToastStore.getState();
             expect([t.title, t.type]).toEqual(['No se pudo aprobar', 'error']);
             expect(t.message).not.toMatch(/fetch|module/i);
 
             await get().approveRequest(req.id, quien, '', req);
-            expect(datos.resolverApprovalRequest.mock.calls.length + datos.decidirCambioDeTurnoComoPar.mock.calls.length).toBe(1);
+            expect(datos.resolverApprovalRequest).toHaveBeenCalledTimes(1);
             expect(evento).toHaveBeenCalledTimes(1);
         });
 });

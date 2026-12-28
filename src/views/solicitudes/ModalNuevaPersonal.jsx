@@ -29,9 +29,10 @@ import { REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
 import { fetchEmployeeEventsByTypes } from '@nucleo/data/employeeSelfService';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
-import { rango12 } from '@nucleo/utils/hora';
+import { textoDelDia } from '@nucleo/utils/cambioDeTurno';
+import { useTurnosDelCambio } from '@nucleo/hooks/useCambioDeTurno';
 import { asuetosDeSucursal } from '@nucleo/utils/asuetos';
-import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
+import { diaSV, fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 
 /**
@@ -219,13 +220,9 @@ export default function ModalNuevaPersonal({
         () => empleados?.find(e => String(e.id) === String(payload.targetEmployeeId)) ?? null,
         [empleados, payload.targetEmployeeId]);
 
-    const turnoDe = useCallback((emp, fecha) => {
-        if (!emp?.weeklySchedule || !fecha) return null;
-        return emp.weeklySchedule[new Date(fecha + 'T12:00:00').getDay()] || null;
-    }, []);
-
-    const turnoPropio    = useMemo(() => turnoDe(sujeto, payload.date),    [turnoDe, sujeto, payload.date]);
-    const turnoCompanero = useMemo(() => turnoDe(companero, payload.date), [turnoDe, companero, payload.date]);
+    // Del horario publicado de la semana elegida, no de la de hoy.
+    const turnos = useStaffStore(s => s.shifts);
+    const delCambio = useTurnosDelCambio({ empleadoId, companeroId: tipo === 'SHIFT_CHANGE' ? payload.targetEmployeeId : null, fecha: payload.date, turnos });
 
     // Si el compañero está incapacitado / de permiso / de vacaciones ese día.
     const [companeroOcupado, setCompaneroOcupado] = useState(null);
@@ -545,23 +542,22 @@ export default function ModalNuevaPersonal({
                         </div>
                     )}
 
-                    {hayTurnos && !companeroOcupado && (
+                    {hayTurnos && !companeroOcupado && delCambio.sinLeer && (
+                        <Notice variant="warning" action={<Button variant="secondary" size="sm" onClick={delCambio.reintentar}>Volver a intentar</Button>}>
+                            No se pudieron ver los turnos de ese día.
+                        </Notice>
+                    )}
+                    {hayTurnos && !companeroOcupado && delCambio.data && (
                         <div className="grid grid-cols-2 gap-2">
                             <div data-surface="card" className="p-3">
                                 <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Turno ese día</p>
-                                <p className="text-body-sm font-black text-content-2">
-                                    {turnoPropio ? rango12(turnoPropio.start, turnoPropio.end) : '—'}
-                                </p>
-                                {!turnoPropio && <p className="text-micro text-content-3 mt-0.5">Sin turno asignado</p>}
+                                <p className="text-body-sm font-black text-content-2">{textoDelDia(delCambio.data.propio)}</p>
                             </div>
                             <div className="bg-chart-9/10 border border-chart-9/20 rounded-2xl p-3">
                                 <p className="text-micro font-black text-chart-9-text uppercase tracking-widest mb-1">
                                     Turno de {companero ? shortEmployeeName(companero) : 'compañero'}
                                 </p>
-                                <p className="text-body-sm font-black text-chart-9-text">
-                                    {turnoCompanero ? rango12(turnoCompanero.start, turnoCompanero.end) : '—'}
-                                </p>
-                                {!turnoCompanero && <p className="text-micro text-chart-9 mt-0.5">Sin turno asignado</p>}
+                                <p className="text-body-sm font-black text-chart-9-text">{textoDelDia(delCambio.data.companero)}</p>
                             </div>
                         </div>
                     )}
@@ -724,7 +720,7 @@ export default function ModalNuevaPersonal({
                 {pendienteDelTipo && (
                     <Notice variant="info" icon={Info}>
                         Ya hay una solicitud de {REQUEST_TYPES[tipo]?.label} en revisión desde el{' '}
-                        {fmtLargo(String(pendienteDelTipo.created_at).slice(0, 10))}.
+                        {fmtLargo(diaSV(pendienteDelTipo.created_at))}.
                     </Notice>
                 )}
 

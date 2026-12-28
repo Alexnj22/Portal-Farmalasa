@@ -11,7 +11,7 @@
  * permisos) y no conoce ni React ni el navegador.
  */
 import { BRANCH_A_ERP } from '../constants/erp';
-import { MODULO_QUE_DECIDE } from '../constants/solicitudModulos';
+import { moduloQueDecide } from '../constants/solicitudModulos';
 
 /** El camino de vuelta: sucursal del sistema de origen → `branch_id` del portal. */
 const BRANCH_POR_ERP = Object.fromEntries(
@@ -64,6 +64,12 @@ const NO_SE_CANCELAN = new Set([
 export const sePuedeCancelarPropia = (r, yo) =>
     !!r && r.status === 'PENDING' && deQuienEs(r) === String(yo ?? '') && !!String(yo ?? '')
     && !NO_SE_CANCELAN.has(r.type);
+
+/* Los módulos donde quien puede aprobar también resuelve lo que él mismo pidió.
+ * En los demás (personales, caja, cuentas por cobrar, distribución) la base
+ * exige a otra persona. */
+const LO_PROPIO_SE_DECIDE = new Set(['requests_facturacion', 'requests_inventario', 'requests_minmax']);
+
 export const paraQuien = (r) => String(r?.approver_id ?? r?.approver?.id ?? '');
 
 /** Envíos y traslados entre salas: lo que una sala le manda o le pide a otra. */
@@ -111,7 +117,7 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
      * sería repartir poder sin querer.
      *
      *   · Facturación, inventario y Min/Max → cada una su módulo, vía
-     *                `MODULO_QUE_DECIDE`. Desde v2.576.0 aprobar dejó de ser un
+     *                `moduloQueDecide`. Desde v2.576.0 aprobar dejó de ser un
      *                solo interruptor: la base lo cobra por familia y esto es su
      *                espejo, para no ofrecer un botón que va a rebotar.
      *   · Traslado → por este camino NADIE, pero sí desde esta pantalla: el
@@ -143,11 +149,13 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
         if (req.type === 'INVENTORY_TRANSFER_PUSH') return false;
         if (req.type === 'SHIFT_CHANGE' && req.status === 'PENDING'
             && paraQuien(req) === yo && deQuienEs(req) !== yo) return true;
-        const modulo = MODULO_QUE_DECIDE[req.type];
+        const modulo = moduloQueDecide(req.type);
+        // Lo propio lo decide otra persona: la base lo rechaza.
+        if (deQuienEs(req) === yo && !LO_PROPIO_SE_DECIDE.has(modulo)) return false;
         /* `!soloMio` va también acá: con alcance «sólo míos» la policy contesta
          * false pase lo que pase, así que ofrecer el botón sería prometer algo
          * que la base rechaza. Mismo motivo que en `canApprove`. */
-        if (modulo) return hasPermission(modulo, 'can_approve') && !soloMio;
+        if (modulo !== 'requests_personales') return hasPermission(modulo, 'can_approve') && !soloMio;
         return canApprove;
     };
 
@@ -207,6 +215,21 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
     };
 
     return { puedeDecidir, visible, soloMira };
+}
+
+/** ¿Puede decidir ESTA solicitud quien mira? Para quien tiene una sola delante
+ *  (el detalle de la app). Mira el permiso y el alcance del módulo de SU tipo,
+ *  que es lo que mira la base. */
+export function puedeDecidirSolicitud(req, { miId, miSala = null, hasPermission, getScope }) {
+    if (!req || req.status !== 'PENDING') return false;
+    const modulo = moduloQueDecide(req.type);
+    const alcance = getScope(modulo);
+    const otraSala = alcance === 'BRANCH' && salaDeSolicitud(req) !== String(miSala ?? '');
+    const esElCompanero = req.type === 'SHIFT_CHANGE' && paraQuien(req) === String(miId ?? '');
+    if (otraSala && !esElCompanero) return false;
+    const soloMio = alcance === 'MINE';
+    return reglasDeBandeja({ miId, soloMio, hasPermission,
+        canApprove: hasPermission(modulo, 'can_approve') && !soloMio }).puedeDecidir(req);
 }
 
 /* El orden de la cola.

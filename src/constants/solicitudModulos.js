@@ -58,6 +58,10 @@ export const MODULO_QUE_DECIDE = {
     DIST_INVALIDACION:         'requests_distribucion',
 };
 
+/** El módulo cuyo permiso hace falta para decidir este tipo: lo que no es
+ *  operativo (vacaciones, permisos, cambio de turno…) es de la persona. */
+export const moduloQueDecide = (type) => MODULO_QUE_DECIDE[type] ?? 'requests_personales';
+
 /**
  * Quién resuelve cada familia, dicho para una pantalla.
  *

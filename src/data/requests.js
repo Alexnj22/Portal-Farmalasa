@@ -15,6 +15,9 @@
 import { supabase } from '../supabaseClient';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { conBitacora, anotar } from './audit';
+import { claveDeDia } from '../utils/scheduleHelpers';
+import { lunesDe } from '../utils/fecha';
+import { resolverTurnoDelDia } from '../utils/turnoDelDia';
 
 export const REQUEST_SIMPLE_SELECT = 'id, type, status, note, metadata, approver_note, created_at, updated_at, employee_id, approver_id, current_level, approvals';
 
@@ -709,20 +712,37 @@ export function fetchEmployeeRango(employeeId) {
     return supabase.from('employees_safe').select('rango').eq('id', employeeId).maybeSingle();
 }
 
-// ── SHIFT_CHANGE: patch de rosters publicados en la aprobación final ───────
+// ── Cambio de turno ────────────────────────────────────────────────────────
 
-export function fetchShiftsBasic() {
-    return supabase.from('shifts').select('id, start_time, end_time');
-}
-
-export function fetchPublishedRostersForSwap(employeeIds, weekStart) {
-    return supabase.from('employee_rosters')
-        .select('id, employee_id, schedule_data')
-        .in('employee_id', employeeIds)
-        .eq('week_start_date', weekStart)
+/**
+ * El día de cada quien en la fecha del cambio, del horario publicado de ESA
+ * semana. `null` en uno = su semana no está publicada.
+ */
+export async function fetchTurnosDelCambio(empleadoId, companeroId, fecha, turnos = []) {
+    const { data, error } = await supabase.from('employee_rosters')
+        .select('employee_id, schedule_data')
+        .in('employee_id', [String(empleadoId), String(companeroId)])
+        .eq('week_start_date', lunesDe(fecha))
         .eq('status', 'PUBLISHED');
+    if (error) return { data: null, error };
+    const clave = claveDeDia(new Date(`${fecha}T12:00:00`));
+    const dia = (id) => {
+        const datos = data.find((r) => String(r.employee_id) === String(id))?.schedule_data?.[clave];
+        return datos ? resolverTurnoDelDia(datos, turnos) : null;
+    };
+    return { data: { propio: dia(empleadoId), companero: dia(companeroId) }, error: null };
 }
 
-export function updateEmployeeRosterById(rosterId, patch) {
-    return supabase.from('employee_rosters').update(patch).eq('id', rosterId);
+/** Cómo quedan los dos si se aprueba, o por qué no se puede. */
+export async function verCambioDeTurno(requestId) {
+    const { data, error } = await supabase.rpc(/** @type {any} */ ('ver_cambio_de_turno'), { p_solicitud: requestId });
+    return { data: /** @type {any} */ (data), error };
+}
+
+/** La aprobación final: la solicitud y los dos horarios, todo o nada. */
+export async function aprobarCambioDeTurno(requestId, nivel, nota = null) {
+    const { data, error } = await supabase.rpc(/** @type {any} */ ('aprobar_cambio_de_turno'), {
+        p_solicitud: requestId, p_nivel: nivel, p_nota: nota || undefined,
+    });
+    return { data: /** @type {any} */ (data), error };
 }

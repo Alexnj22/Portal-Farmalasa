@@ -5,12 +5,13 @@
 
 import { useToastStore } from '../toastStore';
 import { notifyEmployees } from '../../utils/notify';
-import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchShiftsBasic, fetchPublishedRostersForSwap, updateEmployeeRosterById, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, rechazarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
+import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchTurnosDelCambio, aprobarCambioDeTurno, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, rechazarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
 import { MODULO_QUE_DECIDE } from '../../constants/solicitudModulos';
 import { mensajeAmigable } from '../../utils/errorMessages';
 import { guardarDiaDeHorario } from '../../data/schedules';
 import { signStorageUrls } from '../../utils/storageFiles';
 import { formatMoney } from '../../utils/formatNumber';
+import { cambioDe, textoDelDia } from '../../utils/cambioDeTurno';
 import { claveDeDia } from '../../utils/scheduleHelpers';
 import { emitir } from '@plataforma/eventos';
 import { fechaTexto, hoySV, lunesDe } from '../../utils/fecha';
@@ -741,20 +742,18 @@ export const createRequestsSlice = (set, get) => ({
                 const { data: peerEmp, error: peerEmpErr } = await fetchEmployeeName(payload.targetEmployeeId);
                 if (peerEmpErr) console.error('createRequest: fetch peer employee failed:', peerEmpErr.message);
 
-                const myDayOfWeek = payload.date ? new Date(payload.date + 'T12:00:00').getDay() : null;
                 const allEmps = get().employees || [];
-                const myEmpStore     = allEmps.find(e => String(e.id) === String(employeeId));
-                const targetEmpStore = allEmps.find(e => String(e.id) === String(payload.targetEmployeeId));
-                const fmtShift = (s) => s?.start && s?.end ? `${s.start} → ${s.end}` : null;
-                const myShift     = myDayOfWeek !== null ? fmtShift(myEmpStore?.weeklySchedule?.[myDayOfWeek])     : null;
-                const targetShift = myDayOfWeek !== null ? fmtShift(targetEmpStore?.weeklySchedule?.[myDayOfWeek]) : null;
+                const { data: dias, error: diasErr } = payload.date
+                    ? await fetchTurnosDelCambio(employeeId, payload.targetEmployeeId, payload.date, get().shifts || [])
+                    : { data: null, error: null };
+                if (diasErr) mensajeAmigable(diasErr); // avisa a Soporte; la solicitud sale igual
 
                 const enrichedPayload = {
                     ...payload,
                     peerApprovalRequired: true,
                     targetEmployeeName: peerEmp?.name || '',
-                    myShift:     myShift     || 'No especificado',
-                    targetShift: targetShift || 'No especificado',
+                    myShift:     dias ? textoDelDia(dias.propio) : 'No especificado',
+                    targetShift: dias ? textoDelDia(dias.companero) : 'No especificado',
                 };
                 const { data: peerData, error: peerError } = await insertApprovalRequest({
                     employee_id: employeeId,
@@ -1195,24 +1194,58 @@ export const createRequestsSlice = (set, get) => ({
         return true;
     },
 
-    _runFinalApproval: async (requestId, req, approverId, approverNote, newApprovals, toastMsg, { yaEscrita = false } = {}) => {
+    /**
+     * Aprobar un cambio de turno: la base aprueba y cambia los dos horarios, o no
+     * hace nada. Si no se puede, la solicitud sigue pendiente y se dice por qué.
+     */
+    _cerrarCambioDeTurno: async (requestId, req, approverId, approverNote, newApprovals) => {
+        const { data: r, error } = await aprobarCambioDeTurno(requestId, req.current_level || 1, approverNote);
+        if (error) {
+            useToastStore.getState().showToast('No se aprobó el cambio', mensajeAmigable(error), 'error');
+            return YA_AVISADO;
+        }
+        if (!r?.ok) return avisarYaDecidida(get);
+
+        set(state => ({
+            requests: state.requests.map(x => x.id === requestId
+                ? { ...x, status: 'APPROVED', ...selloDeQuienDecidio(get, approverId), approver_note: approverNote, approvals: newApprovals }
+                : x),
+        }));
+        apagarAviso(get, requestId, 'APPROVED');
+
+        // A cada quien, cómo le queda el día: «Tu turno» es ya el nuevo.
+        const meta = parseMeta(req.metadata);
+        const quienPide = req.employee_id ?? req.employee?.id;
+        const otra = meta.targetEmployeeId;
+        const queda = (id) => textoDelDia(cambioDe(r, id)?.despues);
+        try {
+            await notifyEmployee(quienPide, approverId, 'SHIFT_CHANGE', 'APPROVED', approverNote,
+                { ...meta, myShift: queda(quienPide), targetShift: queda(otra) });
+            await notifyEmployee(otra, approverId, 'SHIFT_CHANGE', 'APPROVED', approverNote,
+                { targetEmployeeName: req.employee?.name, date: meta.date, myShift: queda(otra), targetShift: queda(quienPide) });
+        } catch (err) { mensajeAmigable(err); } // el cambio ya quedó; la falla le llega a Soporte
+        await get().appendAuditLog?.('CAMBIO_DE_TURNO_APROBADO', quienPide, {
+            dimension: 'HR', new_value: `Cambio de turno con ${meta.targetEmployeeName || 'otra persona'}, ${meta.date}`,
+        });
+        useToastStore.getState().showToast('Cambio aprobado', 'Los dos horarios ya cambiaron.', 'success');
+        emitir('requests-updated');
+        return true;
+    },
+
+    _runFinalApproval: async (requestId, req, approverId, approverNote, newApprovals, toastMsg) => {
+        if (req.type === 'SHIFT_CHANGE') return get()._cerrarCambioDeTurno(requestId, req, approverId, approverNote, newApprovals);
+
         /* El candado. Todo lo que sigue —el evento en el legajo, el aviso al
          * empleado, el parche de los rosters— se dispara UNA vez porque este
          * UPDATE entra una sola vez. Sin él, la segunda aprobación desde una
          * pestaña vieja lo repetía entero. `count === 0` estricto: si el
          * servidor no devolviera el conteo, esto se comporta como antes en vez
-         * de negarse a aprobar nada.
-         *
-         * `yaEscrita`: el compañero de un cambio de turno cierra por
-         * `decidir_cambio_de_turno_como_par`, que ya escribió la fila con su
-         * propio candado; acá sólo queda lo que cuelga de aprobar. */
-        if (!yaEscrita) {
-            const { error, count } = await resolverApprovalRequest(requestId,
-                { status: 'APPROVED', approver_id: approverId, approver_note: approverNote, approvals: newApprovals, updated_at: new Date().toISOString() },
-                req.current_level ?? null);
-            if (error) throw error;
-            if (count === 0) return avisarSinEscribir(get, requestId, req.current_level ?? null);
-        }
+         * de negarse a aprobar nada. */
+        const { error, count } = await resolverApprovalRequest(requestId,
+            { status: 'APPROVED', approver_id: approverId, approver_note: approverNote, approvals: newApprovals, updated_at: new Date().toISOString() },
+            req.current_level ?? null);
+        if (error) throw error;
+        if (count === 0) return avisarSinEscribir(get, requestId, req.current_level ?? null);
 
         set(state => ({
             requests: state.requests.map(r =>
@@ -1242,94 +1275,6 @@ export const createRequestsSlice = (set, get) => ({
                     fromRequest: req.id,
                     ...meta,
                 }).catch(console.error);
-
-                if (req.type === 'SHIFT_CHANGE' && meta.targetEmployeeId) {
-                    const today = hoySV();
-                    await registerEmployeeEvent(meta.targetEmployeeId, {
-                        type: 'SHIFT_CHANGE',
-                        date: meta.date || today,
-                        note: `Cambio de turno aprobado con ${req.employee?.name || ''}`,
-                        approvedBy: approverId,
-                        fromRequest: req.id,
-                    }).catch(() => {});
-                    await notifyEmployee(meta.targetEmployeeId, approverId, 'SHIFT_CHANGE', 'APPROVED', approverNote, {
-                        targetEmployeeName: req.employee?.name,
-                        date: meta.date,
-                        myShift: meta.targetShift,
-                        targetShift: meta.myShift,
-                    });
-
-                    // Patch both employees' PUBLISHED rosters for the swap day so that
-                    // consolidate-timesheets honours the swapped hours.
-                    if (meta.date) {
-                        try {
-                            const swapDate  = meta.date;
-                            const swapDateD = new Date(swapDate + 'T12:00:00'); // local time, no Z
-                            const dow       = swapDateD.getDay();               // local day (0=Sun)
-                            const diffToMon = dow === 0 ? 6 : dow - 1;
-                            const monD      = new Date(swapDateD);
-                            monD.setDate(monD.getDate() - diffToMon);
-                            const weekStart = `${monD.getFullYear()}-${String(monD.getMonth() + 1).padStart(2, '0')}-${String(monD.getDate()).padStart(2, '0')}`;
-                            const dayKey    = claveDeDia(swapDateD); // domingo = "0" (ver `claveDeDia`)
-
-                            const [{ data: shiftsRows, error: shiftsErr }, { data: rosters, error: rostersErr }] = await Promise.all([
-                                fetchShiftsBasic(),
-                                fetchPublishedRostersForSwap([String(req.employee.id), String(meta.targetEmployeeId)], weekStart),
-                            ]);
-                            if (shiftsErr) console.error('SHIFT_CHANGE roster patch: fetch shifts failed:', shiftsErr.message);
-                            if (rostersErr) console.error('SHIFT_CHANGE roster patch: fetch rosters failed:', rostersErr.message);
-
-                            const shiftMap = new Map();
-                            for (const s of shiftsRows || []) {
-                                shiftMap.set(String(s.id), {
-                                    start: String(s.start_time).substring(0, 5),
-                                    end:   String(s.end_time).substring(0, 5),
-                                });
-                            }
-
-                            const rosterA = rosters?.find(r => String(r.employee_id) === String(req.employee.id));
-                            const rosterB = rosters?.find(r => String(r.employee_id) === String(meta.targetEmployeeId));
-
-                            const resolveShiftTimes = (roster) => {
-                                const dayData = roster?.schedule_data?.[dayKey];
-                                if (!dayData) return null;
-                                if (dayData.customStart && dayData.customEnd)
-                                    return { start: dayData.customStart, end: dayData.customEnd };
-                                const sid = dayData.shiftId && dayData.shiftId !== 'LIBRE'
-                                    ? String(dayData.shiftId) : null;
-                                return sid ? shiftMap.get(sid) || null : null;
-                            };
-
-                            const timesA = resolveShiftTimes(rosterA); // A's original shift
-                            const timesB = resolveShiftTimes(rosterB); // B's original shift
-
-                            const patchRoster = async (roster, newTimes) => {
-                                if (!roster || !newTimes) return;
-                                const updated = {
-                                    ...(roster.schedule_data || {}),
-                                    [dayKey]: {
-                                        ...(roster.schedule_data?.[dayKey] || {}),
-                                        isOff: false,
-                                        customStart: newTimes.start,
-                                        customEnd:   newTimes.end,
-                                        exceptionNote: `Cambio de turno aprobado (solicitud #${req.id})`,
-                                        exceptionDate: swapDate,
-                                    },
-                                };
-                                await updateEmployeeRosterById(roster.id, { schedule_data: updated, updated_at: new Date().toISOString() });
-                            };
-
-                            // A works B's hours, B works A's hours
-                            await Promise.all([
-                                patchRoster(rosterA, timesB),
-                                patchRoster(rosterB, timesA),
-                            ]);
-                        } catch (rosterErr) {
-                            console.error('SHIFT_CHANGE: roster patch failed', rosterErr);
-                            // Non-blocking — employee_events still records the swap
-                        }
-                    }
-                }
 
                 if (req.type === 'DISABILITY' && meta.startDate && meta.endDate) {
                     await markDisabilityDaysInRoster(req.employee.id, meta.startDate, meta.endDate);
@@ -1416,9 +1361,10 @@ export const createRequestsSlice = (set, get) => ({
 
             /* Al aprobar se anota el evento en el expediente, y esa acción se baja
              * aparte. Se asegura ANTES de escribir nada: si no baja, la solicitud
-             * sigue pendiente. Aprobada sin evento, nadie se enteraba. */
+             * sigue pendiente. Aprobada sin evento, nadie se enteraba. El cambio de
+             * turno no la usa: su evento lo anota la base. */
             try {
-                await get().registerEmployeeEvent?.bajar?.();
+                if (req.type !== 'SHIFT_CHANGE') await get().registerEmployeeEvent?.bajar?.();
             } catch (err) {
                 useToastStore.getState().showToast('No se pudo aprobar', mensajeAmigable(err), 'error');
                 return YA_AVISADO;
@@ -1450,6 +1396,10 @@ export const createRequestsSlice = (set, get) => ({
                  * siempre. */
                 const esElCompanero = String(req.approver_id) === String(approverId)
                     && String(req.employee_id ?? req.employee?.id) !== String(approverId);
+                // Sin nadie más que la cierre, aprobar cambia los dos horarios.
+                if (!nextApprover) {
+                    return await get()._cerrarCambioDeTurno(requestId, req, approverId, approverNote, newApprovals);
+                }
                 if (esElCompanero) {
                     const { data: r, error: rpcErr } = await decidirCambioDeTurnoComoPar(requestId,
                         { aprobar: true, nota: approverNote, siguiente: nextApprover });
@@ -1458,15 +1408,7 @@ export const createRequestsSlice = (set, get) => ({
                         return YA_AVISADO;
                     }
                     if (!r?.ok) return avisarYaDecidida(get);
-                    if (r.estado === 'APPROVED') {
-                        return await get()._runFinalApproval(requestId, req, approverId, approverNote, newApprovals,
-                            'Cambio de turno aprobado.', { yaEscrita: true });
-                    }
                 } else {
-                    if (!nextApprover) {
-                        return await get()._runFinalApproval(requestId, req, approverId, approverNote, newApprovals,
-                            peerIsJefe ? 'Cambio de turno aprobado.' : 'Aprobado (sin jefe disponible en sucursal).');
-                    }
                     // El nivel va en el candado además del estado: una solicitud que
                     // ya avanzó sigue PENDING, así que sin comparar el nivel la
                     // pestaña vieja la empujaba otra vez y el jefe recibía dos avisos.

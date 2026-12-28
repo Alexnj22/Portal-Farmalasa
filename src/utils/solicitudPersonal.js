@@ -11,7 +11,7 @@
  *
  * Todo es puro: recibe la persona, sus solicitudes y la fecha de hoy.
  */
-import { fechaTexto } from './fecha';
+import { fechaTexto, hoySV } from './fecha';
 
 export const TIPOS_PERSONALES = ['VACATION', 'PERMIT', 'DISABILITY', 'SHIFT_CHANGE', 'ADVANCE', 'CERTIFICATE', 'OVERTIME'];
 
@@ -125,6 +125,7 @@ export function faltaParaEnviar({
         if (!payload.targetEmployeeId || !payload.date) {
             return f('Selecciona el compañero y la fecha del cambio.', !payload.targetEmployeeId ? 'companero' : 'fecha');
         }
+        if (payload.date < hoySV()) return f('La fecha del cambio ya pasó.', 'fecha');
         const propio = choqueEnDia(incapacidades, payload.date);
         if (propio) return f(`Hay una incapacidad del ${periodoDe(propio)} — no se puede cambiar turno esa fecha.`, 'fecha');
         if (companeroOcupado) return f(`El compañero está ${companeroOcupado.motivo} en esa fecha.`, 'companero');

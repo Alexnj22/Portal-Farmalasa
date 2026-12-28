@@ -34,6 +34,8 @@ import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import { avisosDelCambio, cambioDe, textoDelAlmuerzo, textoDelDia } from '@nucleo/utils/cambioDeTurno';
+import { useVistaDelCambio } from '@nucleo/hooks/useCambioDeTurno';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import Avatar from '../Avatar';
 import Vidrio from '../Vidrio';
@@ -270,6 +272,46 @@ function ContextoMinMax({ meta, rechazada }) {
   );
 }
 
+/** El día de cada quien: cómo está y cómo queda si se aprueba, o por qué no se puede. */
+function HorariosDelCambio({ req, meta }) {
+  const { data: plan, sinLeer, reintentar } = useVistaDelCambio(req);
+  const personas = [
+    { id: req.employee_id ?? req.employee?.id, nombre: shortEmployeeName(req.employee) || 'Quien pide', antes: meta.myShift },
+    { id: meta.targetEmployeeId, nombre: shortEmployeeName(meta.targetEmployeeName) || 'Con quién', antes: meta.targetShift },
+  ];
+  return (
+    <>
+      {plan?.puede === false ? <Advertencia texto={`No se puede aprobar: ${plan.motivo}`} /> : null}
+      {avisosDelCambio(plan, personas).map((texto) => <Advertencia key={texto} color={MARCA.ambar} texto={texto} />)}
+      {meta.sinAceptacion ? <Tenue>{`Se aprobó sin que ${personas[1].nombre} lo aceptara.`}</Tenue> : null}
+      {sinLeer ? (
+        <Pressable onPress={reintentar} accessibilityRole="button">
+          <Advertencia color={MARCA.ambar} texto="No se pudo ver cómo quedan los horarios. Toca para volver a intentar." />
+        </Pressable>
+      ) : null}
+      <Par>
+        {personas.map((p) => {
+          const cambio = cambioDe(plan, p.id);
+          const almuerzo = textoDelAlmuerzo(cambio?.despues);
+          return (
+            <Mitad key={String(p.id)}>
+              <Caja rotulo={p.nombre}>
+                {cambio ? (
+                  <>
+                    <Tenue>{`Ahora: ${textoDelDia(cambio.antes)}`}</Tenue>
+                    <Fuerte>{`Queda: ${textoDelDia(cambio.despues)}`}</Fuerte>
+                    {almuerzo ? <Tenue>{almuerzo}</Tenue> : null}
+                  </>
+                ) : <Fuerte>{p.antes && p.antes !== 'No especificado' ? p.antes : '—'}</Fuerte>}
+              </Caja>
+            </Mitad>
+          );
+        })}
+      </Par>
+    </>
+  );
+}
+
 function BloqueMinMax({ req, meta }) {
   const aprobada = req?.status === 'APPROVED';
   const rechazada = req?.status === 'REJECTED';
@@ -421,12 +463,7 @@ function BloquePorTipo({ req, meta, empleados }) {
             {meta.date ? <Tenue>{fechaTexto(meta.date, { weekday: 'long', day: '2-digit', month: 'long' })}</Tenue> : null}
           </Caja>
         ) : null}
-        {meta.myShift || meta.targetShift ? (
-          <Par>
-            <Mitad><Caja rotulo={shortEmployeeName(req.employee) || 'Quien pide'}><Fuerte>{meta.myShift || '—'}</Fuerte></Caja></Mitad>
-            <Mitad><Caja rotulo={shortEmployeeName(meta.targetEmployeeName) || 'Con quién'}><Fuerte>{meta.targetShift || '—'}</Fuerte></Caja></Mitad>
-          </Par>
-        ) : null}
+        <HorariosDelCambio req={req} meta={meta} />
       </>
     );
   }

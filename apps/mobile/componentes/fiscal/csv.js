@@ -1,23 +1,17 @@
 // Un CSV a la hoja de compartir: el MISMO texto que descarga el portal
 // (`buildCsvText`, núcleo: separador `;`, BOM y CRLF, que es lo que abre bien
-// Excel y lo que compara el anexo), guardado con su nombre y repartido con la
-// hoja del sistema. Es una salida de datos: se anota con `registrarEgreso`
-// sólo si de verdad se compartió.
-import { Share } from 'react-native';
-import { File, Paths } from 'expo-file-system';
+// Excel y lo que compara el anexo), con su nombre. Es una salida de datos: se
+// anota con `registrarEgreso` sólo cuando el archivo se entregó.
 import { buildCsvText } from '@nucleo/utils/csvExport';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { compartirContenido, nombreDeArchivo } from '../compartirArchivo';
 
-export async function compartirCsv({ headers, rows, nombre, modulo, detalle = {} }) {
-  const archivo = `${String(nombre).replace(/[\\/:*?"<>|]+/g, '-')}.csv`;
-  const f = new File(Paths.cache, archivo);
-  if (f.exists) f.delete();
-  f.create();
-  f.write(buildCsvText(headers, rows));
-  const r = await Share.share({ url: f.uri, title: archivo });
-  if (r.action === Share.sharedAction) {
-    registrarEgreso(modulo, { formato: 'csv', filas: Array.isArray(rows) ? rows.length : null, detalle: { archivo, via: 'app', ...detalle } });
-    return true;
-  }
-  return false;
+export const compartirCsv = ({ headers, rows, ...resto }) => compartirCsvArmado({ ...resto, texto: buildCsvText(headers, rows), filas: Array.isArray(rows) ? rows.length : null });
+
+/** Un CSV que ya viene armado (el de un reporte suelto). */
+export async function compartirCsvArmado({ texto, filas, nombre, modulo, detalle = {} }) {
+  const archivo = nombreDeArchivo(`${nombre}.csv`);
+  if (!(await compartirContenido(archivo, texto))) return false;
+  registrarEgreso(modulo, { formato: 'csv', filas, detalle: { archivo, via: 'app', ...detalle } });
+  return true;
 }

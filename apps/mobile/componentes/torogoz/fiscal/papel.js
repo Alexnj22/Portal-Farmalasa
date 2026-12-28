@@ -9,15 +9,15 @@
 //
 // Cada salida se ANOTA (`registrarEgreso`), y sólo cuando el dato salió de
 // verdad: cerrar la hoja de compartir no es compartir.
-import { ActionSheetIOS, Alert, Platform, Share } from 'react-native';
+import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import * as Print from 'expo-print';
-import { File, Paths } from 'expo-file-system';
 import { construirTicketHtml, conCodigosDibujados } from '@nucleo/utils/ticketPrint';
 import { jsonParaElCliente, nombreDelPdf, urlConsultaPublica } from '@nucleo/utils/distribucionDocumento';
 import { documentoHtml } from '@nucleo/utils/distribucionDocumentoHtml';
 import { MARCA_PAPEL } from '@nucleo/utils/distribucionMarca';
 import { enviarCorreoDocumento } from '@nucleo/data/distribucion';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { compartirContenido } from '../../compartirArchivo';
 import { compartirPdf, imprimirPapel } from '../../pdf';
 
 /** El HTML del ticket, con sus códigos dibujados si los lleva. */
@@ -54,12 +54,7 @@ export async function compartirTicket(ticket, nombre) {
 /** El archivo JSON que se le entrega al cliente: el documento firmado, con su sello. */
 export async function compartirJson(dte) {
   const nombre = `${String(dte.codigo_generacion).toUpperCase()}.json`;
-  const archivo = new File(Paths.cache, nombre);
-  if (archivo.exists) archivo.delete();
-  archivo.create();
-  archivo.write(JSON.stringify(jsonParaElCliente(dte), null, 2));
-  const r = await Share.share({ url: archivo.uri, title: nombre });
-  const ok = r.action === Share.sharedAction;
+  const ok = await compartirContenido(nombre, JSON.stringify(jsonParaElCliente(dte), null, 2));
   if (ok) registrarEgreso('distribucion', { formato: 'json', filas: 1, detalle: { dte_id: dte.id, numero_control: dte.numero_control, via: 'app' } });
   return ok;
 }

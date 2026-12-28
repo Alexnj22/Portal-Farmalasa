@@ -37,7 +37,8 @@ function Detalle({ pieza, firmadas, onCerrar }) {
   const compartir = async () => {
     const url = medios.map((a) => firmadas.get(a.url)).find(Boolean);
     try {
-      const r = await Share.share({ message: texto || pieza.titulo, url });
+      // El enlace va en el mensaje: Android no manda `url`.
+      const r = await Share.share({ message: [texto || pieza.titulo, url].filter(Boolean).join('\n') });
       if (r.action === Share.sharedAction) registrarEgreso('galeria', { formato: 'diseno', filas: medios.length, detalle: { pieza: pieza.id, via: 'app' } });
     } catch (e) { fallo('No se pudo compartir', mensajeSiHay(e, '')); }
   };

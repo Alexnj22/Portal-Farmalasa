@@ -3,13 +3,11 @@
 // «IVA que nos retuvieron» (`bajarArchivo` / `descargarPaqueteDteVenta`). El
 // PDF ya está guardado (lo armó quien lo emitió): no se vuelve a armar. Es una
 // salida de datos y se anota con `registrarEgreso('dte_venta')`, como el portal.
-import { Share } from 'react-native';
-import { File, Paths } from 'expo-file-system';
 import { zipSync } from 'fflate';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { compartirContenido } from '../compartirArchivo';
 
-const limpio = (n) => String(n).replace(/[\\/:*?"<>|]+/g, '-');
 export const baseDelDte = (r) => String(r?.codigo_generacion || r?.erp_invoice_id || 'dte').toUpperCase();
 
 async function bajar(ruta) {
@@ -20,21 +18,12 @@ async function bajar(ruta) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function compartirBytes(bytes, nombre) {
-  const f = new File(Paths.cache, limpio(nombre));
-  if (f.exists) f.delete();
-  f.create();
-  f.write(bytes);
-  const r = await Share.share({ url: f.uri, title: nombre });
-  return r.action === Share.sharedAction;
-}
-
 /** Uno de los dos archivos: `ext` es 'json' o 'pdf'. */
 export async function compartirArchivoDelDte(r, ext) {
   const ruta = ext === 'json' ? r?.json_path : r?.pdf_path;
   if (!ruta) throw new Error(`El ${ext.toUpperCase()} de esta factura no está guardado.`);
   const nombre = `${baseDelDte(r)}.${ext}`;
-  if (await compartirBytes(await bajar(ruta), nombre)) {
+  if (await compartirContenido(nombre, await bajar(ruta))) {
     registrarEgreso('dte_venta', { formato: ext, filas: 1, detalle: { documento: baseDelDte(r), via: 'app' } });
   }
 }
@@ -47,7 +36,7 @@ export async function compartirPaqueteDelDte(r) {
     if (ruta) entradas[`${base}.${ext}`] = await bajar(ruta);
   }
   if (!Object.keys(entradas).length) throw new Error('Esta factura no tiene archivos guardados.');
-  if (await compartirBytes(zipSync(entradas), `${base}.zip`)) {
+  if (await compartirContenido(`${base}.zip`, zipSync(entradas))) {
     registrarEgreso('dte_venta', { formato: 'zip', filas: Object.keys(entradas).length, detalle: { documento: base, via: 'app' } });
   }
 }

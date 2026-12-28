@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.124 — App: los archivos sí salen al compartir en Android
+
+- En Android, compartir un CSV, un PDF, un ZIP o una imagen desde la app mandaba sólo el nombre, sin el archivo. Ahora sale el archivo, con su nombre y su tipo.
+- La salida queda anotada cuando el archivo se entregó, no antes. En iPhone, si se cierra la hoja sin compartir, no se anota.
+- Si no se puede compartir, la app lo dice en español.
+- Todo pasa por una sola función, y un control nuevo (`gate:app-compartir`) no deja volver al camino que fallaba.
+- Galería: el enlace del diseño también sale en Android.
+
+Gemelo: auditview — en el portal el archivo se descarga y ya salía bien
+Gemelo: datos_personales — en el portal el archivo se descarga y ya salía bien
+Gemelo: distribucion — en el portal el archivo se descarga y ya salía bien
+Gemelo: facturas_compra — en el portal el archivo se descarga y ya salía bien
+Gemelo: galeria — en el portal el archivo se descarga y ya salía bien
+Gemelo: libros_iva — en el portal el archivo se descarga y ya salía bien
+Gemelo: payroll — en el portal el archivo se descarga y ya salía bien
+Gemelo: roles — en el portal el archivo se descarga y ya salía bien
+Gemelo: ventas — en el portal el archivo se descarga y ya salía bien
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.123 — App: Compras y Mín/Máx con histórico de sólo consulta
 
 - En la app, Compras y Mín/Máx de la sucursal también dejan elegir el histórico de sólo consulta. Lo ve sólo administración.

@@ -20,10 +20,10 @@
 // (`csvDelBanco`, el MISMO texto que baja el portal; sin la llave de aprobar
 // las cuentas salen como ****).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActionSheetIOS, Alert, ScrollView, Share, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { File, Paths } from 'expo-file-system';
+import { compartirContenido } from '../componentes/compartirArchivo';
 import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -221,13 +221,8 @@ export default function Nomina() {
   const csvBanco = async () => {
     if (!visibles.length || !periodo) return;
     try {
-      const nombre = `planilla-banco-${String(periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date)).replace(/[\\/:*?"<>|]+/g, '-')}.csv`;
-      const f = new File(Paths.cache, nombre);
-      if (f.exists) f.delete();
-      f.create();
-      f.write(csvDelBanco(visibles, { cuentasVisibles: puedeVerCuentas, periodo }));
-      const r = await Share.share({ url: f.uri, title: nombre });
-      if (r.action === Share.sharedAction) {
+      const nombre = `planilla-banco-${String(periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date))}.csv`;
+      if (await compartirContenido(nombre, csvDelBanco(visibles, { cuentasVisibles: puedeVerCuentas, periodo }))) {
         registrarEgreso('planilla_banco', { formato: 'csv', filas: visibles.length, detalle: { periodo: periodo.name || null, cuentas_visibles: puedeVerCuentas, via: 'app' } });
       }
     } catch (e) { fallo('No se pudo armar el CSV', mensajeSiHay(e, '')); }

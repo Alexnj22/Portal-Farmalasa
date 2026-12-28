@@ -5,11 +5,12 @@
 // 2026.pdf»): `printToFileAsync` lo deja con un UUID, y eso es lo que vería
 // quien lo recibe por WhatsApp o lo guarda en Archivos.
 //
-// Devuelve `true` si la persona lo compartió de verdad (no si cerró la hoja),
-// para que quien llama anote el egreso sólo cuando el dato salió.
-import { ActionSheetIOS, Alert, Platform, Share } from 'react-native';
+// Devuelve `true` cuando el archivo se entregó (`compartirArchivo`), para que
+// quien llama anote el egreso sólo entonces.
+import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import * as Print from 'expo-print';
 import { Directory, File, Paths } from 'expo-file-system';
+import { archivoTemporal, compartirArchivo } from './compartirArchivo';
 
 const limpio = (s) => String(s || 'documento').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -22,8 +23,7 @@ export async function compartirPdf({ html, nombre }) {
     new File(uri).move(destino);
     final = destino.uri;
   } catch { /* sin renombrar: se comparte con el nombre de la impresora */ }
-  const r = await Share.share({ url: final, title: nombre });
-  return r.action === Share.sharedAction;
+  return compartirArchivo(final);
 }
 
 /** ¿El error es sólo que la persona cerró el diálogo de impresión? */
@@ -108,18 +108,12 @@ export function ofrecerArchivosPdf({ archivos, titulo = 'El papel', mensaje, nom
       }
       if (i === 1) {
         let uri = lista[0].uri;
-        let nombre = lista[0].nombre;
         if (lista.length > 1) {
           const { zipSync } = await import('fflate');
           const zip = zipSync(Object.fromEntries(lista.map((a) => [`${limpio(a.nombre)}.pdf`, [new File(a.uri).bytesSync(), { level: 0 }]])));
-          const f = new File(Paths.cache, `${limpio(nombreZip)}.zip`);
-          if (f.exists) f.delete();
-          f.create();
-          f.write(zip);
-          uri = f.uri; nombre = nombreZip;
+          uri = archivoTemporal(`${nombreZip}.zip`, zip).uri;
         }
-        const r = await Share.share({ url: uri, title: nombre });
-        if (r.action === Share.sharedAction) alTerminar?.('compartir');
+        if (await compartirArchivo(uri)) alTerminar?.('compartir');
       }
       if (i === 2) {
         let carpeta;

@@ -7,15 +7,14 @@
 //
 //   · «Compartir»: los dos archivos en un ZIP a la hoja del sistema (el portal
 //     lo descarga). Es una salida de datos: `registrarEgreso('dte_venta')`
-//     sólo si de verdad se compartió.
+//     sólo cuando el archivo se entregó.
 //   · «Por correo»: lo manda el servidor al correo que se escriba.
 //
 // Vive donde la sala mira una venta: la ficha de Ventas y la factura elegida
 // en «Modificar facturación», igual que en el portal.
 import { useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Indicador from '../Indicador';
-import { File, Paths } from 'expo-file-system';
 import { zipSync } from 'fflate';
 import * as Haptics from 'expo-haptics';
 import {
@@ -24,12 +23,12 @@ import {
 } from '@nucleo/data/facturacion';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { compartirContenido } from '../compartirArchivo';
 import { colorSistema } from '../Formulario';
 import { BotonGrande, Campo, Seccion } from '../formulario/Piezas';
 import { MARCA } from '../inicio/marca';
 
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-const limpio = (n) => String(n).replace(/[\\/:*?"<>|]+/g, '-');
 
 function bytesDeBase64(b64) {
   const bin = globalThis.atob(String(b64 || ''));
@@ -42,13 +41,7 @@ function bytesDeBase64(b64) {
 async function compartirArchivos(archivos, invoiceId) {
   if (!archivos.length) throw new Error('No llegaron los archivos. Intenta de nuevo.');
   const zip = zipSync(Object.fromEntries(archivos.map((a) => [a.nombre, bytesDeBase64(a.base64)])));
-  const nombre = limpio(`${(archivos[0]?.nombre || 'documento').replace(/\.[^.]+$/, '')}.zip`);
-  const f = new File(Paths.cache, nombre);
-  if (f.exists) f.delete();
-  f.create();
-  f.write(zip);
-  const r = await Share.share({ url: f.uri, title: nombre });
-  if (r.action === Share.sharedAction) {
+  if (await compartirContenido(`${(archivos[0]?.nombre || 'documento').replace(/\.[^.]+$/, '')}.zip`, zip)) {
     registrarEgreso('dte_venta', { formato: 'zip', filas: archivos.length, detalle: { invoice_id: invoiceId, para: 'cliente', via: 'app' } });
   }
 }

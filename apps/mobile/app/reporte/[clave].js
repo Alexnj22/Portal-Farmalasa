@@ -10,7 +10,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { leerReportePrivado } from '@nucleo/data/reportesPrivados';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { compartirCsvArmado } from '../../componentes/sistema/csv';
+import { compartirCsvArmado } from '../../componentes/fiscal/csv';
 import { PantallaSinDato } from '../../componentes/formulario/Piezas';
 import Indicador from '../../componentes/Indicador';
 import { fallo } from '../../componentes/Progreso';

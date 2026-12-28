@@ -21,7 +21,7 @@ import {
   resumenDeCliente, terminoDeBusqueda,
 } from '@nucleo/data/solicitudesDatos';
 import { filasParaPortabilidad, papelDeRespuesta } from '@nucleo/utils/respuestaDeDatos';
-import { compartirCsv } from '../../componentes/sistema/csv';
+import { compartirCsv } from '../../componentes/fiscal/csv';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';

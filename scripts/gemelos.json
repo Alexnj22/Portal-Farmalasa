@@ -96,8 +96,7 @@
         "src/views/AuditView.jsx"
       ],
       "app": [
-        "apps/mobile/app/auditoria-del-sistema.js",
-        "apps/mobile/componentes/sistema/csv.js"
+        "apps/mobile/app/auditoria-del-sistema.js"
       ]
     },
     "bitacoras": {

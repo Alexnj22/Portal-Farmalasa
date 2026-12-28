@@ -42,7 +42,7 @@ import Vidrio from '../componentes/Vidrio';
 import ConAurora from '../componentes/ConAurora';
 import EncabezadoDeHoja from '../componentes/EncabezadoDeHoja';
 import { colorDeVariante } from '../componentes/colorDeVariante';
-import { compartirCsv } from '../componentes/sistema/csv';
+import { compartirCsv } from '../componentes/fiscal/csv';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo } from '../componentes/Progreso';
 

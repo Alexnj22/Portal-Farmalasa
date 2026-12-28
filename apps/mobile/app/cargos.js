@@ -13,9 +13,9 @@
 // «Exportar PNG», como el portal: la imagen del organigrama dibujado (el PNG
 // del propio SVG) a la hoja de compartir del sistema.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Appearance, ScrollView, Share, Text, View } from 'react-native';
+import { Appearance, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
-import { File, Paths } from 'expo-file-system';
+import { compartirContenido } from '../componentes/compartirArchivo';
 import { Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -60,11 +60,7 @@ export default function Cargos() {
       if (!svg.current?.toDataURL) { setExportando(false); fallo('No se pudo exportar', 'El organigrama todavía no está dibujado.'); return; }
       svg.current.toDataURL(async (b64) => {
         try {
-          const f = new File(Paths.cache, `organigrama-${Date.now()}.png`);
-          if (f.exists) f.delete();
-          f.create();
-          f.write(b64, { encoding: 'base64' });
-          await Share.share({ url: f.uri, title: 'Organigrama' });
+          await compartirContenido('Organigrama.png', b64, { encoding: 'base64' });
         } catch (e) {
           fallo('No se pudo exportar', mensajeAmigable(e, 'Hubo un problema al generar la imagen.'));
         } finally { setExportando(false); }

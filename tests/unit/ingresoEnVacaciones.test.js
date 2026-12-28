@@ -8,7 +8,7 @@ vi.mock('@nucleo/data/system', async (orig) => ({ ...(await orig()),
 
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { hoySV } from '@nucleo/utils/fecha';
-import { conteoDelIngreso, eventoCorregible, eventoVigente, textoDeCancelado } from '@nucleo/utils/historialDeFicha';
+import { conteoDelIngreso, eventoCorregible, eventoVigente, historialDeFicha, textoDeCancelado } from '@nucleo/utils/historialDeFicha';
 import { diaDelIngreso, faltaParaIngreso, horasDelIngreso, textoDeIngresoAutorizado, vacacionEnCurso } from '@nucleo/utils/reingresoYRecontratacion';
 
 import { consolidarDia, repartirExtra } from '../../supabase/functions/_shared/tiempoTrabajado.ts';
@@ -100,5 +100,12 @@ describe('ingreso en vacaciones: se cuenta lo marcado, no lo previsto', () => {
         expect([{ horas_previstas: 9, conteo: 'PREVISTO' }, { conteo: 'CONTADO', hours_worked: 8 }, { conteo: 'POR_REVISAR' }, { conteo: 'NO_VINO' }].map(conteoDelIngreso))
             .toEqual(['Previsto: 9 h.', '8 h a su favor.', 'Por revisar: falta una marca.', 'No vino: ese día sigue de vacaciones.']);
         expect(conteoDelIngreso({ conteo: 'CONTADO', hours_worked: 8, status: 'CANCELLED' })).toBe('');
+    });
+});
+
+describe('en el historial', () => {
+    it('se llama «Ingreso en vacaciones», no «Regreso anticipado»', () => {
+        const [ev] = historialDeFicha([{ event_type: 'VACATION_RECALL', event_date: '2026-12-22', category: 'Regreso anticipado', metadata: {} }]);
+        expect(ev.category).toBe('Ingreso en vacaciones');
     });
 });

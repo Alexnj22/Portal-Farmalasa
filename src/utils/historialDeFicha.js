@@ -85,7 +85,10 @@ export function historialDeFicha(filas = [], eventos = []) {
             // `employee_timeline` traduce sólo los tipos que conoce y al resto
             // le pone la clave cruda («CONTRACT_EXTENSION»). Una categoría igual
             // al tipo no es un rótulo: se deja vacía y la pantalla usa el del catálogo.
-            category: ev.category && ev.category !== ev.event_type ? ev.category : null,
+            // La vista le dice «Regreso anticipado» al ingreso, y las vacaciones no
+            // se terminaron: aquí se llama igual que el botón y el formulario.
+            category: ev.event_type === 'VACATION_RECALL' ? 'Ingreso en vacaciones'
+                : ev.category && ev.category !== ev.event_type ? ev.category : null,
             date: ev.event_date,
             endDate: ev.event_end_date,
             note: [ev.note || m.note || m.details?.note || 'Evento registrado en el portal.',
@@ -115,7 +118,7 @@ export const eventoCorregible = (ev) => eventoVigente(ev) && ev.type !== 'VACATI
 
 /** Lo que se le dice a quien canceló un evento. `r`: lo que devolvió `cancelEmployeeEvent`. */
 export const textoDeCancelado = (r) => (r?.dia_devuelto === false
-    ? 'Se restaron las horas debidas. El horario de ese día ya había cambiado: revísalo.'
+    ? 'El ingreso quedó cancelado. El horario de ese día ya había cambiado: revísalo.'
     : 'El evento quedó cancelado.');
 
 /**

@@ -41,7 +41,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
                 <div>
                     <p className="text-label font-black uppercase tracking-widest text-warning-text">Ingreso durante Vacaciones</p>
                     <p className="text-label text-warning-text/80 mt-0.5 leading-snug">
-                        Este empleado está de vacaciones. Las horas que trabaje ese día quedan como <b>horas debidas</b> a su favor.
+                        Esta persona está de vacaciones. Las horas que trabaje ese día quedan como <b>horas debidas</b> a su favor.
                     </p>
                 </div>
             </div>

@@ -8,8 +8,10 @@ vi.mock('@nucleo/data/system', async (orig) => ({ ...(await orig()),
 
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { hoySV } from '@nucleo/utils/fecha';
-import { eventoCorregible, eventoVigente, textoDeCancelado } from '@nucleo/utils/historialDeFicha';
+import { conteoDelIngreso, eventoCorregible, eventoVigente, textoDeCancelado } from '@nucleo/utils/historialDeFicha';
 import { diaDelIngreso, faltaParaIngreso, horasDelIngreso, textoDeIngresoAutorizado, vacacionEnCurso } from '@nucleo/utils/reingresoYRecontratacion';
+
+import { consolidarDia, repartirExtra } from '../../supabase/functions/_shared/tiempoTrabajado.ts';
 
 const vac = { type: 'VACATION', date: '2026-12-20', metadata: { endDate: '2027-01-03' } };
 const f = { recall_date: '2026-12-27', recall_start: '08:00', recall_end: '17:00', recall_reason: 'Cobertura' };
@@ -53,12 +55,12 @@ describe('ingreso en vacaciones: se guarda en la base, todo o nada', () => {
         useStaffStore.setState({ appendAuditLog: vi.fn(), traerEventoAlHistorial: vi.fn(),
             employees: [{ id: 'e1', name: 'Ana Paz', hours_owed: 2, history: [{ type: 'VACATION', date: hoy, metadata: {} }] }] });
     });
-    it('autorizar manda el día completo y toma el total de la base', async () => {
-        base.autorizarIngresoEnVacaciones.mockResolvedValue({ data: { evento: 'v1', horas: 9, total: 11, publicada: false }, error: null });
+    it('autorizar manda el día completo y no suma horas: sólo dice lo previsto', async () => {
+        base.autorizarIngresoEnVacaciones.mockResolvedValue({ data: { evento: 'v1', previstas: 9, publicada: false }, error: null });
         const r = await useStaffStore.getState().vacationRecallEmployee('e1', form);
         expect(base.autorizarIngresoEnVacaciones).toHaveBeenCalledWith('e1', hoy, expect.objectContaining({ customStart: '08:00', isOff: false }), 'Cobertura');
-        expect(useStaffStore.getState().employees[0].hours_owed).toBe(11);
-        expect(textoDeIngresoAutorizado(r)).toMatch(/9 h.*11 h.*sin publicar/);
+        expect(useStaffStore.getState().employees[0].hours_owed).toBe(2);
+        expect(textoDeIngresoAutorizado(r)).toMatch(/Previsto: 9 h.*lo que marque.*sin publicar/);
     });
     it('si la base no lo guarda, no suma nada en pantalla', async () => {
         base.autorizarIngresoEnVacaciones.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'El ingreso de ese día ya está autorizado.' } });
@@ -72,5 +74,31 @@ describe('ingreso en vacaciones: se guarda en la base, todo o nada', () => {
         expect(base.cancelarIngresoEnVacaciones).toHaveBeenCalledWith('v1', 'No vino');
         expect(useStaffStore.getState().employees[0].hours_owed).toBe(2);
         expect(textoDeCancelado(r)).toMatch(/revísalo/);
+    });
+});
+
+// Los cuatro ejemplos con que se decidió la regla: turno de 8 a 6 con una hora
+// de almuerzo. El tope en lo previsto y el resto los pone la base
+// (`contar_ingreso_en_vacaciones`); esto prueba lo que ella lee de cada día.
+describe('ingreso en vacaciones: se cuenta lo marcado, no lo previsto', () => {
+    const en = (h) => new Date(`2026-12-28T${h}:00-06:00`);
+    const turno = { inicio: en('08:00'), fin: en('18:00'), minutosPagados: 540, pausa: { inicio: en('12:00'), fin: en('13:00') }, lactancias: [] };
+    const horas = (...marcas) => {
+        const d = consolidarDia(marcas.map(([type, h]) => ({ type, timestamp: en(h).toISOString() })),
+            { inicioDelDia: en('00:00'), finDelDia: en('23:59'), turno });
+        const x = repartirExtra(d, { turnoExtra: false, minutosDeTH: 0 });
+        return { a_favor: (d.minutosRegulares + x.autorizados) / 60, de_mas: x.sinAutorizar / 60, vino: !d.sinMarcas, falta: d.incompleta };
+    };
+    it.each([
+        ['vino de 8 a 6', [['IN', '08:00'], ['OUT', '18:00']], { a_favor: 9, de_mas: 0, vino: true, falta: false }],
+        ['llegó a las 9', [['IN', '09:00'], ['OUT', '18:00']], { a_favor: 8, de_mas: 0, vino: true, falta: false }],
+        ['se quedó hasta las 7', [['IN', '08:00'], ['OUT', '19:00']], { a_favor: 9, de_mas: 1, vino: true, falta: false }],
+        ['no vino', [], { a_favor: 0, de_mas: 0, vino: false, falta: false }],
+    ])('%s', (_, marcas, esperado) => expect(horas(...marcas)).toEqual(esperado));
+    it('sin la marca de salida, falta una marca', () => expect(horas(['IN', '08:00']).falta).toBe(true));
+    it('el historial dice cómo va', () => {
+        expect([{ horas_previstas: 9, conteo: 'PREVISTO' }, { conteo: 'CONTADO', hours_worked: 8 }, { conteo: 'POR_REVISAR' }, { conteo: 'NO_VINO' }].map(conteoDelIngreso))
+            .toEqual(['Previsto: 9 h.', '8 h a su favor.', 'Por revisar: falta una marca.', 'No vino: ese día sigue de vacaciones.']);
+        expect(conteoDelIngreso({ conteo: 'CONTADO', hours_worked: 8, status: 'CANCELLED' })).toBe('');
     });
 });

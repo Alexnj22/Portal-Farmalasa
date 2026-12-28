@@ -32,7 +32,7 @@ const celda = (f) => ({
 /** El día como lo guarda el horario: entrada, salida y almuerzo. */
 export const diaDelIngreso = (f = {}) => datosDelDiaParaGuardar(celda(f));
 
-/** Las horas que quedan debidas por ese día, o `null` si falta la entrada o la salida. */
+/** Las horas previstas para ese día, o `null` si falta la entrada o la salida. Las debidas salen de lo que marque. */
 export function horasDelIngreso(f = {}) {
     if (!f.recall_start || !f.recall_end) return null;
     return Math.round(resolverTurnoDelDia(diaDelIngreso(f), []).minutosPagados / 6) / 10;
@@ -50,8 +50,12 @@ export function faltaParaIngreso(f = {}, vacacion = null) {
     return reparosDeLaCelda(celda(f), [], null)[0] ?? null;
 }
 
+/** Cómo se cuenta el ingreso, igual en el portal y en la app. */
+export const COMO_SE_CUENTA_EL_INGRESO = 'Se cuenta lo que marque, hasta su hora de salida. El almuerzo no se cuenta.';
+export const textoDePrevisto = (horas) => (horas > 0 ? `Previsto: ${horas} h. ` : '');
+
 /** Lo que se dice al autorizarlo. Una semana sin publicar no le avisa a la persona su turno. */
-export const textoDeIngresoAutorizado = (r) => `${r.horas} h de ese día. Total debidas: ${r.total} h.`
+export const textoDeIngresoAutorizado = (r) => `${textoDePrevisto(r.previstas)}${COMO_SE_CUENTA_EL_INGRESO}`
     + (r.publicada === false ? ' El horario de esa semana está sin publicar: publícalo para que lo vea.' : '');
 
 /** Los tipos de contrato que ofrece la recontratación (incluye medio tiempo). */

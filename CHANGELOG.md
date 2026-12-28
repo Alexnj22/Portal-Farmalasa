@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.125 — Ingreso en vacaciones: se cuenta lo que la persona marque
+
+- Las horas a favor salen de lo marcado ese día, hasta la hora de salida prevista y sin el almuerzo. Al autorizar sólo se ve lo previsto. Si falta una marca, queda por revisar. Si no vino, ese día sigue de vacaciones. El historial lo dice.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+Gemelo: staff_list — el mismo cambio va en el formulario del portal (FormVacationRecall)
+
 ## v2.1670.124 — El aviso del cambio de turno dice quién aceptó
 
 - El aviso a quien da la aprobación final dice si la otra persona ya aceptó o si todavía falta.

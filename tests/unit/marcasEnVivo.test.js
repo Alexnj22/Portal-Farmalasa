@@ -86,6 +86,38 @@ describe('sólo las nuevas', () => {
     });
 });
 
+// Lo que pasa en memoria mientras una lectura completa viene en camino es más
+// nuevo que la respuesta.
+describe('una lectura vieja que termina después', () => {
+    let get, soltar;
+    beforeEach(async () => {
+        error = null;
+        filas = [marca(300, 7, 5), marca(301, 7, 4)];
+        get = tienda([{ id: 7, attendance: [] }]);
+        await get().loadAttendanceLastDays(2);
+        const viejas = filas;
+        leer.mockImplementationOnce(() => new Promise((ok) => { soltar = () => ok({ data: viejas, error: null }); }));
+    });
+    const completa = () => get().loadAttendanceLastDays(2, { releer: true });
+
+    it('no borra la marca nueva que llegó entretanto', async () => {
+        const p = completa();
+        filas = [...filas, marca(302, 7, 0.1)];
+        await get().leerMarcasNuevas();
+        soltar(); await p;
+        expect(ids(get)).toEqual([300, 301, 302]);
+    });
+
+    it('respeta la agregada, la corregida y la quitada a mano', async () => {
+        const p = completa();
+        const [, segunda] = get().employees[0].attendance;
+        get().setEmployees((l) => l.map((e) => ({ ...e, attendance: [{ ...segunda, type: 'OUT' }, marca(305, 7, 0.1)] })));
+        soltar(); await p;
+        expect(ids(get)).toEqual([301, 305]);
+        expect(get().employees[0].attendance[0].type).toBe('OUT');
+    });
+});
+
 describe('useMarcasEnVivo', () => {
     const min = 60_000;
     // De a 5 s: dentro de un `act` no se redibuja, y la espera sale del estado.
@@ -112,6 +144,23 @@ describe('useMarcasEnVivo', () => {
         expect(contar()[1]).toBeGreaterThanOrEqual(6);
         await pasar(2 * min);
         expect(contar()[0]).toBe(2);
+        h.unmount();
+    });
+
+    it('dos toques seguidos a refrescar son una sola lectura, y ninguna se cruza', async () => {
+        const h = renderHook(() => useMarcasEnVivo());
+        await pasar(0);
+        let vivas = 0, tope = 0;
+        const lenta = (r) => async () => { vivas++; tope = Math.max(tope, vivas); await new Promise((ok) => setTimeout(ok, 40_000)); vivas--; return r(); };
+        leerNuevas.mockImplementationOnce(lenta(() => ({ data: [], error: null })));
+        await pasar(30_000); // una vuelta de nuevas queda en camino
+        leer.mockImplementation(lenta(() => ({ data: filas, error: null })));
+        leer.mockClear();
+        await act(async () => { h.result.current.refrescar(); h.result.current.refrescar(); });
+        await pasar(2 * min);
+        expect(leer).toHaveBeenCalledTimes(1);
+        expect(tope).toBe(1);
+        leer.mockImplementation(async () => (error ? { data: null, error } : { data: filas, error: null }));
         h.unmount();
     });
 

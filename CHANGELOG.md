@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.111 — El Monitor no pierde marcas al releer
+
+- Si una lectura tardaba y mientras llegaba otra marca, esa marca podía desaparecer de la pantalla hasta 5 minutos. En la base nunca se perdió nada.
+
+Gemelo: monitor — el arreglo es del núcleo, vale para los dos
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.110 — El Monitor en tiempo real se actualiza solo
 
 - Quien marcaba después de abrir el Monitor no aparecía hasta volver a entrar. Ahora las marcas nuevas llegan cada 30 segundos, dice a qué hora se actualizó y avisa si no pudo leer. En la app, deslizar para refrescar siempre trae lo último, también en Auditoría de tiempos.

@@ -41,19 +41,23 @@ export function useMarcasEnVivo({ activo = true } = {}) {
         setFallas(fallasRef.current);
     }, [releer, nuevas]);
 
-    // Una a la vez: la que llega tarde no puede pisar a una más nueva.
+    // Una a la vez. Quien pide una completa con otra completa en curso recibe ésa.
+    const correr = useCallback((completa) => {
+        const esta = { completa, fin: null };
+        esta.fin = leer(completa).finally(() => { if (enCurso.current === esta) enCurso.current = null; });
+        enCurso.current = esta;
+        return esta.fin;
+    }, [leer]);
     const refrescar = useCallback(async () => {
-        await enCurso.current;
-        enCurso.current = leer(true);
-        await enCurso.current;
-        enCurso.current = null;
-    }, [leer]);
-    const vuelta = useCallback(async () => {
-        if (enCurso.current) return;
-        enCurso.current = leer(Date.now() - completaRef.current >= COMPLETA_CADA);
-        await enCurso.current;
-        enCurso.current = null;
-    }, [leer]);
+        while (enCurso.current) {
+            if (enCurso.current.completa) return enCurso.current.fin;
+            await enCurso.current.fin;
+        }
+        return correr(true);
+    }, [correr]);
+    const vuelta = useCallback(() => {
+        if (!enCurso.current) correr(Date.now() - completaRef.current >= COMPLETA_CADA);
+    }, [correr]);
 
     useEffect(() => { refrescar(); }, [refrescar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial
     useRefrescoEnVivo(vuelta, { ms: Math.min(CADA * 2 ** fallas, ESPERA_MAXIMA), activo });

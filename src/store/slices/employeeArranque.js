@@ -30,27 +30,54 @@ export function conservarMarcas(nuevas, state) {
     });
 }
 
-// Una relectura corta sobre una copia más larga: de `desde` en adelante manda lo
-// recién leído (también lo borrado o corregido) y lo anterior se queda. Quien no
-// cambió conserva su ficha, y si no cambió nadie no se repinta nada.
-function juntarMarcas(state, byEmp, desde, dias) {
-    const corte = +new Date(desde);
-    const huella = (l) => l.map((a) => `${a.id}|${a.timestamp}|${a.type}|${JSON.stringify(a.details ?? null)}`).join();
-    const viejas = (l) => (l || []).filter((a) => +new Date(a.timestamp) < corte);
+// Junta lo recién leído con lo que hay en memoria. Desde `corte` manda lo leído
+// (así se va la marca borrada por otra persona); lo anterior se queda. Con
+// `corte: Infinity` sólo agrega: es la lectura de las nuevas.
+//
+// `antes` son las fichas de cuando se PIDIÓ. Lo que apareció, cambió o se quitó
+// en memoria mientras la respuesta venía en camino es más nuevo que ella, y gana.
+// Quien no cambió conserva su ficha, para no repintar.
+const huella = (a) => `${a.id}|${a.timestamp}|${a.type}|${JSON.stringify(a.details ?? null)}`;
+function juntarMarcas(state, byEmp, { corte, antes, dias }) {
+    const previas = new Map((antes || []).map((e) => [String(e.id), e.attendance || []]));
     let cambio = false;
     const next = (state.employees || []).map((e) => {
-        const junta = [...viejas(e.attendance), ...(byEmp.get(String(e.id)) || [])];
-        if (huella(junta) === huella(e.attendance || [])) return e;
+        const k = String(e.id);
+        const ahora = e.attendance || [];
+        const alPedir = new Map((previas.get(k) || []).map((a) => [String(a.id), huella(a)]));
+        const junta = new Map();
+        for (const a of ahora) if (+new Date(a.timestamp) < corte) junta.set(String(a.id), a);
+        for (const a of byEmp.get(k) || []) junta.set(String(a.id), a);
+        for (const a of ahora) if (alPedir.get(String(a.id)) !== huella(a)) junta.set(String(a.id), a);
+        const siguen = new Set(ahora.map((a) => String(a.id)));
+        for (const id of alPedir.keys()) if (!siguen.has(id)) junta.delete(id);
+        const lista = [...junta.values()].sort((a, b) => +new Date(a.timestamp) - +new Date(b.timestamp));
+        if (lista.map(huella).join() === ahora.map(huella).join()) return e;
         cambio = true;
-        return { ...e, attendance: junta };
+        return { ...e, attendance: lista };
     });
-    const attendanceDias = Math.max(state.attendanceDias || 0, dias);
-    if (!cambio) return { attendanceDias };
-    persistEmployees(next);
+    // Para quien todavía no está en el padrón (ver `conservarMarcas`).
     const marcasCargadas = { ...state.marcasCargadas };
-    for (const [k, l] of byEmp) marcasCargadas[k] = [...viejas(marcasCargadas[k]), ...l];
+    for (const [k, l] of byEmp) {
+        const leidas = new Set(l.map((a) => String(a.id)));
+        marcasCargadas[k] = [...(marcasCargadas[k] || []).filter((a) => +new Date(a.timestamp) < corte && !leidas.has(String(a.id))), ...l];
+    }
+    const attendanceDias = Math.max(state.attendanceDias || 0, dias);
+    if (!cambio) return { attendanceDias, marcasCargadas };
+    persistEmployees(next);
     return { employees: next, attendanceDias, marcasCargadas };
 }
+
+const porEmpleado = (filas) => {
+    const m = new Map();
+    for (const a of filas || []) {
+        const k = String(a.employee_id);
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(a);
+    }
+    m.forEach((l) => l.sort((a, b) => +new Date(a.timestamp) - +new Date(b.timestamp)));
+    return m;
+};
 
 // El número de la última marca LEÍDA. No sale de las fichas: ahí entra también la
 // que uno mismo agrega, y puede haber otras anteriores sin leer.
@@ -86,16 +113,10 @@ export const createEmployeeArranque = (set, get) => ({
             if (error) return false;
 
             anotarUltima(attData);
-            const byEmp = new Map();
-            (attData || []).forEach((a) => {
-                const k = String(a.employee_id);
-                if (!byEmp.has(k)) byEmp.set(k, []);
-                byEmp.get(k).push(a);
-            });
-            byEmp.forEach((lista) => lista.sort((a, b) => +new Date(a.timestamp) - +new Date(b.timestamp)));
+            const byEmp = porEmpleado(attData);
 
-            if (releer && get().attendanceLoaded) {
-                set((state) => juntarMarcas(state, byEmp, sinceISO, days));
+            if (get().attendanceLoaded) {
+                set((st) => juntarMarcas(st, byEmp, { corte: +new Date(sinceISO), antes: state.employees, dias: days }));
                 return true;
             }
 
@@ -122,10 +143,11 @@ export const createEmployeeArranque = (set, get) => ({
         if (!get().attendanceLoaded || !ultimaLeida) return get().loadAttendanceLastDays(days, { releer: true });
         try {
             const desde = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+            const antes = get().employees;
             const { data, error } = await fetchMarcasDespuesDe(ultimaLeida, desde);
             if (error) return false;
             anotarUltima(data);
-            get().mergeKioskAttendance(data);
+            if (data.length) set((st) => juntarMarcas(st, porEmpleado(data), { corte: Infinity, antes, dias: 0 }));
             return true;
         } catch { return false; }
     },

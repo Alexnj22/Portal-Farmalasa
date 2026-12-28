@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.113 — Ingreso en vacaciones: sólo si la persona está de vacaciones
+
+Autorizar el ingreso de alguien en vacaciones suma horas debidas a su favor. Ahora no deja guardar si la persona no está de vacaciones hoy o si la fecha cae fuera de ellas; antes sólo avisaba. Tampoco ofrece turnos archivados. Igual en el portal y en la app.
+
+- Vuelve la prueba que busca archivos que la app importa y no existen; la de los nombres que faltan queda aparte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.112 — Las marcas del día se actualizan solas en Auditoría de tiempos e Inicio
 
 - Con el portal o la app abiertos desde ayer, no salían las marcas de hoy y podía verse una falta que no era. Ahora se releen solas y al cambiar el día, y Auditoría de tiempos tiene un botón «Actualizar». «Presentes hoy» y «Equipo hoy» ya cuentan las marcas de después de las 6 de la tarde.

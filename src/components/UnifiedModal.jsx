@@ -26,7 +26,8 @@ import { subirArchivo } from '@nucleo/utils/storageFiles';
 import { analizarDocumento } from '@nucleo/data/ia';
 import { problemaDelPago, registroDelPago } from '@nucleo/utils/pagoDeSucursal';
 import { ajustesConDocumentoPropio, documentoPropio, fechaLeidaQueSeAplica, problemaDelDocumentoPropio, rutaDelDocumentoPropio } from '@nucleo/utils/papelesDeSucursal';
-import { faltaParaRecontratar, datosDeRecontratacion, ingresoCompleto, contratoVencido } from '@nucleo/utils/reingresoYRecontratacion';
+import { hoySV } from '@nucleo/utils/fecha';
+import { faltaParaRecontratar, datosDeRecontratacion, faltaParaIngreso, vacacionEnCurso, contratoVencido } from '@nucleo/utils/reingresoYRecontratacion';
 
 // -------------------------
 // CARGA DIFERIDA
@@ -974,8 +975,9 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
         }
 
         if (type === "vacationRecall") {
-            if (!ingresoCompleto(formData)) {
-                setValidationError("Fecha, turno y motivo son obligatorios.");
+            const falta = faltaParaIngreso(formData, vacacionEnCurso(formData.employee, hoySV()));
+            if (falta) {
+                setValidationError(falta);
                 return;
             }
             setIsSaving(true);

@@ -22,7 +22,7 @@ import { hoySV, lunesDe } from '../../utils/fecha';
 import { mensajeAmigable } from '../../utils/errorMessages';
 import { revisarNup } from '../../utils/nupAfp';
 import { contratoConPlazo } from '../../utils/contrato';
-import { contratoVencido, diasSinContrato } from '../../utils/reingresoYRecontratacion';
+import { contratoVencido, diasSinContrato, faltaParaIngreso, vacacionEnCurso } from '../../utils/reingresoYRecontratacion';
 import { assertHeadcountAvailable } from '../cupoDelCargo';
 import { createEmployeeArranque } from './employeeArranque';
 
@@ -1739,6 +1739,8 @@ export const createEmployeeSlice = (set, get) => ({
         if (!emp) throw new Error("Empleado no encontrado");
 
         const { date, shift_id, reason, approved_by } = recallData;
+        const falta = faltaParaIngreso({ recall_date: date, recall_shift_id: shift_id, recall_reason: reason }, vacacionEnCurso(emp, hoySV()));
+        if (falta) throw Object.assign(new Error(falta), { userFacing: true });
 
         // 1. Reactivar ese día en employee_rosters (quitar LIBRE, asignar turno)
         const weekStart = lunesDe(date);

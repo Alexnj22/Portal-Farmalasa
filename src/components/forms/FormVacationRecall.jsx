@@ -8,7 +8,7 @@ import { formatDate } from '@nucleo/utils/helpers';
 import PortalTextarea from '../common/PortalTextarea';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hoySV } from '@nucleo/utils/fecha';
-import { vacacionEnCurso, ingresoFueraDelPeriodo } from '@nucleo/utils/reingresoYRecontratacion';
+import { vacacionEnCurso, ingresoFueraDelPeriodo, turnosParaIngreso } from '@nucleo/utils/reingresoYRecontratacion';
 
 const FormVacationRecall = ({ formData, setFormData }) => {
     const { shifts } = useStaffStore();
@@ -22,7 +22,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
     const vacEnd   = activeVacation?.metadata?.endDate || formData?.vacEnd;
 
     const shiftOptions = useMemo(() =>
-        (shifts || []).map(s => ({ value: String(s.id), label: `${s.name} (${s.start} – ${s.end})` })),
+        turnosParaIngreso(shifts).map(s => ({ value: String(s.id), label: `${s.name} (${s.start} – ${s.end})` })),
         [shifts]
     );
 

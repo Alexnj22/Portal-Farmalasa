@@ -15,6 +15,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { useToastStore } from '@nucleo/store/toastStore';
 import { REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
 import { fetchSolicitudesPersonalesDe } from '@nucleo/data/requests';
 import { fetchEmployeeEventsByTypes } from '@nucleo/data/employeeSelfService';
@@ -55,12 +56,14 @@ function Fila({ rotulo, children }) {
 export default function NuevaPersonal() {
   // `empleado`: desde la ficha de alguien («Nueva solicitud a su nombre»), como
   // el `prefillEmployeeId` del portal. Sólo vale con alcance para elegir.
-  const { tipo: tipoParam, empleado: empleadoParam } = useLocalSearchParams();
+  // `para: 'mi'`: desde «Mis documentos», siempre la propia.
+  const { tipo: tipoParam, empleado: empleadoParam, para } = useLocalSearchParams();
+  const paraMi = para === 'mi';
   const tipo = String(tipoParam || 'VACATION');
   const { user, getScope } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
   const createRequest = useStaffStore((s) => s.createRequest);
-  const puedeElegir = getScope?.('requests_personales') === 'ALL';
+  const puedeElegir = !paraMi && getScope?.('requests_personales') === 'ALL';
   const clave = `solicitud_personal_app_${tipo}`;
 
   // A nombre de quién: la persona que usa la app, salvo que se elija a otra.
@@ -143,10 +146,10 @@ export default function NuevaPersonal() {
       }
       if (tipo === 'ADVANCE') final.amount = String(payload.amount);
       const ok = await createRequest(empleadoId, tipo, final, nota.trim());
-      if (!ok) throw new Error('No se pudo crear la solicitud. Intenta de nuevo.');
+      if (!ok) throw new Error(useToastStore.getState().message || 'No se pudo crear la solicitud. Intenta de nuevo.');
       clearDraft(clave);
       listo('Solicitud enviada', REQUEST_TYPES[tipo]?.label ?? '');
-      router.dismissTo('/solicitudes');
+      router.dismissTo(paraMi ? '/mis-documentos' : '/solicitudes');
     } catch (e) {
       fallo('No se pudo enviar', mensajeSiHay(e));
     } finally {

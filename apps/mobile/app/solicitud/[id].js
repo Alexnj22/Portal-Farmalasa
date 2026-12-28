@@ -161,7 +161,7 @@ export default function Solicitud() {
   const decidible = !!req && puedeDecidirSolicitud({ ...req, status: estado }, { miId: user?.id, miSala: salaDelUsuario(user), hasPermission, getScope });
   const { editable = false, conCantidad = false, porLinea = false } = req ? ajustesPosibles(req, { decidible, rechazando }) : {};
   const resumen = resumenDeDecision({ req, lineas, seleccion: vigente.seleccion, cantidades: vigente.cantidades, editable, conCantidad, porLinea });
-  const rotulos = rotulosDeDecision(req, resumen.parcial);
+  const rotulos = rotulosDeDecision(req, resumen.parcial, user?.id);
   const sinMotivo = faltaMotivo({ rechazando, parcial: resumen.parcial, nota });
   const abono = esAbonoPorConfirmar(req);
 

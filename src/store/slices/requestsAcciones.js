@@ -823,6 +823,7 @@ export const createRequestsSlice = (set, get) => ({
             return enriched;
         } catch (err) {
             console.error('createRequest error:', err);
+            useToastStore.getState().showToast('No se envió la solicitud', mensajeAmigable(err), 'error');
             return null;
         }
     },
@@ -1216,9 +1217,9 @@ export const createRequestsSlice = (set, get) => ({
         const queda = (id) => textoDelDia(cambioDe(r, id)?.despues);
         try {
             await notifyEmployee(quienPide, approverId, 'SHIFT_CHANGE', 'APPROVED', approverNote,
-                { ...meta, myShift: queda(quienPide), targetShift: queda(otra) });
+                { ...meta, myShift: queda(quienPide), targetShift: queda(otra) }, null, requestId);
             await notifyEmployee(otra, approverId, 'SHIFT_CHANGE', 'APPROVED', approverNote,
-                { targetEmployeeName: req.employee?.name, date: meta.date, myShift: queda(otra), targetShift: queda(quienPide) });
+                { targetEmployeeName: req.employee?.name, date: meta.date, myShift: queda(otra), targetShift: queda(quienPide) }, null, requestId);
         } catch (err) { mensajeAmigable(err); } // el cambio ya quedó; la falla le llega a Soporte
         await get().appendAuditLog?.('CAMBIO_DE_TURNO_APROBADO', quienPide, {
             dimension: 'HR', new_value: `Cambio de turno con ${meta.targetEmployeeName || 'otra persona'}, ${meta.date}`,
@@ -1255,7 +1256,7 @@ export const createRequestsSlice = (set, get) => ({
 
         if (req.employee?.id) {
             const meta = parseMeta(req.metadata);
-            await notifyEmployee(req.employee.id, approverId, req.type, 'APPROVED', approverNote, meta);
+            await notifyEmployee(req.employee.id, approverId, req.type, 'APPROVED', approverNote, meta, null, requestId);
 
             // Ni una solicitud de facturación ni una de inventario son eventos
             // del legajo: hablan de una factura o de una existencia, no de la
@@ -1427,7 +1428,7 @@ export const createRequestsSlice = (set, get) => ({
                     body: esElCompanero
                         ? `${persona} aceptó el cambio de turno de ${req.employee?.name}. Falta tu aprobación final.`
                         : `Cambio de turno de ${req.employee?.name}: falta que ${persona} acepte y tu aprobación final.`,
-                    link: '/solicitudes-personales',
+                    link: `/solicitudes-personales?solicitud=${requestId}`,
                     push: true,
                 });
                 useToastStore.getState().showToast(esElCompanero ? 'Aceptaste el cambio' : 'Aprobado', 'Falta la aprobación final.', 'success');
@@ -1559,8 +1560,9 @@ export const createRequestsSlice = (set, get) => ({
                     ),
                 }));
                 apagarAviso(get, requestId, 'REJECTED');
-                if (req.employee?.id) {
-                    await notifyEmployee(req.employee.id, approverId, req.type, 'REJECTED', approverNote, parseMeta(req.metadata));
+                const quienPide = req.employee_id ?? req.employee?.id;
+                if (quienPide) {
+                    await notifyEmployee(quienPide, approverId, req.type, 'REJECTED', approverNote, parseMeta(req.metadata), null, requestId);
                 }
                 return true;
             }
@@ -1604,8 +1606,15 @@ export const createRequestsSlice = (set, get) => ({
             apagarAviso(get, requestId, 'REJECTED');
 
             // Notificar al empleado via anuncio interno
-            if (req?.employee?.id) {
-                await notifyEmployee(req.employee.id, approverId, req.type, 'REJECTED', approverNote, parseMeta(req.metadata));
+            const quienPide = req?.employee_id ?? req?.employee?.id;
+            if (quienPide) {
+                await notifyEmployee(quienPide, approverId, req.type, 'REJECTED', approverNote, parseMeta(req.metadata), null, requestId);
+                // Quien ya había aceptado el cambio de turno también se entera.
+                const otra = req?.type === 'SHIFT_CHANGE' && Number(req.current_level ?? 1) > 1 ? meta?.targetEmployeeId : null;
+                if (otra) {
+                    await notifyEmployee(otra, approverId, req.type, 'REJECTED', approverNote,
+                        { targetEmployeeName: req.employee?.name, date: meta.date, myShift: meta.targetShift, targetShift: meta.myShift }, null, requestId);
+                }
             }
 
             return true;

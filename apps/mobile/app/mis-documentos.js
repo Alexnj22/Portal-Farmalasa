@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -30,6 +30,7 @@ import { getExpiryBadge } from '@nucleo/utils/documentExpiry';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { correrMes, fechaTexto, hoySV, mesSV, rangoDelMes, sumarDias } from '@nucleo/utils/fecha';
 import Fecha from '../componentes/formulario/Fecha';
+import MisSolicitudes from '../componentes/personas/MisSolicitudes';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
@@ -66,7 +67,8 @@ export default function MisDocumentos() {
   const empleados = useStaffStore((s) => s.employees);
   const [solicitudes, setSolicitudes] = useState(null);
   const [sinLeer, setSinLeer] = useState(false);
-  const [pestana, setPestana] = useState('ALL');
+  const { tab } = useLocalSearchParams();
+  const [pestana, setPestana] = useState(tab === 'SOLICITUDES' ? 'SOLICITUDES' : 'ALL');
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState('');
   const [periodo, setPeriodo] = useState('todo');
@@ -86,6 +88,7 @@ export default function MisDocumentos() {
   const todos = useMemo(() => [...documentosDelExpediente(yo), ...(solicitudes || [])], [yo, solicitudes]);
   const pestanas = useMemo(() => pestanasDeDocumentos(todos), [todos]);
   const activa = pestanas.some((t) => t.key === pestana) ? pestana : 'ALL';
+  const enSolicitudes = activa === 'SOLICITUDES';
   const [desde, hasta] = rangoDelPeriodo(periodo, libreDesde, libreHasta);
   const visibles = useMemo(() => filtrarDocumentos(todos, { pestana: activa, busqueda: texto, estado, desde, hasta }), [todos, activa, texto, estado, desde, hasta]);
   const grupos = [
@@ -107,14 +110,14 @@ export default function MisDocumentos() {
     <>
       <Stack.Screen options={{
         ...BARRA_FIJA, title: 'Mis documentos',
-        headerSearchBarOptions: {
+        headerSearchBarOptions: enSolicitudes ? undefined : {
           placeholder: 'Buscar un documento', hideWhenScrolling: false,
           onChangeText: (e) => setTexto(e.nativeEvent.text), onCancelButtonPress: () => setTexto(''),
         },
       }} />
-      <MenuDeFiltros grupos={grupos} />
+      {enSolicitudes ? null : <MenuDeFiltros grupos={grupos} />}
       {/* Fijo arriba al desplazar (2026-11-11). */}
-      {pestanas.length > 2 ? (
+      {pestanas.length > 1 ? (
         <FijoArriba>
           <Segmentos activa={activa} onCambiar={setPestana}
             opciones={pestanas.map((t) => ({ id: t.key, label: t.label.replace('Del expediente', 'Expediente') }))} />
@@ -123,6 +126,7 @@ export default function MisDocumentos() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
+        {enSolicitudes ? <MisSolicitudes /> : <>
         <FiltrosActivos grupos={grupos} />
         {periodo === 'libre' ? (
           <View style={{ marginHorizontal: 16 }}>
@@ -190,6 +194,7 @@ export default function MisDocumentos() {
         {solicitudes && !visibles.length && !sinLeer ? (
           <Vacio titulo={texto || estado || periodo !== 'todo' ? 'Ningún documento con esos filtros' : 'Todavía no tienes documentos'} detalle={!texto ? 'Aquí aparecen los papeles de tu expediente y los de tus solicitudes.' : undefined} />
         ) : null}
+        </>}
       </ScrollView>
     </>
   );

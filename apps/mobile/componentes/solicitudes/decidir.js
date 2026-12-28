@@ -36,7 +36,7 @@ export async function decidirConAjustes({ clave, modo, nota = '', aceptadas = nu
   if (!req) { fallo('Ya no está', 'Esta solicitud ya no está disponible.'); return false; }
   if (req.status && req.status !== 'PENDING') { fallo('Ya estaba resuelta', 'Alguien más la decidió mientras tanto.'); return false; }
   const r = await decidirSolicitud({ req, modo, nota: nota.trim(), aceptadas, userId });
-  if (r.ok) { listoODecirAviso(r, modo === 'approve' ? 'Aprobada' : 'Rechazada'); return true; }
+  if (r.ok) { listoODecirAviso(r, r.titulo ?? (modo === 'approve' ? 'Aprobada' : 'Rechazada')); return true; }
   fallo('No se pudo', (r.yaAvisado && ultimoMotivo()) || r.error);
   return false;
 }

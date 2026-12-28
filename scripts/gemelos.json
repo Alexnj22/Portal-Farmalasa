@@ -372,10 +372,12 @@
     },
     "emp_documents": {
       "web": [
-        "src/views/employee/EmployeeDocumentsView.jsx"
+        "src/views/employee/EmployeeDocumentsView.jsx",
+        "src/views/employee/MisSolicitudes.jsx"
       ],
       "app": [
-        "apps/mobile/app/mis-documentos.js"
+        "apps/mobile/app/mis-documentos.js",
+        "apps/mobile/componentes/personas/MisSolicitudes.js"
       ]
     },
     "emp_profile": {

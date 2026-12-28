@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchOwnApprovalRequests } from '@nucleo/data/employeeSelfService';
+import MisSolicitudes from './MisSolicitudes';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import PeriodPicker from '../../components/common/PeriodPicker';
 import OjoDeTarjeta from '../../components/common/OjoDeTarjeta';
@@ -318,12 +319,12 @@ const EmployeeDocumentsView = () => {
     // que no está entre sus opciones—. Se corrige sola cuando llegan los datos:
     // `activa` se deriva de la dirección en cada render, no se guarda.
     const pestanas = useMemo(
-        () => TABS.filter(t => counts[t.key] > 0 || t.key === 'ALL')
-            .map(t => ({ ...t, cuenta: counts[t.key] })),
+        () => TABS.filter(t => t.key in counts).map(t => ({ ...t, cuenta: counts[t.key] })),
         [counts],
     );
 
     const [tab, setTab] = usePestanaEnUrl(pestanas, 'ALL');
+    const enSolicitudes = tab === 'SOLICITUDES';
 
     const filtered = useMemo(
         () => filtrarDocumentos(todos, { pestana: tab, estado: filterStatus, desde: filterFrom, hasta: filterTo, busqueda: search }),
@@ -348,7 +349,7 @@ const EmployeeDocumentsView = () => {
             activeTab={tab}
             onTabChange={setTab}
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={enSolicitudes ? undefined : setSearch}
             placeholder="Buscar documento..."
         />
     );
@@ -407,6 +408,7 @@ const EmployeeDocumentsView = () => {
         >
             <div className="p-4 md:p-6 space-y-4">
 
+                {enSolicitudes ? <MisSolicitudes /> : <>
                 {/* Barra de filtros: cuerpo, a la derecha (§17) */}
                 <div className="flex justify-end">{filtrosCuerpo}</div>
 
@@ -449,6 +451,7 @@ const EmployeeDocumentsView = () => {
                         ))}
                     </div>
                 )}
+                </>}
             </div>
 
             {/* ── El documento, acá mismo ───────────────────────────────────

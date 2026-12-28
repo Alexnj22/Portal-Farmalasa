@@ -6,10 +6,11 @@
 // formulario del portal dentro de la app (y lo dicen), hasta que lo tengan.
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { familiasDisponibles } from '@nucleo/constants/familiasOperativas';
+import { TIPOS_PARA_UNO_MISMO, TIPOS_PERSONALES } from '@nucleo/utils/solicitudPersonal';
 import { rotuloDeSolicitud } from '@nucleo/store/slices/requestsSlice';
 import { nombreDelIconoDeTipo } from '@nucleo/constants/tipoIconos';
 import { Chip } from '../componentes/inicio/Widget';
@@ -23,7 +24,6 @@ import { MAYUSCULAS } from '../tema/mayusculas';
 // Dónde abre cada familia. `null` = todavía en el portal.
 const NATIVA = { facturacion: '/nueva/facturas', traslado: '/pedir-traslado', inventario: '/nueva/ajuste', minmax: '/nueva/minmax' };
 const COLOR = { inventario: MARCA.ambar, facturacion: MARCA.rojo, get minmax() { return MARCA.azulClaro; }, traslado: MARCA.verde };
-const PERSONALES = ['VACATION', 'PERMIT', 'DISABILITY', 'SHIFT_CHANGE', 'OVERTIME', 'ADVANCE', 'CERTIFICATE'];
 
 function Opcion({ icono, color, titulo, detalle, enPortal, onPress, primero }) {
   return (
@@ -45,8 +45,12 @@ export default function NuevaSolicitud() {
   const { hasPermission } = useAuth();
   // Igual que los lanzadores del tablero del portal: cada familia con el
   // permiso de SU widget (`dash_*`), no con `requests.can_edit`.
-  const familias = familiasDisponibles(hasPermission);
-  const personales = hasPermission('requests_personales', 'can_edit');
+  // `para: 'mi'`: desde «Mis documentos» se piden las propias, y para eso no
+  // hace falta el permiso de Solicitudes personales.
+  const paraMi = useLocalSearchParams().para === 'mi';
+  const familias = paraMi ? [] : familiasDisponibles(hasPermission);
+  const personales = paraMi || hasPermission('requests_personales', 'can_edit');
+  const tipos = paraMi ? TIPOS_PARA_UNO_MISMO : TIPOS_PERSONALES;
   const alPortal = (ruta, nombre) => router.push({ pathname: '/portal', params: { ruta, nombre } });
 
   return (
@@ -70,9 +74,9 @@ export default function NuevaSolicitud() {
           <View style={{ gap: 7 }}>
             <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginLeft: 16 }}>Personales</Text>
             <Vidrio radio={20}><View style={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-              {PERSONALES.map((t, i) => (
+              {tipos.map((t, i) => (
                 <Opcion key={t} primero={!i} icono={nombreDelIconoDeTipo(t)} color={MARCA.violeta} titulo={rotuloDeSolicitud(t)}
-                  onPress={() => router.push({ pathname: '/nueva/personal', params: { tipo: t } })} />
+                  onPress={() => router.push({ pathname: '/nueva/personal', params: paraMi ? { tipo: t, para: 'mi' } : { tipo: t } })} />
               ))}
             </View></Vidrio>
           </View>

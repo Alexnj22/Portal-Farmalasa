@@ -109,10 +109,13 @@ export const faltaMotivo = ({ rechazando, parcial, nota }) =>
     (rechazando || parcial) && !String(nota ?? '').trim();
 
 /** Los rótulos de los botones: un abono no se «aprueba», se confirma; y «rechazar» lo devuelve. */
-export function rotulosDeDecision(req, parcial) {
+export function rotulosDeDecision(req, parcial, miId = null) {
     const abono = esAbonoPorConfirmar(req);
+    // La otra persona de un cambio de turno no aprueba: acepta.
+    const acepta = req?.type === 'SHIFT_CHANGE' && Number(req.current_level ?? 1) === 1
+        && !!miId && String(req.approver_id ?? '') === String(miId);
     return {
-        aprobar: abono ? (parcial ? 'Confirmar lo marcado' : 'Confirmar') : (parcial ? 'Aplicar lo marcado' : 'Aprobar'),
+        aprobar: abono ? (parcial ? 'Confirmar lo marcado' : 'Confirmar') : acepta ? 'Aceptar' : (parcial ? 'Aplicar lo marcado' : 'Aprobar'),
         rechazar: abono ? 'Devolver todo' : 'Rechazar',
         confirmarRechazo: abono ? 'Confirmar la devolución' : 'Confirmar rechazo',
     };

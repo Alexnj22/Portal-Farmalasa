@@ -15,6 +15,10 @@ import { fechaTexto, hoySV } from './fecha';
 
 export const TIPOS_PERSONALES = ['VACATION', 'PERMIT', 'DISABILITY', 'SHIFT_CHANGE', 'ADVANCE', 'CERTIFICATE', 'OVERTIME'];
 
+/** Los que cada quien pide para sí. Las horas extra no: aprobarlas no suma
+ *  horas a la planilla; las autoriza Talento Humano en Auditoría de tiempos. */
+export const TIPOS_PARA_UNO_MISMO = TIPOS_PERSONALES.filter((t) => t !== 'OVERTIME');
+
 export const CERT_TYPES = [
     { key: 'LABORAL',  label: 'Constancia Laboral',    desc: 'Confirma la relación de trabajo' },
     { key: 'SALARIO',  label: 'Constancia de Salario', desc: 'Incluye el salario mensual' },

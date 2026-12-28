@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.4 — Mis documentos: pide y sigue tus solicitudes
+
+- En «Mis documentos», portal y app, hay una sección nueva: «Mis solicitudes». Ahí cada quien pide vacaciones, permisos, incapacidades, anticipos, constancias y cambios de turno, ve cómo van, cancela lo pendiente y contesta los cambios de turno que le proponen. El aviso abre esa solicitud. No hace falta el permiso de Solicitudes personales.
+- Cambio de turno: la otra persona ve «Aceptar» en vez de «Aprobar», y el aviso final le llega a los dos con el nombre de con quién es el cambio.
+- Si una solicitud no se pudo enviar, se dice por qué.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.3 — Inventario inicial en la computadora: sucursal, aprobar y abrir otro
 
 - En la computadora se elige la sucursal del inventario inicial, se aprueba y se puede abrir otro aunque ya haya uno abierto.

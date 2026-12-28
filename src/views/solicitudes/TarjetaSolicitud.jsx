@@ -21,8 +21,8 @@ import { lotesPorRenglon } from '@nucleo/utils/trasladoTexto';
 import LotesConFuente from '../../components/common/LotesConFuente';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
-    acotarCantidad, ajustesPosibles, cantidadesIniciales, esAbonoPorConfirmar as esAbono,
-    faltaMotivo as faltaMotivoDe, lineasDeDecision, resumenDeDecision, seleccionInicial,
+    acotarCantidad, ajustesPosibles, cantidadesIniciales,
+    faltaMotivo as faltaMotivoDe, lineasDeDecision, resumenDeDecision, rotulosDeDecision, seleccionInicial,
 } from '@nucleo/utils/decisionDeSolicitud';
 
 import PuntoDeEstado from '../../components/common/PuntoDeEstado';
@@ -371,13 +371,12 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
     const [nota, setNota]   = useState('');
     const [sePuede, setSePuede] = useState(true); // un cambio de turno puede no poderse
     const bloqueDecision    = useRef(null);
-    const { hasPermission } = useAuth();
+    const { user, hasPermission } = useAuth();
 
     /* Un abono en aprobación se decide crédito por crédito, y sus renglones no
      * viven en `items` sino en `creditos`: el mismo mecanismo de casillas, otra
      * clave. Se resuelve acá y no adentro para que `seleccion`, `fuera` y
      * `parcial` —que ya sabían contar renglones— sirvan sin tocarlos. */
-    const esAbonoPorConfirmar = esAbono(req);
     const lineas    = lineasDeDecision(req);
     const esTraslado = req.type === 'INVENTORY_TRANSFER_REQUEST';
     /* El traslado NO pasa por la decisión genérica, y nunca pasó: aprobarlo con
@@ -434,6 +433,8 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
     const { parcial, nadaSeleccionado, aceptadas, aviso } = resumenDeDecision({
         req, lineas, seleccion, cantidades, editable, conCantidad, porLinea });
 
+    const rotulos = rotulosDeDecision(req, parcial, user?.id);
+
     const faltaMotivo = faltaMotivoDe({ rechazando: modo === 'reject', parcial, nota });
 
     const confirmar = (modoElegido) => onDecidir({
@@ -488,9 +489,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                             <Button tone="success" icon={Check} loading={ocupado}
                                 disabled={faltaMotivo || nadaSeleccionado || !sePuede}
                                 onClick={() => confirmar('approve')}>
-                                {esAbonoPorConfirmar
-                                    ? (parcial ? 'Confirmar lo marcado' : 'Confirmar')
-                                    : (parcial ? 'Aplicar lo marcado' : 'Aprobar')}
+                                {rotulos.aprobar}
                             </Button>
                             {/* La nota NO se borra al entrar: si venía escrita
                                 es porque el parcial la exigía, y es la misma
@@ -502,7 +501,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                                 porque el aviso de arriba no se lee dos veces. */}
                             <Button variant="destructive" icon={X} disabled={ocupado}
                                 onClick={() => setModo('reject')}>
-                                {esAbonoPorConfirmar ? 'Devolver todo' : 'Rechazar'}
+                                {rotulos.rechazar}
                             </Button>
                         </>
                     )}
@@ -511,7 +510,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                             <Button onClick={() => confirmar('reject')} loading={ocupado}
                                 disabled={faltaMotivo}
                                 tone="danger" icon={X}>
-                                {esAbonoPorConfirmar ? 'Confirmar la devolución' : 'Confirmar rechazo'}
+                                {rotulos.confirmarRechazo}
                             </Button>
                             <Button variant="ghost" disabled={ocupado} onClick={() => { setModo(null); setNota(''); }}>
                                 Volver

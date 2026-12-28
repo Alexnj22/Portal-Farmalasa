@@ -1,4 +1,5 @@
 import { notifyEmployees } from '../../utils/notify';
+import { shortEmployeeName } from '../../utils/nameUtils';
 // El horario se escribe UN día a la vez desde el 2026-08-27: leer el roster,
 // tocarle una clave y reescribirlo entero pierde lo que otra sesión haya
 // guardado en otro día de esa misma semana.
@@ -339,7 +340,7 @@ const decisionParaLaTarjeta = (requestType, typeLabel, status, m, approverNote, 
     return Object.fromEntries(Object.entries(d).filter(([, v]) => v !== null && !(Array.isArray(v) && v.length === 0)));
 };
 
-export const notifyEmployee = async (employeeId, approverId, requestType, status, approverNote, reqMetadata = {}, instruccion = null) => {
+export const notifyEmployee = async (employeeId, approverId, requestType, status, approverNote, reqMetadata = {}, instruccion = null, solicitudId = null) => {
     const typeLabel = REQUEST_TYPES[requestType]?.label || requestType;
     const isApproved = status === 'APPROVED';
     const cola = instruccion ? ` ${instruccion}` : '';
@@ -348,7 +349,11 @@ export const notifyEmployee = async (employeeId, approverId, requestType, status
         // El estado va después del rótulo y no concordando con él: «Abono por
         // aprobar aprobada» o «Descarte de inventario aprobada» no se leen.
         title: `${typeLabel} · ${isApproved ? 'Aprobada' : 'Rechazada'}`,
-        body: isApproved
+        // El cambio de turno es de los dos: a la otra persona no se le puede
+        // decir «tu solicitud».
+        body: requestType === 'SHIFT_CHANGE' && reqMetadata.targetEmployeeName
+            ? `Tu cambio de turno con ${shortEmployeeName(reqMetadata.targetEmployeeName)} fue ${isApproved ? 'aprobado' : 'rechazado'}.${approverNote ? ` ${isApproved ? 'Nota' : 'Motivo'}: "${approverNote}"` : ''}`
+            : isApproved
             ? `Tu solicitud de ${typeLabel} fue aprobada.${approverNote ? ` Nota: "${approverNote}"` : ''}${cola}`
             : `Tu solicitud de ${typeLabel} fue rechazada.${approverNote ? ` Motivo: "${approverNote}"` : ''}`,
         /* La pantalla depende del TIPO, no del aviso. Acá estaba fijo en
@@ -357,7 +362,8 @@ export const notifyEmployee = async (employeeId, approverId, requestType, status
          * personal— el aviso «tu solicitud fue aprobada» lo mandaba a una
          * pantalla que le rebota. Y es el aviso que más se toca: es el que
          * cierra el asunto. */
-        link: esOperativa(requestType) ? '/solicitudes' : '/solicitudes-personales',
+        link: esOperativa(requestType) ? '/solicitudes'
+            : `/solicitudes-personales${solicitudId ? `?solicitud=${solicitudId}` : ''}`,
         push: true,
         metadata: {
             requestType,
@@ -394,7 +400,7 @@ export async function avisarDecisionAlQuePidio(fila, approverId) {
     if (!fila?.employee_id) return;
     const meta = parseMeta(fila.metadata);
     await notifyEmployee(fila.employee_id, approverId, fila.type, fila.status,
-        fila.approver_note ?? '', meta, meta?.erp_aplicado?.instruccion ?? null);
+        fila.approver_note ?? '', meta, meta?.erp_aplicado?.instruccion ?? null, fila.id ?? null);
 }
 
 // ── Helpers de Incapacidad ──────────────────────────────────────────────────

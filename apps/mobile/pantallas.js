@@ -94,6 +94,8 @@ export const PANTALLAS_DE_LA_APP = {
   '/solicitudes': true,
   // Los dos ámbitos del portal son una sola bandeja en la app.
   '/solicitudes-personales': '/solicitudes',
+  '/requests-personales': '/solicitudes',
+  '/my-requests': '/solicitudes',
 };
 
 // La pantalla nativa de una ruta del portal: la misma ruta, otra, o ninguna.
@@ -108,6 +110,10 @@ export function abrirModulo(m) {
   router.push(nativaDe(m.path) ?? { pathname: '/portal', params: { ruta: m.path, nombre: m.label } });
 }
 
+// Las otras rutas del portal que llevan `?solicitud=<id>` (los avisos de la base
+// usan `/requests-personales`).
+const NOMBRAN_UNA = new Set(['/requests', '/requests-personales', '/my-requests', '/mis-documentos']);
+
 // Adónde lleva una dirección del portal (la de un aviso, con su `?solicitud=…`,
 // o un enlace del portal abierto en el teléfono): la pantalla nativa si la ruta
 // ya la tiene, si no el portal en esa dirección exacta, que ya sabe abrir la
@@ -115,7 +121,7 @@ export function abrirModulo(m) {
 export function destinoDeRuta(url) {
   const ruta = '/' + (url.split(/[?#]/)[0].split('/')[1] || '');
   // `/solicitudes?solicitud=…` nombra UNA: se abre ésa, no la bandeja.
-  const una = ruta.startsWith('/solicitudes') ? url.match(/[?&]solicitud=([^&#]+)/) : null;
+  const una = ruta.startsWith('/solicitudes') || NOMBRAN_UNA.has(ruta) ? url.match(/[?&]solicitud=([^&#]+)/) : null;
   if (una) return { pathname: '/solicitud/[id]', params: { id: String(decodeURIComponent(una[1])) } };
   // Torogoz: `/torogoz/<seccion>` (y `/torogoz/venta/<id>`) es la misma ruta nativa.
   if (url.startsWith('/torogoz/')) return url;

@@ -331,6 +331,17 @@ const IrAPersonales = () => {
     return <Navigate to={`/solicitudes-personales${search}${hash}`} replace />;
 };
 
+/** Solicitudes personales, y sin ese permiso las propias en «Mis documentos»:
+ *  ahí contesta y mira las suyas quien sólo pide. */
+const PersonalesOLasMias = ({ children }) => {
+    const { hasPermission } = useAuth();
+    const { search } = useLocation();
+    if (hasPermission('requests_personales', 'can_view')) return children;
+    const q = new URLSearchParams(search);
+    q.set('tab', 'SOLICITUDES');
+    return <Navigate to={`/mis-documentos?${q.toString()}`} replace />;
+};
+
 /** Una ruta vieja → la nueva, conservando consulta y ancla. Los avisos de la
  *  base enlazan `/requests?solicitud=<id>`, y el `<Navigate>` a secas tiraba el
  *  `?solicitud=`: el push abría la lista general (H5, 2026-10-23). */
@@ -1036,7 +1047,7 @@ function MainApp() {
                                         distintas con guardianes distintos es lo que impide que
                                         abrirle una a alguien le abra la otra. */}
                                     <Route path="solicitudes" element={<PermissionGuard moduleKey="requests"><RequestsView ambito="sucursal" /></PermissionGuard>} />
-                                    <Route path="solicitudes-personales" element={<PermissionGuard moduleKey="requests_personales"><RequestsView ambito="personales" /></PermissionGuard>} />
+                                    <Route path="solicitudes-personales" element={<PersonalesOLasMias><RequestsView ambito="personales" /></PersonalesOLasMias>} />
                                     <Route path="vacaciones" element={<PermissionGuard moduleKey="vacation_plan"><VacationPlanView /></PermissionGuard>} />
                                     <Route path="nomina" element={<PermissionGuard moduleKey="payroll"><PayrollView openModal={openModal} /></PermissionGuard>} />
                                     {/* Las boletas de aguinaldo firmadas, para la inspección (2026-12-18).

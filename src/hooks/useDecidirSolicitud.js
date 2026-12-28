@@ -131,10 +131,14 @@ export async function decidirSolicitud({ req, modo, nota, aceptadas, userId }) {
         const t = useToastStore.getState();
         const aviso = t !== toastAntes && t.isOpen && ['warning', 'info', 'error'].includes(t.type)
             ? { titulo: t.title, texto: t.message, tipo: t.type } : null;
+        // El cambio de turno explica en qué quedó: aceptarlo no lo cierra.
+        const propio = req.type === 'SHIFT_CHANGE' && t !== toastAntes && t.isOpen && t.type === 'success'
+            ? { titulo: t.title, mensaje: t.message } : null;
         return {
             ok: true,
             aviso,
-            mensaje: modo === 'approve'
+            ...propio,
+            mensaje: propio ? propio.mensaje : modo === 'approve'
                 ? (aceptadas ? `Se aplicaron ${aceptadas.length} productos. El resto quedó rechazado.` : 'Solicitud aprobada.')
                 : 'Solicitud rechazada.',
         };
@@ -185,7 +189,7 @@ export function useDecidirSolicitud({ onAplicado } = {}) {
         setOcupado(false);
         if (r.ok) {
             if (r.aviso) useToastStore.getState().showToast(r.aviso.titulo, r.aviso.texto, r.aviso.tipo);
-            else useToastStore.getState().showToast('Listo', r.mensaje, 'success');
+            else useToastStore.getState().showToast(r.titulo ?? 'Listo', r.mensaje, 'success');
             onAplicado?.({ req, modo, nota, minmax: r.minmax ?? null });
             return true;
         }

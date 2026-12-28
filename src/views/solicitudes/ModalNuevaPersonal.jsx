@@ -22,7 +22,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useToastStore } from '@nucleo/store/toastStore';
 import {
-    CERT_TYPES, antiguedadDe, choqueEnDia as choqueEnDiaDe, choqueEnRango as choqueEnRangoDe,
+    CERT_TYPES, TIPOS_PERSONALES, antiguedadDe, choqueEnDia as choqueEnDiaDe, choqueEnRango as choqueEnRangoDe,
     companeroNoDisponible, diasDe, faltaParaEnviar, finDeIncapacidad, incapacidadesVigentes, periodoDe,
 } from '@nucleo/utils/solicitudPersonal';
 import { REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
@@ -103,6 +103,8 @@ export default function ModalNuevaPersonal({
     // se ofrece; sin él, es de quien la manda y no hay nada que elegir.
     sujetoId,
     puedeElegirEmpleado = false,
+    // Qué se puede pedir desde esta pantalla (claves de `TIPOS`).
+    tipos = TIPOS_PERSONALES,
     // Todo lo que ya tiene la vista — se pasa en vez de volver a pedirlo: son
     // las mismas filas que la lista de atrás está mostrando.
     empleados = [],
@@ -157,11 +159,14 @@ export default function ModalNuevaPersonal({
         // `repuesto` ya se cerró arriba, así que la segunda pasada sale antes.
         /* eslint-disable react-hooks/set-state-in-effect */
         if (!sujetoId && recuperado.empleadoId) setEmpleadoId(recuperado.empleadoId);
+        // Un borrador de otra persona, o de un tipo que aquí no se pide, no se repone.
+        if (!puedeElegirEmpleado && recuperado.empleadoId && String(recuperado.empleadoId) !== String(sujetoId)) return;
+        if (recuperado.tipo && !tipos.includes(recuperado.tipo)) return;
         if (recuperado.tipo) setTipo(recuperado.tipo);
         if (recuperado.payload) setPayload(recuperado.payload);
         if (recuperado.nota) setNota(recuperado.nota);
         /* eslint-enable react-hooks/set-state-in-effect */
-    }, [open, recuperado, sujetoId]);
+    }, [open, recuperado, sujetoId, tipos, puedeElegirEmpleado]);
 
     const sujeto = useMemo(
         () => (empleados || []).find(e => String(e.id) === String(empleadoId)) ?? null,
@@ -737,7 +742,7 @@ export default function ModalNuevaPersonal({
                             label="Tipo de solicitud"
                             value={tipo}
                             onChange={cambiarTipo}
-                            options={TIPOS.map(({ key, icon, label }) => ({
+                            options={TIPOS.filter(t => tipos.includes(t.key)).map(({ key, icon, label }) => ({
                                 value: key, label, icon,
                                 tone: REQUEST_TYPES[key]?.variante ?? 'brand',
                             }))}

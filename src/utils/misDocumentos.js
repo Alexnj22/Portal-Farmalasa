@@ -6,6 +6,8 @@
  * app del teléfono muestre la misma lista.
  */
 import { tokenMatch } from './searchUtils';
+import { deQuienEs, ordenarCola, paraQuien } from './bandejaDeSolicitudes';
+import { TIPOS_PERSONALES } from './solicitudPersonal';
 import { grupoDeCategoria, nombreDeDocumento } from './documentosDelExpediente';
 
 export const ROTULO_TIPO_DOC = {
@@ -21,6 +23,7 @@ export const PESTANAS_DOCS = [
     { key: 'ALL', label: 'Todos' }, { key: 'EXPEDIENTE', label: 'Del expediente' },
     { key: 'DISABILITY', label: 'Incapacidades' }, { key: 'CERTIFICATE', label: 'Constancias' },
     { key: 'PERMIT', label: 'Permisos' },
+    { key: 'SOLICITUDES', label: 'Mis solicitudes' }, // lo que uno pidió y lo que espera su respuesta
 ];
 
 const leerMeta = (m) => (typeof m === 'object' && m ? m : (() => { try { return JSON.parse(m); } catch { return {}; } })());
@@ -46,10 +49,27 @@ export function documentosDelExpediente(empleado) {
         }));
 }
 
-/** Cuántos hay por pestaña; una pestaña sin documentos no se muestra (salvo «Todos»). */
+const SIEMPRE = new Set(['ALL', 'SOLICITUDES']);
+/** Cuántos hay por pestaña; una sin documentos no se muestra (salvo «Todos» y «Mis solicitudes»). */
 export function pestanasDeDocumentos(todos) {
     const cuenta = (k) => (k === 'ALL' ? todos.length : todos.filter((d) => d.type === k).length);
-    return PESTANAS_DOCS.map((t) => ({ ...t, cuenta: cuenta(t.key) })).filter((t) => t.cuenta > 0 || t.key === 'ALL');
+    return PESTANAS_DOCS.map((t) => ({ ...t, cuenta: cuenta(t.key) })).filter((t) => t.cuenta > 0 || SIEMPRE.has(t.key));
+}
+
+/**
+ * Las solicitudes de «Mis documentos»: las personales que pidió `miId` y los
+ * cambios de turno que esperan su respuesta. Nada más, aunque la lista traiga
+ * otras (quien aprueba recibe también las que le toca decidir).
+ */
+export function misSolicitudes(filas, miId) {
+    const yo = String(miId ?? '');
+    if (!yo) return { porContestar: [], mias: [] };
+    const personales = (filas || []).filter((r) => TIPOS_PERSONALES.includes(r.type));
+    return {
+        porContestar: ordenarCola(personales.filter((r) => r.type === 'SHIFT_CHANGE' && r.status === 'PENDING'
+            && Number(r.current_level ?? 1) === 1 && paraQuien(r) === yo && deQuienEs(r) !== yo)),
+        mias: ordenarCola(personales.filter((r) => deQuienEs(r) === yo)),
+    };
 }
 
 /** El filtro: pestaña, estado, rango de fechas y búsqueda. */

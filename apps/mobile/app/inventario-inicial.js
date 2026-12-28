@@ -48,6 +48,7 @@ import BuscadorConFoto from '../componentes/inventarioInicial/BuscadorConFoto';
 import AntesDeCerrar from '../componentes/inventarioInicial/AntesDeCerrar';
 import EquipoDeConteo from '../componentes/inventarioInicial/EquipoDeConteo';
 import ProductoNuevo from '../componentes/producto/ProductoNuevo';
+import TopeDeFoco from '../componentes/inventarioInicial/TopeDeFoco';
 import HojaDeConteo from '../componentes/inventarioInicial/HojaDeConteo';
 import LoContado, { ListaContada } from '../componentes/inventarioInicial/LoContado';
 import { MARCA } from '../componentes/inventarioInicial/piel/marca';
@@ -248,6 +249,19 @@ export default function InventarioInicial() {
     // campo para escribir el siguiente; lo escaneado, a la cámara.
     if (h?.recontar) return;
     setTimeout(() => (h?.aMano ? limpiarCampo(true) : setEscaneando(true)), RESPIRO);
+  };
+  // Guardó y sigue con otro lote del mismo producto: la hoja no se cierra.
+  const sigue = ({ enEspera }) => {
+    recientes.current = [{ ...hoja, enEspera, en: Date.now() }, ...recientes.current].slice(0, 8);
+    setVuelta((v) => v + 1);
+    const p = hoja?.producto?.id;
+    if (!enEspera) { if (p) { vivo.conto(p); vivo.abrir(p); } cargarLineas(); }
+  };
+  // Un producto sin presentación con qué contarlo: se cuenta con su código y se identifica después.
+  const sinPresentacion = () => {
+    const h = hoja;
+    setHoja(null);
+    setTimeout(() => setHoja({ producto: null, codigo: h.codigo || h.producto?.codigo_barras || null, aMano: h.aMano, descripcion: h.producto?.nombre ?? '' }), RESPIRO);
   };
   // Elegido por nombre con un código que no estaba: se cuenta con ese código y,
   // quien puede, lo agrega al producto.
@@ -511,6 +525,7 @@ export default function InventarioInicial() {
         {inventario && !otro && abierto && seccion === 'contar' && escrito.trim().length < 2 && permisos?.puede_resolver ? <BotonGrande texto="Quiénes cuentan" borde onPress={() => setEquipo(true)} /> : null}
         {inventario && !otro && permisos?.puede_resolver && (seccion === 'contado' || (seccion === 'contar' && escrito.trim().length < 2))
           ? <BotonGrande texto="Abrir otro inventario" borde onPress={() => { setEscrito(''); setOtro(true); }} /> : null}
+        <TopeDeFoco />
       </ScrollView>
 
       <ElegirDeLista visible={eligiendo} titulo="Inventario" valor={id}
@@ -524,7 +539,7 @@ export default function InventarioInicial() {
         onCodigo={leido} onCerrar={() => setEscaneando(false)} />
       {hoja ? (
         <HojaDeConteo inventarioId={id} producto={hoja.producto} codigo={hoja.codigo} descripcion={hoja.descripcion} srs={hoja.srs} recontar={hoja.recontar} aMano={!!hoja.aMano}
-          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} />
+          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onSinPresentacion={sinPresentacion} />
       ) : null}
       {cerrando && id ? (
         <AntesDeCerrar inventarioId={id} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />

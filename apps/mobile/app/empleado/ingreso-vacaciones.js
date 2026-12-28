@@ -9,7 +9,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'r
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { faltaParaIngreso, horasDelIngreso, HORAS_DE_INGRESO, ingresoFueraDelPeriodo, textoDeIngresoAutorizado, vacacionEnCurso } from '@nucleo/utils/reingresoYRecontratacion';
+import { COMO_SE_CUENTA_EL_INGRESO, faltaParaIngreso, horasDelIngreso, HORAS_DE_INGRESO, ingresoFueraDelPeriodo, textoDeIngresoAutorizado, textoDePrevisto, vacacionEnCurso } from '@nucleo/utils/reingresoYRecontratacion';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -53,7 +53,7 @@ export default function IngresoEnVacaciones() {
   const poner = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
   const falta = faltaParaIngreso(f, vac);
 
-  const guardar = () => Alert.alert('¿Autorizar el ingreso?', `${shortEmployeeName(emp)} trabaja el ${larga(f.recall_date)}. Quedan ${horas} horas debidas a su favor.`, [
+  const guardar = () => Alert.alert('¿Autorizar el ingreso?', `${shortEmployeeName(emp)} trabaja el ${larga(f.recall_date)}. ${textoDePrevisto(horas)}${COMO_SE_CUENTA_EL_INGRESO}`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Autorizar', onPress: async () => {
       setEnviando(true); trabajando('Registrando…');
@@ -71,7 +71,7 @@ export default function IngresoEnVacaciones() {
       <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Ingreso en vacaciones', headerLargeTitle: false }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-          <Aviso tono="cuidado" texto={vac ? 'Esta persona está de vacaciones. Al autorizar su ingreso, las horas de ese día quedan como horas debidas a su favor.' : 'Esta persona no está de vacaciones hoy.'} />
+          <Aviso tono="cuidado" texto={vac ? 'Esta persona está de vacaciones. Las horas que trabaje ese día quedan como horas debidas a su favor.' : 'Esta persona no está de vacaciones hoy.'} />
           <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }}>{shortEmployeeName(emp)}</Text>
           {vac ? <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`Vacaciones: ${larga(inicio)} → ${larga(fin)}`}</Text> : null}
           <Seccion titulo="Fecha de ingreso">
@@ -88,7 +88,7 @@ export default function IngresoEnVacaciones() {
                 <Renglon rotulo="Regresa"><Hora valor={f.recall_lunch_end} onCambiar={poner('recall_lunch_end')} /></Renglon>
               </>
             ) : null}
-            <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`${horas > 0 ? `Quedan ${horas} horas debidas por ese día. ` : ''}El almuerzo no se cuenta.`}</Text>
+            <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`${textoDePrevisto(horas)}${COMO_SE_CUENTA_EL_INGRESO}`}</Text>
           </Seccion>
           <Seccion titulo="Motivo">
             <Campo value={f.recall_reason} onChangeText={(t) => setF((p) => ({ ...p, recall_reason: t }))} style={{ minHeight: 80 }}

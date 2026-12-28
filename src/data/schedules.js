@@ -109,8 +109,8 @@ export function upsertScheduleCoverage(entry) {
     });
 }
 
-// Ingreso durante las vacaciones: el evento, las horas debidas y el horario de
-// ese día van juntos en la base, y cancelar deshace los tres.
+// Ingreso durante las vacaciones: el evento y el horario de ese día van juntos
+// en la base. Las horas debidas las cuenta ella de lo marcado, y cancelar deshace todo.
 export const autorizarIngresoEnVacaciones = (empleadoId, fecha, dia, motivo) =>
     supabase.rpc(/** @type {any} */ ('autorizar_ingreso_en_vacaciones'), { p_employee_id: empleadoId, p_fecha: fecha, p_dia: dia, p_motivo: motivo });
 export const cancelarIngresoEnVacaciones = (eventoId, motivo) =>

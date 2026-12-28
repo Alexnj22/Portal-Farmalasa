@@ -51,6 +51,15 @@ const meta = (m) => {
 };
 const mismoMomento = (a, b) => a && b && new Date(a).getTime() === new Date(b).getTime();
 
+/** Cómo va el conteo de un ingreso en vacaciones. Lo escribe la base cuando cierra ese día. */
+export function conteoDelIngreso(m = {}) {
+    if (m.status === 'CANCELLED') return '';
+    if (m.conteo === 'CONTADO') return `${Number(m.hours_worked)} h a su favor.`;
+    if (m.conteo === 'POR_REVISAR') return 'Por revisar: falta una marca.';
+    if (m.conteo === 'NO_VINO') return 'No vino: ese día sigue de vacaciones.';
+    return m.horas_previstas ? `Previsto: ${Number(m.horas_previstas)} h.` : '';
+}
+
 /**
  * Los renglones de `employee_timeline` listos para pintar, del más nuevo al más viejo.
  * @param {Array} filas    lo que devolvió `fetchEmployeeTimeline`
@@ -79,7 +88,8 @@ export function historialDeFicha(filas = [], eventos = []) {
             category: ev.category && ev.category !== ev.event_type ? ev.category : null,
             date: ev.event_date,
             endDate: ev.event_end_date,
-            note: ev.note || m.note || m.details?.note || 'Evento registrado en el portal.',
+            note: [ev.note || m.note || m.details?.note || 'Evento registrado en el portal.',
+                ev.event_type === 'VACATION_RECALL' ? conteoDelIngreso(m) : ''].filter(Boolean).join(' · '),
             metadata: m,
             documentId: m.document_id || null,
             isSystem: ['HIRE', 'ROSTER_PUBLISHED'].includes(ev.event_type),

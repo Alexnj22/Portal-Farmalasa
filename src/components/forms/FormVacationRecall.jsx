@@ -12,7 +12,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { clickable } from '@nucleo/utils/clickable';
 import { hoySV } from '@nucleo/utils/fecha';
-import { vacacionEnCurso, ingresoFueraDelPeriodo, horasDelIngreso } from '@nucleo/utils/reingresoYRecontratacion';
+import { vacacionEnCurso, ingresoFueraDelPeriodo, horasDelIngreso, textoDePrevisto, COMO_SE_CUENTA_EL_INGRESO } from '@nucleo/utils/reingresoYRecontratacion';
 
 const FormVacationRecall = ({ formData, setFormData }) => {
     const { hasPermission } = useAuth();
@@ -41,7 +41,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
                 <div>
                     <p className="text-label font-black uppercase tracking-widest text-warning-text">Ingreso durante Vacaciones</p>
                     <p className="text-label text-warning-text/80 mt-0.5 leading-snug">
-                        Este empleado está de vacaciones. Al autorizar su ingreso, las horas de ese día quedan como <b>horas debidas</b> a su favor.
+                        Este empleado está de vacaciones. Las horas que trabaje ese día quedan como <b>horas debidas</b> a su favor.
                     </p>
                 </div>
             </div>
@@ -122,7 +122,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
             <div className="bg-chart-1/10 border border-chart-1/30 rounded-xl p-3 flex gap-2">
                 <FileText size={13} className="text-chart-1-text shrink-0 mt-0.5" strokeWidth={2.5} />
                 <p className="text-caption text-chart-1-text leading-snug">
-                    {horas > 0 ? <b>Quedan {horas} horas debidas por ese día. </b> : null}El almuerzo no se cuenta.
+                    <b>{textoDePrevisto(horas)}</b>{COMO_SE_CUENTA_EL_INGRESO}
                 </p>
             </div>
         </div>

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.133 — Ingreso en vacaciones: se cuenta lo que la persona marque
+
+- Las horas a favor salen de lo marcado ese día, hasta la hora de salida prevista y sin el almuerzo. Al autorizar sólo se ve lo previsto. Si falta una marca, queda por revisar. Si no vino, ese día sigue de vacaciones. El historial lo dice.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+Gemelo: staff_list — el mismo cambio va en el formulario del portal (FormVacationRecall)
+
 ## v2.1670.132 — Ingreso en vacaciones: entrada, salida y almuerzo
 
 - Al autorizar el ingreso de alguien en vacaciones se escriben la entrada, la salida y el almuerzo, y se ve cuántas horas quedan debidas. Las horas, el horario de ese día y el historial se guardan juntos: si algo falla, no se guarda nada. Un ingreso ya no se edita: se cancela, se restan las horas y el día vuelve a como estaba.

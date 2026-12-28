@@ -1733,8 +1733,8 @@ export const createEmployeeSlice = (set, get) => ({
         return true;
     },
 
-    // `f`: el formulario (`recall_*`). La base suma las horas, cambia el horario
-    // de ese día y lo deja en el historial, todo o nada.
+    // `f`: el formulario (`recall_*`). La base cambia el horario de ese día y lo
+    // deja en el historial, todo o nada. Las horas debidas salen de lo que marque.
     vacationRecallEmployee: async (id, f) => {
         const emp = get().employees.find(e => String(e.id) === String(id));
         if (!emp) throw new Error("Empleado no encontrado");
@@ -1748,21 +1748,13 @@ export const createEmployeeSlice = (set, get) => ({
             timeline_title: `Ingreso en Vacaciones: ${emp.name}`,
             dimension: 'HR',
             branch_id: emp.branchId,
-            new_value: `${data.horas}h — Horas debidas acumuladas: ${data.total}h`,
+            new_value: `Previsto: ${data.previstas}h`,
             notas: f.recall_reason.trim()
         });
         await get().traerEventoAlHistorial(id, data.evento);
         emitir('force-history-refresh');
 
-        set((state) => {
-            const next = state.employees.map(e =>
-                String(e.id) !== String(id) ? e : { ...e, hours_owed: data.total }
-            );
-            persistEmployees(next);
-            return { employees: next };
-        });
-
-        return { horas: data.horas, total: data.total, publicada: data.publicada };
+        return { previstas: data.previstas, publicada: data.publicada };
     },
 
     // 🚨 SOFT DELETE: delega en registerEmployeeEvent(TERMINATION) para que exista

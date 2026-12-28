@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.110 — Ventas: histórico de sólo consulta
+
+- Ventas puede mostrar el histórico de sólo consulta: lista con su detalle, vendedores y productos, con búsqueda, período y descarga.
+- Lo ve sólo administración; lo decide la base. No hay nada que escriba.
+- Vive en tablas propias (`historico_*`): no entra a ventas, inventario, libros ni al Mín/Máx que se usa.
+
+Gemelo: ventas — la app va después, en su propia entrega
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.109 — App: el contrato temporal deja elegir el motivo
 
 Al registrar o editar a una persona con contrato temporal, en la app, «Por qué es temporal» salía sin opciones y no se podía completar. Ya se puede elegir, igual que en el portal.

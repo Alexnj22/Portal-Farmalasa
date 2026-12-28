@@ -1,0 +1,23 @@
+/**
+ * Histórico de ventas y compras, sólo de consulta. Vive en las tablas
+ * `historico_*` y quién lo puede leer lo decide la base.
+ */
+import { supabase } from '../supabaseClient';
+
+const leer = async (fn, args) => {
+    const { data, error } = await supabase.rpc(fn, args);
+    return { data: data ?? null, error };
+};
+
+/** Los históricos que puede ver quien pregunta. A quien no le toca, la base no le da ninguno. */
+export async function leerHistoricos() {
+    const { data, error } = await supabase.from('historico_sucursal').select('branch_id, nombre').order('nombre');
+    return { data: (data || []).map((s) => ({ id: s.branch_id, nombre: s.nombre })), error };
+}
+
+export const leerVentasHistoricas = ({ branchId, fini, ffin, texto, orden, asc, limite, salto }) =>
+    leer('historico_ventas_lista', { p_branch: branchId, p_fini: fini, p_ffin: ffin, p_texto: texto || null, p_orden: orden, p_asc: asc, p_limite: limite, p_salto: salto });
+export const leerResumenHistorico = (branchId, fini, ffin) => leer('historico_ventas_resumen', { p_branch: branchId, p_fini: fini, p_ffin: ffin });
+export const leerVentaHistorica = (id) => leer('historico_venta_detalle', { p_venta: id });
+export const leerVendedoresHistoricos = (branchId, fini, ffin) => leer('historico_ventas_vendedores', { p_branch: branchId, p_fini: fini, p_ffin: ffin });
+export const leerProductosHistoricos = (branchId, fini, ffin) => leer('historico_ventas_productos', { p_branch: branchId, p_fini: fini, p_ffin: ffin });

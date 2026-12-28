@@ -941,6 +941,10 @@
     "get_ventas_sin_producto": {
       "guarda": "alcance"
     },
+    "historico_recalcular": {
+      "guarda": "solo-servidor",
+      "motivo": "El histórico lo recalcula la base; una sesión no la alcanza."
+    },
     "inyeccion_aplicar": {
       "guarda": "alcance"
     },

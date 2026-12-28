@@ -21323,6 +21323,450 @@ export type Database = {
           },
         ]
       }
+      historico_compras: {
+        Row: {
+          branch_id: number
+          cantidad: number
+          compra: number | null
+          costo: number
+          created_at: string
+          fecha: string
+          id: number
+          numero: number
+          producto_id: number
+          proveedor: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          cantidad: number
+          compra?: number | null
+          costo: number
+          created_at?: string
+          fecha: string
+          id?: never
+          numero: number
+          producto_id: number
+          proveedor?: string | null
+        }
+        Update: {
+          branch_id?: number
+          cantidad?: number
+          compra?: number | null
+          costo?: number
+          created_at?: string
+          fecha?: string
+          id?: never
+          numero?: number
+          producto_id?: number
+          proveedor?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_compras_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "historico_sucursal"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "historico_compras_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "historico_productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historico_minmax: {
+        Row: {
+          agotado: boolean
+          branch_id: number
+          corregido_at: string | null
+          corregido_por: string | null
+          created_at: string
+          dias: number | null
+          id: number
+          max_calc: number | null
+          max_corregido: number | null
+          min_calc: number | null
+          min_corregido: number | null
+          origen: string
+          product_id: number | null
+          producto_id: number | null
+          referencia_erp_id: number | null
+          revisar: boolean
+          sucursales: number | null
+          unidades: number | null
+          updated_at: string
+          velocidad: number | null
+          venta: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          agotado?: boolean
+          branch_id: number
+          corregido_at?: string | null
+          corregido_por?: string | null
+          created_at?: string
+          dias?: number | null
+          id?: never
+          max_calc?: number | null
+          max_corregido?: number | null
+          min_calc?: number | null
+          min_corregido?: number | null
+          origen: string
+          product_id?: number | null
+          producto_id?: number | null
+          referencia_erp_id?: number | null
+          revisar?: boolean
+          sucursales?: number | null
+          unidades?: number | null
+          updated_at?: string
+          velocidad?: number | null
+          venta?: number | null
+        }
+        Update: {
+          agotado?: boolean
+          branch_id?: number
+          corregido_at?: string | null
+          corregido_por?: string | null
+          created_at?: string
+          dias?: number | null
+          id?: never
+          max_calc?: number | null
+          max_corregido?: number | null
+          min_calc?: number | null
+          min_corregido?: number | null
+          origen?: string
+          product_id?: number | null
+          producto_id?: number | null
+          referencia_erp_id?: number | null
+          revisar?: boolean
+          sucursales?: number | null
+          unidades?: number | null
+          updated_at?: string
+          velocidad?: number | null
+          venta?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_minmax_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "historico_sucursal"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "historico_minmax_corregido_por_fkey"
+            columns: ["corregido_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_minmax_corregido_por_fkey"
+            columns: ["corregido_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_minmax_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_minmax_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_minmax_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "historico_productos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historico_productos: {
+        Row: {
+          agotado: boolean
+          branch_id: number
+          clave: string
+          codigo: string | null
+          codigo_norm: string | null
+          corregido_at: string | null
+          corregido_por: string | null
+          costo: number | null
+          created_at: string
+          estado: string
+          factor: number | null
+          id: number
+          liga_origen: string
+          mismo_codigo: boolean
+          nombre: string
+          parecido: number | null
+          precio: number | null
+          product_id: number | null
+          updated_at: string
+          vigente: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          agotado?: boolean
+          branch_id: number
+          clave: string
+          codigo?: string | null
+          codigo_norm?: string | null
+          corregido_at?: string | null
+          corregido_por?: string | null
+          costo?: number | null
+          created_at?: string
+          estado?: string
+          factor?: number | null
+          id?: never
+          liga_origen?: string
+          mismo_codigo?: boolean
+          nombre: string
+          parecido?: number | null
+          precio?: number | null
+          product_id?: number | null
+          updated_at?: string
+          vigente?: boolean
+        }
+        Update: {
+          agotado?: boolean
+          branch_id?: number
+          clave?: string
+          codigo?: string | null
+          codigo_norm?: string | null
+          corregido_at?: string | null
+          corregido_por?: string | null
+          costo?: number | null
+          created_at?: string
+          estado?: string
+          factor?: number | null
+          id?: never
+          liga_origen?: string
+          mismo_codigo?: boolean
+          nombre?: string
+          parecido?: number | null
+          precio?: number | null
+          product_id?: number | null
+          updated_at?: string
+          vigente?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_productos_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "historico_sucursal"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "historico_productos_corregido_por_fkey"
+            columns: ["corregido_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_productos_corregido_por_fkey"
+            columns: ["corregido_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_productos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_productos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historico_sucursal: {
+        Row: {
+          branch_id: number
+          cargado_at: string | null
+          created_at: string
+          nombre: string
+          referencias: number[]
+          ultima_venta: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          cargado_at?: string | null
+          created_at?: string
+          nombre: string
+          referencias?: number[]
+          ultima_venta?: string | null
+        }
+        Update: {
+          branch_id?: number
+          cargado_at?: string | null
+          created_at?: string
+          nombre?: string
+          referencias?: number[]
+          ultima_venta?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_sucursal_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: true
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historico_vendedores: {
+        Row: {
+          branch_id: number
+          created_at: string
+          id: number
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          created_at?: string
+          id?: never
+          nombre: string
+        }
+        Update: {
+          branch_id?: number
+          created_at?: string
+          id?: never
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_vendedores_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "historico_sucursal"
+            referencedColumns: ["branch_id"]
+          },
+        ]
+      }
+      historico_venta_lineas: {
+        Row: {
+          cantidad: number
+          created_at: string
+          monto: number
+          multiplicador: number
+          orden: number
+          producto_id: number | null
+          servicio: string | null
+          venta_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad: number
+          created_at?: string
+          monto: number
+          multiplicador?: number
+          orden: number
+          producto_id?: number | null
+          servicio?: string | null
+          venta_id: number
+        }
+        Update: {
+          cantidad?: number
+          created_at?: string
+          monto?: number
+          multiplicador?: number
+          orden?: number
+          producto_id?: number | null
+          servicio?: string | null
+          venta_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_venta_lineas_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "historico_productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_venta_lineas_venta_id_fkey"
+            columns: ["venta_id"]
+            isOneToOne: false
+            referencedRelation: "historico_ventas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historico_ventas: {
+        Row: {
+          branch_id: number
+          created_at: string
+          estado: string | null
+          fecha: string
+          hora: string | null
+          id: number
+          numero: number
+          total: number
+          vendedor_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          created_at?: string
+          estado?: string | null
+          fecha: string
+          hora?: string | null
+          id?: never
+          numero: number
+          total: number
+          vendedor_id?: number | null
+        }
+        Update: {
+          branch_id?: number
+          created_at?: string
+          estado?: string | null
+          fecha?: string
+          hora?: string | null
+          id?: never
+          numero?: number
+          total?: number
+          vendedor_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_ventas_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "historico_sucursal"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "historico_ventas_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "historico_vendedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holidays: {
         Row: {
           branch_ids: number[] | null
@@ -47361,6 +47805,75 @@ export type Database = {
       hereda_por_ausencia_rol: {
         Args: { p_action: string; p_module_key: string; p_role_id: number }
         Returns: boolean
+      }
+      historico_codigo: { Args: { p: string }; Returns: string }
+      historico_ligar: {
+        Args: {
+          p_equivalente?: boolean
+          p_factor?: number
+          p_id: number
+          p_product_id: number
+        }
+        Returns: undefined
+      }
+      historico_minmax_corregir: {
+        Args: { p_id: number; p_max: number; p_min: number }
+        Returns: undefined
+      }
+      historico_minmax_lista: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      historico_poner_liga: {
+        Args: {
+          p_estado: string
+          p_factor: number
+          p_id: number
+          p_origen: string
+          p_product_id: number
+          p_quien: string
+        }
+        Returns: undefined
+      }
+      historico_producto_detalle: { Args: { p_id: number }; Returns: Json }
+      historico_productos_lista: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      historico_recalcular: {
+        Args: {
+          p_branch: number
+          p_historicos?: number[]
+          p_productos?: number[]
+        }
+        Returns: number
+      }
+      historico_resumen: { Args: Record<PropertyKey, never>; Returns: Json }
+      historico_venta_detalle: { Args: { p_venta: number }; Returns: Json }
+      historico_ventas_lista: {
+        Args: {
+          p_asc?: boolean
+          p_branch: number
+          p_ffin: string
+          p_fini: string
+          p_limite?: number
+          p_orden?: string
+          p_salto?: number
+          p_texto?: string
+        }
+        Returns: Json
+      }
+      historico_ventas_productos: {
+        Args: { p_branch: number; p_ffin: string; p_fini: string }
+        Returns: Json
+      }
+      historico_ventas_resumen: {
+        Args: { p_branch: number; p_ffin: string; p_fini: string }
+        Returns: Json
+      }
+      historico_ventas_vendedores: {
+        Args: { p_branch: number; p_ffin: string; p_fini: string }
+        Returns: Json
       }
       hora_12: { Args: { p_hora: string }; Returns: string }
       hora_del_horario: { Args: { p_texto: string }; Returns: string }

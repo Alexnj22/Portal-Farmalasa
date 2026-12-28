@@ -500,6 +500,10 @@ export const AREAS = [
             'src/views/VentasView.jsx',
             'src/views/ventas/',
             'src/data/ventas.js',
+            // El histórico de sólo consulta (2026-12-27).
+            'src/data/historico.js',
+            'src/utils/historico.js',
+            'src/hooks/useHistoricos.js',
             // El control de las aplicaciones de inyección pagadas (2026-10-02).
             // Se cobran en Mi caja (`components/caja/DialogoAplicacion`, que es
             // de Cortes) y se controlan en la pestaña Inyecciones.
@@ -530,6 +534,9 @@ export const AREAS = [
                  'puntos_anulacion_gastada', 'puntos_producto_no_acumula',
                  // El cliente en observación (Reglamento v2, 8.2 · 2026-10-23).
                  'puntos_observacion',
+                 // El histórico de sólo consulta (2026-12-27).
+                 'historico_sucursal', 'historico_productos', 'historico_vendedores', 'historico_ventas',
+                 'historico_venta_lineas', 'historico_compras', 'historico_minmax',
                  'sales_invoices', 'sales_invoice_items', 'sales_invoice_changelog', 'sales_daily_stats',
                  'ventas_monthly_stats', 'sales_alert_log', 'sales_gap_resolutions',
                  'sales_invoice_resolutions', 'sales_null_resolutions', 'sales_observation_resolutions',

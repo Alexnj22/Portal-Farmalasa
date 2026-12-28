@@ -39,8 +39,10 @@ export function useDato(clave, leer) {
   return estado;
 }
 
-/** Para que un `{ data, error }` de supabase lance en vez de devolver vacío. */
+/** Para que un `{ data, error }` de supabase lance en vez de devolver vacío.
+ *  `null` a secas es `fetchAllRows` sin poder leer: tampoco es una lista vacía. */
 export const datos = (r) => {
+  if (r === null) throw new Error('No se pudo leer');
   if (r?.error) throw r.error;
   return r?.data ?? r;
 };

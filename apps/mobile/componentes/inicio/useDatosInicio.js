@@ -7,7 +7,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { contarSolicitudesPendientes, fetchAlertasOperativas, fetchAusenciasDeHoy, fetchCotizacionesActivas, fetchSalesBranchIdsSince, fetchTodayHourlySales, fetchTodayInvoicesSummary } from '@nucleo/data/dashboard';
 import { contarCortesPorConfirmar } from '@nucleo/data/cortes';
 import { fetchMetaSala } from '@nucleo/data/metas';
-import { conTodasLasSalas, empleadosActivos, ventasPorSala } from '@nucleo/utils/inicio';
+import { conTodasLasSalas, empleadosActivos, leerPartes, ventasPorSala } from '@nucleo/utils/inicio';
 import { hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 
@@ -28,9 +28,9 @@ export async function leerVentasDeHoy(fecha) {
   return conTodasLasSalas(ventasPorSala(data || []), ids);
 }
 
-// Una lectura que falla no tumba el Inicio: esa sección queda sin dato.
-const suave = (p) => Promise.resolve().then(() => p).catch((e) => { console.warn('inicio', e?.message ?? e); return null; });
-// Un `{ data, error }` de supabase que lanza si trae error (así `suave` lo deja en null).
+// Una lista de `fetchAllRows`: `null` es que no se pudo leer, no una lista vacía.
+const conLista = (p) => Promise.resolve(p).then((r) => { if (!r) throw new Error('No se pudo leer'); return r; });
+// Un `{ data, error }` de supabase que lanza si trae error.
 const conError = (p) => Promise.resolve(p).then((r) => { if (r?.error) throw r.error; return r; });
 
 /**
@@ -72,23 +72,24 @@ export default function useDatosInicio() {
     const sala = salaDelUsuario(user);
     const aprueba = ['requests', 'requests_facturacion', 'requests_inventario', 'requests_caja', 'requests_personales', 'requests_minmax']
       .some((m) => puede(m, 'can_approve'));
-    const [ventas, solicitudes, traslados, cortes, meta, facturas, cotizaciones, alertasOp] = await Promise.all([
-      puede('dash_sales') ? suave(leerVentasDeHoy(hoy)) : null,
-      aprueba ? suave(contarSolicitudesPendientes({ excepto: NO_SON_SOLICITUDES })) : null,
-      puede('traslados', 'can_approve') ? suave(contarSolicitudesPendientes({ tipos: TRASLADOS })) : null,
-      puede('cortes_caja', 'can_edit') ? suave(contarCortesPorConfirmar(hoy)) : null,
-      puede('dash_meta_sala') && sala ? suave(fetchMetaSala(sala)) : null,
-      puede('dash_facturacion') ? suave(fetchTodayInvoicesSummary(hoy)) : null,
-      puede('dash_cotizaciones') || puede('dash_kpi') ? suave(leerCotizacionesActivas()) : null,
+    // Una lectura que falla no tumba el Inicio: queda en `fallas` y su baldosa lo dice.
+    const { datos: { asistencia: _, ...leidos }, fallas } = await leerPartes({
+      ventas: puede('dash_sales') && (() => leerVentasDeHoy(hoy)),
+      solicitudes: aprueba && (() => contarSolicitudesPendientes({ excepto: NO_SON_SOLICITUDES })),
+      traslados: puede('traslados', 'can_approve') && (() => contarSolicitudesPendientes({ tipos: TRASLADOS })),
+      cortes: puede('cortes_caja', 'can_edit') && (() => contarCortesPorConfirmar(hoy)),
+      meta: puede('dash_meta_sala') && sala && (() => fetchMetaSala(sala)),
+      facturas: puede('dash_facturacion') && (() => conLista(fetchTodayInvoicesSummary(hoy))),
+      cotizaciones: (puede('dash_cotizaciones') || puede('dash_kpi')) && leerCotizacionesActivas,
       // Cortes sin confirmar, caja de un día anterior sin cerrar, sala sin
       // ventas en 2 h. El juez y el alcance viven en la base.
-      puede('dash_branches') || puede('dash_kpi') ? suave(conError(fetchAlertasOperativas()).then(({ data }) => (Array.isArray(data) ? data : []))) : null,
-      // Siete días: los usa «Asistencia de la semana».
-      suave(cargarAsistencia?.(7)),
-    ]);
+      alertasOp: (puede('dash_branches') || puede('dash_kpi')) && (() => conError(fetchAlertasOperativas()).then(({ data }) => (Array.isArray(data) ? data : []))),
+      // Siete días: los usa «Asistencia de la semana». Contesta `false` si no pudo.
+      asistencia: async () => { if (await cargarAsistencia?.(7) === false) throw new Error('No se pudo leer'); },
+    });
     // Con alcance TODAS la meta la lee el widget, por la sala que se elija.
     const metaTodas = puede('dash_meta_sala') && getScope?.('dash_meta_sala') === 'ALL';
-    setDatos((d) => ({ ...d, hoy, ventas, solicitudes, traslados, cortes, meta, metaTodas, facturas, cotizaciones, alertasOp }));
+    setDatos((d) => ({ ...d, ...leidos, hoy, metaTodas, fallas }));
     setCargando(false);
   }, [user, puede, getScope, cargarAsistencia]);
 
@@ -97,8 +98,8 @@ export default function useDatosInicio() {
   const veAusencias = puede('dash_absences') || puede('dash_kpi');
   const cargarAusencias = useCallback(async () => {
     if (!veAusencias || !idsActivos) return;
-    const ausencias = await suave(leerAusenciasDeHoy(idsActivos.split(',')));
-    setDatos((d) => ({ ...d, ausencias }));
+    const { datos: leido } = await leerPartes({ ausencias: () => leerAusenciasDeHoy(idsActivos.split(',')) });
+    setDatos((d) => ({ ...d, ...leido }));
   }, [veAusencias, idsActivos]);
 
   useEffect(() => { cargar(); }, [cargar]);

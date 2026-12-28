@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.110 — Inicio dice si algo no se pudo leer
+
+- En la app, «Solicitudes» decía «0 · Al día» cuando no se había podido leer. Ahora dice «—» y «No se pudo cargar».
+- Lo mismo en las demás baldosas y tarjetas de Inicio, en la app y en el portal: ventas, presentes, ausencias, facturas, cotizaciones, traslados, cortes, alertas, reservas, bitácoras y recetas.
+- En la app, deslizar hacia abajo también vuelve a leer las solicitudes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.109 — App: el contrato temporal deja elegir el motivo
 
 Al registrar o editar a una persona con contrato temporal, en la app, «Por qué es temporal» salía sin opciones y no se podía completar. Ya se puede elegir, igual que en el portal.

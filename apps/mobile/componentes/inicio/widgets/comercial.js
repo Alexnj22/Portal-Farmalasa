@@ -36,7 +36,7 @@ function Cifra({ valor, rotulo, color }) {
 // ── Facturación de hoy ──────────────────────────────────────────────────────
 export function Facturacion({ ctx }) {
   const hoy = hoySV();
-  const { dato, cargando } = useDato(`facturacion:${hoy}`, async () => {
+  const { dato, cargando, error } = useDato(`facturacion:${hoy}`, async () => {
     const filas = await fetchTodayInvoicesSummary(hoy);
     return datos(filas) || [];
   });
@@ -45,7 +45,7 @@ export function Facturacion({ ctx }) {
   const ccf = f.filter((x) => x.tipo_documento === 'CCF').length;
   return (
     <Widget titulo="Facturación de hoy" icono="FileText" color={MARCA.verde} onAbrir={ctx.puede('facturacion') ? () => ctx.abrir('/facturacion') : null}>
-      {cargando && !dato ? <Esqueleto lineas={2} /> : (
+      {cargando && !dato ? <Esqueleto lineas={2} /> : error ? <Vacio texto="No se pudo cargar." /> : (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Cifra valor={`${f.length}`} rotulo="documentos" />
@@ -96,7 +96,7 @@ export function Cotizaciones({ datos: d, ctx }) {
 export function TopProductos({ ctx }) {
   const hoy = hoySV();
   const sala = ctx.getScope?.('dash_top_productos') === 'ALL' ? null : (Number(ctx.sala) || null);
-  const { dato, cargando } = useDato(`top:${hoy}:${sala ?? 'red'}`, async () => {
+  const { dato, cargando, error } = useDato(`top:${hoy}:${sala ?? 'red'}`, async () => {
     const top = datos(await fetchTopProductosDelMes({ p_fini: `${hoy.slice(0, 7)}-01`, p_ffin: hoy, p_limite: 10 })) || [];
     const ids = top.map((p) => p.erp_product_id).filter((x) => x != null);
     const bajo = ids.length
@@ -113,7 +113,7 @@ export function TopProductos({ ctx }) {
   const max = Number(lista[0]?.neto) || 1;
   return (
     <Widget titulo="Lo que más se vende" icono="TrendingUp" color={MARCA.violeta} onAbrir={ctx.puede('ventas') ? () => ctx.abrir('/ventas') : null}>
-      {cargando && !dato ? <Esqueleto lineas={4} /> : lista.length ? (
+      {cargando && !dato ? <Esqueleto lineas={4} /> : error ? <Vacio texto="No se pudo cargar." /> : lista.length ? (
         <View style={{ gap: 9 }}>
           {bajos ? (
             <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '700' }}>{`${bajos} del top bajo su mínimo`}</Text>
@@ -155,7 +155,7 @@ export function TopProductos({ ctx }) {
 // venta de la sala y el ticket de la sala en vez del promedio en dólares.
 export function Vendedores({ ctx }) {
   const todas = ctx.getScope?.('dash_vendedores') === 'ALL';
-  const { dato, cargando } = useDato(`vendedores:${todas ? 'todas' : ctx.sala}`, () => fetchMesEnCurso(todas ? ctx.sala : null));
+  const { dato, cargando, error } = useDato(`vendedores:${todas ? 'todas' : ctx.sala}`, () => fetchMesEnCurso(todas ? ctx.sala : null));
   const montos = ctx.puede('dash_vendedores_vista_completa');
   const [orden, setOrden] = useState('total');
   const r = useMemo(() => rankingDeVendedores(dato, orden), [dato, orden]);
@@ -163,7 +163,7 @@ export function Vendedores({ ctx }) {
   const sufijo = SUFIJO_RANKING[r.ordenActivo];
   return (
     <Widget titulo="Quién está vendiendo" icono="Users" color={MARCA.verde} onAbrir={ctx.puede('metas') ? () => ctx.abrir('/metas') : null}>
-      {cargando && !dato ? <Esqueleto lineas={4} /> : r.filas.length ? (
+      {cargando && !dato ? <Esqueleto lineas={4} /> : error ? <Vacio texto="No se pudo cargar." /> : r.filas.length ? (
         <View style={{ gap: 9 }}>
           <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>
             {montos
@@ -213,7 +213,7 @@ export function Cortes({ ctx }) {
   const hoy = hoySV();
   const todas = ctx.getScope?.('dash_cortes_sala') === 'ALL';
   const [elegida, setElegida] = useState('');
-  const { dato, cargando } = useDato(`cortes-mes:${hoy}`, async () => fetchCortesResumen({ desde: `${hoy.slice(0, 7)}-01`, hasta: hoy }));
+  const { dato, cargando, error } = useDato(`cortes-mes:${hoy}`, async () => datos(await fetchCortesResumen({ desde: `${hoy.slice(0, 7)}-01`, hasta: hoy })));
   const salas = salasDeVenta(ctx.sucursales, ERP_ORDEN.map((erp) => Object.keys(BRANCH_A_ERP).find((b) => BRANCH_A_ERP[b] === erp)).filter(Boolean));
   const deLaSala = (dato || []).filter((c) => (todas ? (!elegida || String(c.branch_id) === elegida) : String(c.branch_id) === String(ctx.sala)));
   const r = resumenDeCortes(conTramoPorSalaYDia(deLaSala));
@@ -221,7 +221,7 @@ export function Cortes({ ctx }) {
     <Widget titulo="Cortes de caja del mes" icono="Wallet" color={MARCA.verde} cuenta={r.pendientes}
       onAbrir={ctx.puede('cortes_caja') ? () => ctx.abrir('/cortes') : null}>
       {todas ? <SelectorDeSala salas={salas} activa={elegida} onCambiar={setElegida} todas /> : null}
-      {cargando && !dato ? <Esqueleto lineas={2} /> : r.vivos ? (
+      {cargando && !dato ? <Esqueleto lineas={2} /> : error ? <Vacio texto="No se pudo cargar." /> : r.vivos ? (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Cifra valor={`${r.cuadrados}`} rotulo="cuadraron" color={MARCA.verde} />

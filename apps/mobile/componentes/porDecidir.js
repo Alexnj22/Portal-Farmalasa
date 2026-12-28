@@ -40,6 +40,8 @@ export const usePorDecidir = create((set, get) => ({
   mayoristasSolicitados: null,
   /** Algo no se pudo leer: la lista puede estar corta y la pantalla lo dice. */
   sinLeer: false,
+  /** Lo mismo, sólo de las solicitudes y los ajustes de Mín·Máx. */
+  solicitudesSinLeer: false,
   cargando: false,
   cargadoEn: 0,
 
@@ -104,7 +106,8 @@ export const usePorDecidir = create((set, get) => ({
       // un aviso MAYORISTA_SOLICITUD sigue esperando (`null` = no se pudo leer).
       const mayoristasSolicitados = mayoristas ? new Set(mayoristas.map((m) => String(m.customer_id))) : null;
       const sinLeer = [solicitudes, minmax, cubro, mayoristas].includes(null) || !!envios.error;
-      set({ items, mayoristasSolicitados, sinLeer, cargadoEn: Date.now() });
+      const solicitudesSinLeer = solicitudes === null || minmax === null;
+      set({ items, mayoristasSolicitados, sinLeer, solicitudesSinLeer, cargadoEn: Date.now() });
     } finally {
       set({ cargando: false });
     }

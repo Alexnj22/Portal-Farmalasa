@@ -230,3 +230,32 @@ export function contraSemanaPasada(hoyPorHora = {}, antesPorHora = {}, hora, min
     const antes = sumar(antesPorHora, true);
     return { hoy, antes, pct: antes > 0 ? Math.round(((hoy - antes) / antes) * 100) : null };
 }
+
+/**
+ * Las lecturas del Inicio, juntas y sin que una tumbe a las otras. Una que
+ * falla queda en `null` y anotada en `fallas`: «no se pudo leer» no es «cero»
+ * ni es «este cargo no lo ve» (esa ni se pide y también queda en `null`).
+ * @param {Record<string, (() => any) | false | null | undefined>} lecturas
+ */
+export async function leerPartes(lecturas) {
+    /** @type {Record<string, any>} */ const datos = {};
+    /** @type {Record<string, boolean>} */ const fallas = {};
+    await Promise.all(Object.entries(lecturas).map(async ([clave, leer]) => {
+        datos[clave] = null;
+        if (!leer) return;
+        try { datos[clave] = await leer(); } catch (e) {
+            fallas[clave] = true;
+            console.warn('inicio', clave, e?.message ?? e);
+        }
+    }));
+    return { datos, fallas };
+}
+
+/**
+ * Lo que dice una baldosa que cuenta pendientes. Sin leer, nunca «0 · Al día»:
+ * si algo se alcanzó a contar se dice, avisando que puede haber más.
+ */
+export function baldosaDePendientes(n, sinLeer, { hay, nada, cero = '0' }) {
+    if (sinLeer && !n) return { valor: '—', apoyo: 'No se pudo cargar', fallo: true };
+    return { valor: n ? `${n}` : cero, apoyo: sinLeer ? 'puede haber más' : n ? hay : nada, fallo: false };
+}

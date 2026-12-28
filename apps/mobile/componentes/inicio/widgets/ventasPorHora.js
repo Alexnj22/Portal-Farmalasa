@@ -63,7 +63,7 @@ export function VentasPorHora({ ctx }) {
   const [vista, setVista] = useState('dias');
   const [dia, setDia] = useState(null);
 
-  const { dato, cargando } = useDato(salaId ? `ventas-hora:${salaId}:${hoySV()}` : null, async () => {
+  const { dato, cargando, error } = useDato(salaId ? `ventas-hora:${salaId}:${hoySV()}` : null, async () => {
     const { data, error } = await fetchBranchHourlySalesRange(salaId, sumarDias(hoySV(), -90));
     if (error) throw error;
     return data;
@@ -103,7 +103,7 @@ export function VentasPorHora({ ctx }) {
             <Text style={{ color: colorSistema.acento, fontSize: 15 }}>‹ Toda la semana · <Text style={{ fontWeight: '700' }}>{DIAS_LARGOS[dia]}</Text></Text>
           </Pressable>
         )}
-        {cargando && !dato ? <Esqueleto lineas={3} /> : !p || !p.diasConDatos ? <Vacio texto="Sin ventas en los últimos 90 días." /> : (
+        {cargando && !dato ? <Esqueleto lineas={3} /> : error ? <Vacio texto="No se pudo cargar." /> : !p || !p.diasConDatos ? <Vacio texto="Sin ventas en los últimos 90 días." /> : (
           <>
             <Barras items={items}
               rotulo={(it) => (it.day != null && dia == null && vista === 'dias' ? DIAS[it.day] : hora(it.hour))}

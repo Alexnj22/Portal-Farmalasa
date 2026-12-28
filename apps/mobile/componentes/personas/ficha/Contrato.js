@@ -11,9 +11,10 @@
 //  · las prórrogas (sólo al editar: en el alta no hay nada que prorrogar), la
 //    cuenta regresiva de la firma y la del ejemplar del Ministerio (Art. 18).
 import { ART20_ADVERTENCIA, FORMA_ESTIPULACION_OPTIONS, LUGAR_PAGO_OPTIONS, MEDIO_PAGO_OPTIONS, PLAZO_DE_PAGO, REGLAMENTO_LUGAR_PAGO,
-  TIPOS_DE_CONTRATO, TEMPORAL_LEGAL_BASIS_OPTIONS, contratoConPlazo, esContratoCivil, estadoFirmaDelContrato, estadoRemisionMtps,
+  TIPOS_DE_CONTRATO, contratoConPlazo, esContratoCivil, estadoFirmaDelContrato, estadoRemisionMtps,
   horarioParaElContrato } from '@nucleo/utils/contrato';
 import { PERIODO_PAGO_OPTIONS } from '@nucleo/utils/fichaDelEmpleado';
+import { TEMPORAL_LEGAL_BASIS_OPTIONS } from '@nucleo/utils/reingresoYRecontratacion';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { Dato, Seccion } from '../../formulario/Piezas';

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.109 — App: el contrato temporal deja elegir el motivo
+
+Al registrar o editar a una persona con contrato temporal, en la app, «Por qué es temporal» salía sin opciones y no se podía completar. Ya se puede elegir, igual que en el portal.
+
+Gemelo: staff_list — sólo la app: el portal ya lo tenía bien
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.108 — La auditoría de sistema no avisa de más
 
 - Si el navegador ya no tenía espacio para guardar su copia, la lista se leía bien pero decía que no se pudo leer.

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
 vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc: (...a) => rpc(...a), from: vi.fn() } }));
-const { conMemoria, anotarConCola, colaDeInventarioInicial, enviarColaDeInventarioInicial, marcarProductosCreados } = await import('@nucleo/data/inventarioInicialCola');
+const { conMemoria, anotarConCola, anotarVariasConCola, colaDeInventarioInicial, enviarColaDeInventarioInicial, marcarProductosCreados } = await import('@nucleo/data/inventarioInicialCola');
 
 // Como lo dice Android sin señal.
 const SIN_RED = { data: null, error: { message: 'Error: fetch failed: java.net.UnknownHostException: Unable to resolve host', code: '' } };
@@ -77,5 +77,63 @@ describe('la cola del inventario inicial', () => {
             await vi.advanceTimersByTimeAsync(7100);
             expect(await r).toMatchObject({ deRed: true, porCodigo: [], error: expect.stringMatching(/Sin señal/) });
         } finally { vi.useRealTimers(); }
+    });
+});
+
+describe('varias presentaciones de un producto', () => {
+    beforeEach(() => { localStorage.clear(); rpc.mockReset(); });
+    const tres = ['a', 'b', 'c'].map((clave, i) => ({ clave, productId: 7, presentacion: clave, cantidad: i + 1, costo: i ? 0 : 2 }));
+    // La base: una clave entra una vez.
+    const base = (rechaza = null) => { const dentro = new Set(); rpc.mockImplementation(async (f, p) => {
+        if (f !== 'inventario_inicial_anotar') return { data: null, error: null };
+        if (p.p_clave === rechaza) return { data: null, error: { code: 'P0001', message: 'CANTIDAD_IMPOSIBLE' } };
+        dentro.add(p.p_clave); return { data: dentro.size, error: null };
+    }); return dentro; };
+
+    it('sin señal quedan las tres en el teléfono, sin esperar por cada una, y al volver entran una vez', async () => {
+        rpc.mockResolvedValue(SIN_RED);
+        expect(await anotarVariasConCola(1, tres)).toMatchObject({ sinSenal: true, rechazadas: [], guardadas: tres });
+        expect(llamadas('inventario_inicial_anotar')).toBe(1);
+        expect(colaDeInventarioInicial(1)).toHaveLength(3);
+        const dentro = base();
+        expect((await enviarColaDeInventarioInicial()).enviadas).toBe(3);
+        expect([...dentro]).toEqual(['a', 'b', 'c']);
+        expect(colaDeInventarioInicial(1)).toHaveLength(0);
+    });
+
+    it('si rechaza la segunda, entran la primera y la tercera', async () => {
+        const dentro = base('b');
+        const r = await anotarVariasConCola(1, tres);
+        expect(r.guardadas.map((l) => l.clave)).toEqual(['a', 'c']);
+        expect(r.rechazadas).toEqual([{ ...tres[1], error: expect.stringMatching(/demasiado grande/) }]);
+        expect([...dentro]).toEqual(['a', 'c']);
+        expect(colaDeInventarioInicial(1)).toHaveLength(0);
+    });
+
+    it('si la respuesta se pierde después de entrar, se reintenta con la misma clave', async () => {
+        const dentro = base(); const bien = rpc.getMockImplementation(); let n = 0;
+        rpc.mockImplementation(async (f, p) => { const x = await bien(f, p); n += 1; return n === 1 ? SIN_RED : x; });
+        expect((await anotarVariasConCola(1, tres)).sinSenal).toBe(true);
+        await enviarColaDeInventarioInicial();
+        expect([...dentro]).toEqual(['a', 'b', 'c']);
+        expect(colaDeInventarioInicial(1)).toHaveLength(0);
+    });
+
+    it('si la app se cierra a la mitad, las que faltan ya estaban en el teléfono', async () => {
+        rpc.mockImplementation(() => new Promise(() => {}));
+        anotarVariasConCola(1, tres);
+        expect(colaDeInventarioInicial(1)).toHaveLength(3);
+    });
+
+    it('mandar dos veces las mismas claves no deja nada de más', async () => {
+        const dentro = base();
+        await Promise.all([anotarVariasConCola(1, tres), anotarVariasConCola(1, tres)]);
+        expect(dentro.size).toBe(3);
+        expect(colaDeInventarioInicial(1)).toHaveLength(0);
+    });
+
+    it('dos líneas con la misma clave no se aceptan: la segunda se perdería', async () => {
+        await expect(anotarVariasConCola(1, [tres[0], { ...tres[1], clave: 'a' }])).rejects.toThrow(/propia clave/);
+        expect(colaDeInventarioInicial(1)).toHaveLength(0);
     });
 });

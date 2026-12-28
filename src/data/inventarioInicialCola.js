@@ -138,6 +138,30 @@ export async function anotarConCola(inventarioId, linea) {
     return r;
 }
 
+/**
+ * Varias líneas de un mismo producto (una por presentación). Primero quedan
+ * TODAS en el teléfono, en una sola escritura, y después se mandan: si la app se
+ * cierra a la mitad, las que falten salen al abrirla. Sin señal no se espera por
+ * cada una. La que la base rechaza sale de la cola y vuelve con su error; las
+ * demás siguen. `{ guardadas, rechazadas: [{ ...linea, error }], sinSenal, avisos }`.
+ */
+export async function anotarVariasConCola(inventarioId, lineas) {
+    const claves = lineas.map((l) => l.clave);
+    if (claves.some((c) => !c) || new Set(claves).size !== claves.length) throw new Error('Cada línea lleva su propia clave.');
+    const creado = new Date().toISOString();
+    const entradas = lineas.map((l) => ({ ...l, inventarioId, creado, error: null }));
+    escribir([...leer().filter((x) => !claves.includes(x.clave)), ...entradas]);
+    const out = { guardadas: [], rechazadas: [], sinSenal: false, avisos: [] };
+    for (const [i, e] of entradas.entries()) {
+        const r = out.sinSenal ? { sinSenal: true } : await mandarConPlazo(e, ESPERA_MAXIMA);
+        if (r.error) { sacarDeLaCola(e.clave); out.rechazadas.push({ ...lineas[i], error: r.error }); continue; }
+        if (r.sinSenal) out.sinSenal = true;
+        if (r.aviso) out.avisos.push(r.aviso);
+        out.guardadas.push(lineas[i]);
+    }
+    return out;
+}
+
 let enviando = null;
 /** Manda lo que quedó. `{ enviadas, sinSenal, errores }`. */
 export function enviarColaDeInventarioInicial() {

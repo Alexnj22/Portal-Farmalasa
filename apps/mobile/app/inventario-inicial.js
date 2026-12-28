@@ -249,6 +249,19 @@ export default function InventarioInicial() {
     if (h?.recontar) return;
     setTimeout(() => (h?.aMano ? limpiarCampo(true) : setEscaneando(true)), RESPIRO);
   };
+  // Guardó y sigue con otro lote del mismo producto: la hoja no se cierra.
+  const sigue = ({ enEspera }) => {
+    recientes.current = [{ ...hoja, enEspera, en: Date.now() }, ...recientes.current].slice(0, 8);
+    setVuelta((v) => v + 1);
+    const p = hoja?.producto?.id;
+    if (!enEspera) { if (p) { vivo.conto(p); vivo.abrir(p); } cargarLineas(); }
+  };
+  // Un producto sin presentación con qué contarlo: se cuenta con su código y se identifica después.
+  const sinPresentacion = () => {
+    const h = hoja;
+    setHoja(null);
+    setTimeout(() => setHoja({ producto: null, codigo: h.codigo || h.producto?.codigo_barras || null, aMano: h.aMano, descripcion: h.producto?.nombre ?? '' }), RESPIRO);
+  };
   // Elegido por nombre con un código que no estaba: se cuenta con ese código y,
   // quien puede, lo agrega al producto.
   const elegidoPorNombre = (p) => {
@@ -524,7 +537,7 @@ export default function InventarioInicial() {
         onCodigo={leido} onCerrar={() => setEscaneando(false)} />
       {hoja ? (
         <HojaDeConteo inventarioId={id} producto={hoja.producto} codigo={hoja.codigo} descripcion={hoja.descripcion} srs={hoja.srs} recontar={hoja.recontar} aMano={!!hoja.aMano}
-          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} />
+          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onSinPresentacion={sinPresentacion} />
       ) : null}
       {cerrando && id ? (
         <AntesDeCerrar inventarioId={id} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />

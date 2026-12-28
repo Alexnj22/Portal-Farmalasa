@@ -70,6 +70,9 @@ export const createSystemArranque = (set, get) => ({
             lastBootAt: null,
             _announcementsChannel: null,
         });
+        // En una computadora compartida, las marcas que podía ver una persona no
+        // le quedan a la siguiente.
+        get().olvidarMarcas?.();
     },
 
     invalidateBoot: () => set({

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.117 — Las marcas de asistencia avisan si la lectura no contesta
+
+- Si la lectura de las marcas no contesta en 30 segundos, se dice y se vuelve a intentar sola. Al cerrar la sesión ya no quedan en la computadora las marcas que veía esa persona.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.116 — La tarjeta de alertas de Inicio se lee completa
 
 Con la pantalla en 1024, el aviso de que no se pudieron leer las alertas salía

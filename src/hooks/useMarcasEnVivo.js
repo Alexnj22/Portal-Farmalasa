@@ -8,6 +8,9 @@ const CADA = 30_000;
 const COMPLETA_CADA = 5 * 60_000;
 const ESPERA_MAXIMA = 5 * 60_000;
 const VENCE = 10 * 60_000;
+// En Android una lectura sin respuesta no se corta sola: pasado esto, es falla.
+const PLAZO = 30_000;
+const GRACIA = 5_000; // al volver a mirar, para no avisar lo que se está leyendo
 const DIA = 24 * 60 * 60_000;
 const DIAS = 2; // alcanza para el turno que cruza la noche
 
@@ -21,13 +24,37 @@ const VACIO = { alDia: null, completaEn: null, fallas: 0, vencida: false };
 let estado = VACIO;
 let enCurso = null;
 let ultimoIntento = 0;
+let sesion = 0;
+let relojDeEdad = null;
 const oyentes = new Set();
 const poner = (p) => { estado = { ...estado, ...p }; oyentes.forEach((f) => f()); };
 const suscribir = (f) => { oyentes.add(f); return () => { oyentes.delete(f); }; };
 const leerEstado = () => estado;
 
-/** Sólo para las pruebas: como recién abierto. */
-export const reiniciarMarcasEnVivo = () => { estado = VACIO; enCurso = null; ultimoIntento = 0; };
+/** Como recién abierto. */
+export const reiniciarMarcasEnVivo = () => { clearTimeout(relojDeEdad); estado = VACIO; enCurso = null; ultimoIntento = 0; };
+
+const sesionActual = () => useStaffStore.getState().sesionDeMarcas || 0;
+// Entró otra persona: nada de lo leído por la anterior cuenta.
+function mirarSesion() {
+    if (sesionActual() === sesion) return;
+    sesion = sesionActual();
+    reiniciarMarcasEnVivo();
+}
+
+const viejas = () => !estado.alDia || Date.now() - +estado.alDia >= VENCE || diaSV(estado.alDia) !== hoySV();
+// Lo leído vence por edad, no sólo cuando una lectura falla.
+function vigilarEdad() {
+    clearTimeout(relojDeEdad);
+    if (!estado.alDia || estado.vencida) return;
+    relojDeEdad = setTimeout(() => { if (viejas()) poner({ vencida: true }); }, Math.max(GRACIA, +estado.alDia + VENCE - Date.now()));
+}
+
+function conPlazo(lectura) {
+    let reloj;
+    const plazo = new Promise((r) => { reloj = setTimeout(() => r(false), PLAZO); });
+    return Promise.race([lectura, plazo]).finally(() => clearTimeout(reloj));
+}
 
 const cubre = (dias) => {
     const s = useStaffStore.getState();
@@ -36,18 +63,22 @@ const cubre = (dias) => {
 
 async function leer(completa, dias) {
     const pedida = new Date();
+    const mia = sesion;
     ultimoIntento = +pedida;
+    vigilarEdad();
     const { loadAttendanceLastDays, leerMarcasNuevas } = useStaffStore.getState();
     // Si estuvo abierto días sin mirarse, la completa cubre también ese hueco.
     const hueco = estado.alDia ? Math.ceil((+pedida - +estado.alDia) / DIA) + 1 : 0;
-    const ok = await (completa ? loadAttendanceLastDays(Math.max(dias, hueco), { releer: true }) : leerMarcasNuevas(DIAS));
+    const ok = await conPlazo(completa ? loadAttendanceLastDays(Math.max(dias, hueco), { releer: true }) : leerMarcasNuevas(DIAS));
+    if (mia !== sesionActual()) return false;
     if (ok === false) {
         // A Soporte, sólo la primera de una racha: no un aviso por vuelta.
         if (!estado.fallas) mensajeAmigable(new Error('No se pudieron leer las marcas de asistencia'));
-        const vencida = !cubre(1) || !estado.alDia || Date.now() - +estado.alDia > VENCE || diaSV(estado.alDia) !== hoySV();
-        poner({ fallas: estado.fallas + 1, vencida });
+        poner({ fallas: estado.fallas + 1, vencida: !cubre(1) || viejas() });
+        vigilarEdad();
         return false;
     }
+    clearTimeout(relojDeEdad);
     poner({ alDia: pedida, fallas: 0, vencida: false, ...(completa ? { completaEn: pedida } : null) });
     return true;
 }
@@ -62,6 +93,7 @@ function correr(completa, dias = DIAS) {
 
 /** Relee ya. Con otra completa en curso que alcance, devuelve ésa. */
 async function releer(dias = DIAS) {
+    mirarSesion();
     while (enCurso) {
         if (enCurso.completa && enCurso.dias >= dias) return enCurso.fin;
         await enCurso.fin;
@@ -74,11 +106,13 @@ const tocaCompleta = () => !estado.completaEn || !cubre(1)
 const espera = () => Math.min(CADA * 2 ** estado.fallas, ESPERA_MAXIMA);
 
 function vuelta() {
+    mirarSesion();
     if (enCurso || Date.now() - ultimoIntento < espera() - 1000) return; // ya la dio otra pantalla
     correr(tocaCompleta());
 }
 
 async function alEntrar(dias) {
+    mirarSesion();
     while (enCurso) await enCurso.fin;
     if (!cubre(dias)) return correr(true, dias);
     if (estado.fallas || !estado.alDia || Date.now() - ultimoIntento >= CADA) return correr(tocaCompleta());
@@ -100,7 +134,8 @@ async function alEntrar(dias) {
 export function useMarcasEnVivo({ activo = true, dias = DIAS, enVivo = true } = {}) {
     const e = useSyncExternalStore(suscribir, leerEstado);
     const cargadas = useStaffStore((s) => s.attendanceLoaded);
-    useEffect(() => { if (activo) alEntrar(dias); }, [activo, dias]);
+    const deQuien = useStaffStore((s) => s.sesionDeMarcas);
+    useEffect(() => { if (activo) alEntrar(dias); }, [activo, dias, deQuien]);
     useRefrescoEnVivo(vuelta, { ms: Math.min(CADA * 2 ** e.fallas, ESPERA_MAXIMA), activo: activo && enVivo });
     const refrescar = useCallback((d) => releer(typeof d === 'number' ? d : DIAS), []);
     const alDia = cargadas ? e.alDia : null;

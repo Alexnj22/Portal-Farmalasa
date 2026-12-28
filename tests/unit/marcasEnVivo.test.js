@@ -159,7 +159,7 @@ describe('useMarcasEnVivo', () => {
         const h = renderHook(() => useMarcasEnVivo());
         await pasar(0);
         let vivas = 0, tope = 0;
-        const lenta = (r) => async () => { vivas++; tope = Math.max(tope, vivas); await new Promise((ok) => setTimeout(ok, 40_000)); vivas--; return r(); };
+        const lenta = (r) => async () => { vivas++; tope = Math.max(tope, vivas); await new Promise((ok) => setTimeout(ok, 20_000)); vivas--; return r(); };
         leerNuevas.mockImplementationOnce(lenta(() => ({ data: [], error: null })));
         await pasar(30_000); // una vuelta de nuevas queda en camino
         leer.mockImplementation(lenta(() => ({ data: filas, error: null })));
@@ -243,5 +243,46 @@ describe('useMarcasEnVivo', () => {
         await act(async () => { await h.result.current.refrescar(); });
         expect(h.result.current.sinLeer).toBe(false);
         h.unmount();
+    });
+
+    it('una lectura que nunca contesta cuenta como falla: avisa, vence y se recupera sola', async () => {
+        const h = renderHook(() => useMarcasEnVivo());
+        await pasar(0);
+        const colgada = () => new Promise(() => {});
+        leerNuevas.mockImplementation(colgada); leer.mockImplementation(colgada);
+        await pasar(2 * min);
+        expect(h.result.current).toMatchObject({ sinLeer: true, vencida: false });
+        await pasar(9 * min);
+        expect(h.result.current.vencida).toBe(true);
+        leer.mockImplementation(async () => ({ data: filas, error: null }));
+        leerNuevas.mockImplementation(async () => ({ data: [], error: null }));
+        await pasar(6 * min);
+        expect(h.result.current).toMatchObject({ sinLeer: false, vencida: false });
+        h.unmount();
+    });
+
+    it('a la persona siguiente no le quedan las marcas de la anterior', async () => {
+        const a = renderHook(() => useMarcasEnVivo({ dias: 14 }));
+        await pasar(0);
+        let soltar;
+        leer.mockImplementationOnce(() => new Promise((ok) => { soltar = () => ok({ data: [marca(201, 7, 1)], error: null }); }));
+        act(() => { a.result.current.refrescar(); });
+        await pasar(0);
+        a.unmount();
+        useStaffStore.getState().resetBootState(); // sale
+        await act(async () => { soltar(); });
+        const s = useStaffStore.getState();
+        expect(s).toMatchObject({ attendanceLoaded: false, attendanceDias: 0, marcasCargadas: {} });
+        expect(s.employees[0].attendance).toEqual([]);
+
+        leer.mockClear();
+        filas = [marca(200, 7, 3), marca(199, 7, 24 * 10)];
+        const b = renderHook(() => useMarcasEnVivo({ dias: 14 }));
+        expect(b.result.current).toMatchObject({ alDia: null, sinLeer: false });
+        await pasar(0);
+        expect(leer).toHaveBeenCalledTimes(1);
+        expect(Date.now() - +new Date(leer.mock.calls[0][0])).toBeGreaterThanOrEqual(14 * 24 * 60 * min);
+        expect(useStaffStore.getState().employees[0].attendance.map((m) => m.id)).toEqual([199, 200]);
+        b.unmount();
     });
 });

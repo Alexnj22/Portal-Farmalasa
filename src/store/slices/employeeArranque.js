@@ -91,6 +91,15 @@ export const createEmployeeArranque = (set, get) => ({
     // Las marcas de la última lectura, por empleado. Las usa `fetchBoot` para
     // no perderlas al reemplazar el padrón (ver `conservarMarcas`).
     marcasCargadas: {},
+    // Sube cada vez que alguien sale: una lectura que contesta después era de la
+    // persona anterior y se descarta.
+    sesionDeMarcas: 0,
+
+    olvidarMarcas: () => set((state) => ({
+        attendanceLoaded: false, attendanceDias: 0, marcasCargadas: {},
+        sesionDeMarcas: (state.sesionDeMarcas || 0) + 1,
+        employees: (state.employees || []).map((e) => (e.attendance?.length ? { ...e, attendance: [] } : e)),
+    })),
 
     setEmployees: (updater) => set((state) => {
         const next = typeof updater === 'function' ? updater(state.employees) : updater;
@@ -110,7 +119,7 @@ export const createEmployeeArranque = (set, get) => ({
         try {
             const sinceISO = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
             const { data: attData, error } = await fetchAttendanceSince(sinceISO);
-            if (error) return false;
+            if (error || get().sesionDeMarcas !== state.sesionDeMarcas) return false;
 
             anotarUltima(attData);
             const byEmp = porEmpleado(attData);
@@ -142,9 +151,9 @@ export const createEmployeeArranque = (set, get) => ({
     leerMarcasNuevas: async (days = 2) => {
         if (!get().attendanceLoaded || !ultimaLeida) return get().loadAttendanceLastDays(days, { releer: true });
         try {
-            const antes = get().employees;
+            const { employees: antes, sesionDeMarcas } = get();
             const { data, error } = await fetchMarcasDespuesDe(ultimaLeida);
-            if (error) return false;
+            if (error || get().sesionDeMarcas !== sesionDeMarcas) return false;
             anotarUltima(data);
             if (data.length) set((st) => juntarMarcas(st, porEmpleado(data), { corte: Infinity, antes, dias: 0 }));
             return true;

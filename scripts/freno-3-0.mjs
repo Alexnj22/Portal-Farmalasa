@@ -5,6 +5,8 @@
 //   2. por contenido, aunque la historia sea limpia (una copia aplastada): el
 //      árbol no puede traer las marcas de la 3.0, ni archivos que en main no
 //      existen y en la 3.0 sí.
+// El día que la 3.0 entre a main hay que quitar este freno: sus marcas frenarían
+// todo, también `npm run publicar`.
 // Si no se puede leer alguno de los dos remotos, frena: no medir no es pasar.
 //
 // La página del inventario inicial sí puede ir a main (`PUEDE_IR`).
@@ -48,7 +50,13 @@ export function motivoParaFrenar(commit = 'HEAD', { cwd = process.cwd() } = {}) 
         const comunes = propios.filter((c) => ajenos.has(c));
         if (comunes.length) return `${comunes.length} de sus ${propios.length} commits están en la 3.0 (${comunes[0].slice(0, 9)})`;
         // `--no-renames`: un archivo movido también cuenta como nuevo.
-        const nuevos = git('diff', '--no-renames', '--diff-filter=A', '--name-only', '-z', principal.sha, sha).split('\0').filter(Boolean);
+        const nuevosDesde = (base) => git('diff', '--no-renames', '--diff-filter=A', '--name-only', '-z', base, sha).split('\0').filter(Boolean);
+        // Nuevo también desde que la rama se separó: una rama atrasada conserva
+        // archivos que main ya borró, y ésos no los trajo de la 3.0.
+        let comun = null;
+        try { comun = git('merge-base', principal.sha, sha); } catch { /* sin ancestro común: sólo contra main */ }
+        const propiosDeLaRama = comun ? new Set(nuevosDesde(comun)) : null;
+        const nuevos = nuevosDesde(principal.sha).filter((f) => !propiosDeLaRama || propiosDeLaRama.has(f));
         const suyos = new Set(git('ls-tree', '-r', '--full-tree', '--name-only', '-z', central.sha).split('\0'));
         const copiados = nuevos.filter((f) => suyos.has(f) && !PUEDE_IR.test(f));
         if (copiados.length) return `trae archivos (${copiados.length}) que están en la 3.0 y no en main (${copiados[0]})`;

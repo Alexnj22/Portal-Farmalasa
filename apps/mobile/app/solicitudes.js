@@ -38,7 +38,7 @@ import {
   motivoDeRechazoCorto, personasDe, salaQueEspera,
 } from '@nucleo/utils/movimientoTexto';
 import { detalleDeMinMax, detalleDeSolicitud } from '@nucleo/utils/tarjetaDeSolicitud';
-import { reglasDeBandeja, ordenarCola, salaDeSolicitud, deQuienEs, leTocaVer } from '@nucleo/utils/bandejaDeSolicitudes';
+import { reglasDeBandeja, ordenarCola, salaDeSolicitud, deQuienEs, paraQuien, leTocaVer } from '@nucleo/utils/bandejaDeSolicitudes';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { enLaSemanaDe, getLocalMonday, rangoDeSemana } from '@nucleo/utils/semana';
 import { useNowTick } from '@nucleo/hooks/useNowTick';
@@ -254,7 +254,10 @@ export default function Solicitudes() {
   const visibles = useMemo(() => [...(requests ?? []), ...minmax].filter((r) => {
     if (DISTRIBUCION_REQUEST_TYPES?.has?.(r.type)) return false;
     const operativa = esOperativa(r.type) || r.type === 'MINMAX_CHANGE_REQUEST';
-    if (!hasPermission(operativa ? 'requests' : 'requests_personales', 'can_view') && String(r.employee_id) !== miId) return false;
+    // El cambio de turno lo contesta el compañero, tenga o no el módulo: sin
+    // esta excepción el inicio decía «Solicitudes por decidir» y no estaba acá.
+    const meLoPiden = r.type === 'SHIFT_CHANGE' && paraQuien(r) === miId;
+    if (!meLoPiden && !hasPermission(operativa ? 'requests' : 'requests_personales', 'can_view') && String(r.employee_id) !== miId) return false;
     return (operativa ? reglas.sala : reglas.personal).visible(r);
   }), [requests, minmax, reglas, hasPermission, miId]);
 

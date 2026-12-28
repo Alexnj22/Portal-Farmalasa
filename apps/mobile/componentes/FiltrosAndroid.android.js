@@ -41,7 +41,9 @@ function HojaDeFiltros({ grupos, onCerrar }) {
   const elegir = (g, o) => { Haptics.selectionAsync().catch(() => {}); g.onCambiar(o.id); };
   return (
     <Host seedColor={SEMILLA} style={{ position: 'absolute', width: 1, height: 1 }}>
-      <ModalBottomSheet onDismissRequest={onCerrar} containerColor={colorSistema.fila} contentColor={colorSistema.texto}>
+      {/* Abre completa: subida a mano desde la mitad, si la lista llena justo la
+          pantalla, los toques dejan de llegar (Personal, 2026-12-27). */}
+      <ModalBottomSheet skipPartiallyExpanded onDismissRequest={onCerrar} containerColor={colorSistema.fila} contentColor={colorSistema.texto}>
         <LazyColumn contentPadding={{ bottom: 24 }}>
           {grupos.flatMap((g) => [
             <Text key={`t-${g.id}`} color={colorSistema.texto2} style={{ fontSize: 14, fontWeight: '600' }}

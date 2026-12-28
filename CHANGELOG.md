@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.131 — Los filtros de la app en Android responden aunque la lista llene la pantalla
+
+- En Android, la hoja de filtros se abre completa. En Personal, con el histórico en la lista, la hoja llenaba justo la pantalla y al subirla dejaba de responder: no se podía elegir el histórico ni otra sucursal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.130 — Prueba de Personal al día con el histórico
 
 - Sólo pruebas: la de Personal conoce la lectura del histórico. No cambia nada de lo que se ve.

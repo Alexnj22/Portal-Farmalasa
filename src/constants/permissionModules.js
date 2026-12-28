@@ -402,6 +402,7 @@ const GRUPOS_CRUDOS = [
             // crear, resolver, costos y cerrar los decide la base por
             // productos_editar_datos / productos_editar_precios.
             { key: 'inventario_inicial', label: 'Inventario inicial', desc: 'Contar el inventario completo de una sucursal escaneando: lote, vencimiento, cantidad y su costo. Crear productos, ligar lo no reconocido, comparar costos y cerrar lo hace quien edita productos', icono: 'PackagePlus', hasApprove: false },
+            { key: 'datos_anteriores', label: 'Datos anteriores', desc: 'Ligar los productos del histórico con el catálogo y revisar su Mín/Máx. Sólo lo ve administración', icono: 'History', hasApprove: false },
             { key: 'conteo_inventario', label: 'Conteo de inventario', desc: 'Auditoría física de existencia por sucursal/bodega: existencia registrada, captura de conteo físico, faltantes/sobrantes, impresión de hoja y resultados. Aprobar = firmar el conteo finalizado', icono: 'ClipboardCheck', hasApprove: true, hasScope: true, sub: [
                 // El conteo es CIEGO mientras está abierto: sin este permiso la
                 // existencia del sistema NO SALE de la base (no es un switch en

@@ -63,6 +63,9 @@
     "modulo:trazabilidad": "informe impreso para auditoría, en hoja carta: sólo admin y Compras, en el portal (decisión del usuario 2026-12-02)",
     "src/views/TrazabilidadView.jsx": "módulo trazabilidad: sólo en el portal (decisión del usuario 2026-12-02)",
     "modulo:pagos_en_linea": "sólo Gerente General y Administrador, para anular cobros con tarjeta: decisión del usuario (2026-11-30) «que esté en el portal, para admin»",
+    "modulo:datos_anteriores": "para revisar cientos de productos en una tabla: sólo en el portal, para administración",
+    "src/views/DatosAnterioresView.jsx": "módulo datos_anteriores: sólo en el portal, para administración",
+    "src/views/datosanteriores/": "módulo datos_anteriores: sólo en el portal, para administración",
     "src/views/PagosEnLineaView.jsx": "módulo pagos_en_linea: sólo en el portal, para admin (decisión del usuario 2026-11-30)"
   },
   "soloApp": {

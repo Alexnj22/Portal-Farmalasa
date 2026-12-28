@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.121 — Datos anteriores: ligar productos con el catálogo
+
+- Página nueva para administración: confirma con qué producto del catálogo va cada uno del histórico, mira los que no están y corrige el Mín/Máx calculado.
+- En Mín/Máx, «Recomendado» va junto al laboratorio y el proveedor ocupa una sola línea.
+- Si una lista del histórico no carga, lo dice y se puede volver a intentar.
+- No cambia el Mín/Máx de ninguna sucursal. Quién la ve lo decide la base.
+
+Gemelo: minmax — la app va después, en su propia entrega
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.120 — Mín/Máx: histórico de sólo consulta
 
 - Mín/Máx puede mostrar el histórico de sólo consulta en tres listas: los que tenemos, los que no tenemos (con su costo, último proveedor y última compra) y los nuestros que conviene agregar. Con búsqueda y descarga. Lo ve sólo administración y no cambia el de ninguna sucursal.

@@ -494,8 +494,8 @@ export const AREAS = [
                   // La vista Inyecciones (2026-10-02): era la pestaña de Ventas.
                   'inyecciones', 'inyecciones_tab_por_cobrar', 'inyecciones_tab_pendientes',
                   'inyecciones_tab_bitacora', 'inyecciones_dosis', 'inyecciones_precios',
-                  'ventas_ver_cards', 'ventas_no_producto', 'puntos'],
-        rutas: ['/ventas', '/puntos', '/inyecciones'],
+                  'ventas_ver_cards', 'ventas_no_producto', 'puntos', 'datos_anteriores'],
+        rutas: ['/ventas', '/puntos', '/inyecciones', '/datos-anteriores'],
         archivos: [
             'src/views/VentasView.jsx',
             'src/views/ventas/',
@@ -505,6 +505,7 @@ export const AREAS = [
             'src/utils/historico.js',
             'src/hooks/useHistoricos.js',
             'src/hooks/useLectura.js',
+            'src/views/DatosAnterioresView.jsx', 'src/views/datosanteriores/',
             // El control de las aplicaciones de inyección pagadas (2026-10-02).
             // Se cobran en Mi caja (`components/caja/DialogoAplicacion`, que es
             // de Cortes) y se controlan en la pestaña Inyecciones.

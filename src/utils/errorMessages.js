@@ -339,6 +339,9 @@ const REGLAS = [
     [/caja_vales_portal_abierto_unico/i,
         'Esta sucursal ya tiene un vale de caja abierto de un corte anterior. '
         + 'Avisa a Soporte para cerrarlo antes de volver a cortar.'],
+    [/^SIN_PERMISO$/, 'No tienes permiso para hacer esto.'],
+    [/UNIDAD_REQUERIDA/, 'Escribe cuántas unidades trae.'],
+    [/MINMAX_NO_VALIDO/, 'Revisa el mínimo y el máximo.'],
     [/duplicate key|unique constraint/i, 'Ya existe un registro con esos datos.', ['23505']],
     [/foreign key constraint/i, 'No se puede completar: hay otros registros que dependen de este.', ['23503']],
     // Los campos que la persona tiene que llenar los valida el formulario

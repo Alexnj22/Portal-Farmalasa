@@ -88,6 +88,7 @@ const LaboratoriosView = lazy(IMPORTADORES.LaboratoriosView);
 const PedidosView = lazy(IMPORTADORES.PedidosView);
 const GestionStockView = lazy(IMPORTADORES.GestionStockView);
 const InventarioView = lazy(IMPORTADORES.InventarioView);
+const DatosAnterioresView = lazy(IMPORTADORES.DatosAnterioresView);
 const MinMaxView = lazy(IMPORTADORES.MinMaxView);
 const TrasladosView = lazy(IMPORTADORES.TrasladosView);
 const VentasPperdidasView = lazy(IMPORTADORES.VentasPperdidasView);
@@ -1072,6 +1073,7 @@ function MainApp() {
                                     <Route path="pedidos" element={<PermissionGuard moduleKey="pedidos"><PedidosView /></PermissionGuard>} />
                                     <Route path="gestion-stock" element={<PermissionGuard moduleKey="gestion_stock"><GestionStockView /></PermissionGuard>} />
                                     <Route path="inventario" element={<PermissionGuard moduleKey="inventario"><InventarioView /></PermissionGuard>} />
+                                    <Route path="datos-anteriores" element={<PermissionGuard moduleKey="datos_anteriores"><DatosAnterioresView /></PermissionGuard>} />
                                     <Route path="minmax" element={<PermissionGuard moduleKey="minmax"><MinMaxView /></PermissionGuard>} />
                                     <Route path="traslados" element={<PermissionGuard moduleKey="traslados"><TrasladosView /></PermissionGuard>} />
                                     <Route path="ventas-perdidas" element={<PermissionGuard moduleKey="ventas_perdidas"><VentasPperdidasView /></PermissionGuard>} />
@@ -1329,6 +1331,7 @@ const ROUTE_TITLES = {
     '/pedidos':           'Pedidos a sucursales',
     '/traslados':         'Traslados entre sucursales',
     '/inventario':        'Inventario',
+    '/datos-anteriores':  'Datos anteriores',
     '/gestion-stock':     'Gestión de existencias',
     '/minmax':            'Mín/Máx',
     '/ventas-perdidas':   'Ventas perdidas',

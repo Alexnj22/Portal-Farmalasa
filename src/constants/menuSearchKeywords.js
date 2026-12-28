@@ -56,6 +56,7 @@ export const MODULE_SEARCH_KEYWORDS = {
     gestion_stock:      ['sin venta', 'sin min max', 'stock retenido', 'stock estancado', 'no rota', 'sin parametros'],
     inventario:         ['existencias', 'stock por sucursal', 'lotes', 'vencimientos', 'vencidos', 'que hay en bodega'],
     minmax:             ['min max', 'stock', 'reposicion', 'existencias', 'punto de reorden'],
+    datos_anteriores:   ['historico', 'ligar productos'],
     ventas_perdidas:    ['quiebres de stock', 'sin stock', 'faltantes', 'stockouts'],
     compras:            ['compras registradas', 'facturas de bodega', 'costos de compra'],
     trazabilidad:       ['lote', 'auditoria', 'informe de lote', 'de donde vino', 'producto erroneo', 'temperatura', 'rastrear'],

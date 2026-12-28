@@ -1,4 +1,4 @@
-// El histórico de sólo consulta: sus descargas y las cuentas de Mín/Máx.
+// El histórico de sólo consulta: sus descargas, el Mín/Máx y lo que se liga.
 import { ERP_NAMES } from '../constants/erp';
 import { filtrar } from './busqueda';
 import { hora12 } from './hora';
@@ -77,8 +77,12 @@ export function buscarEnMinMax(filas, texto) {
 export const costoDelMaximo = (f) => Math.round((Number(f.max) || 0) * (Number(f.costo) || 0) * 100) / 100;
 export const sucursalDeReferencia = (f) => ERP_NAMES[f.referencia] || '';
 
+/** En cuántas de las nuestras se vende bien. */
+export const dondeSeVende = (f) => `${f.sucursales} ${Number(f.sucursales) === 1 ? 'sucursal' : 'sucursales'}`;
+
 /** Qué decir de una fila de Mín/Máx, o `null`. */
 export function notaDeMinMax(f) {
+    if (f.revisar) return 'Cambió: revísalo';
     if (f.max_corregido != null) return 'Corregido a mano';
     if (f.origen === 'referencia') return null;
     if (f.max_calc == null) return 'Pocas ventas para calcularlo';
@@ -100,3 +104,77 @@ export function csvDeMinMaxHistorico(filas, lista) {
         ['Costo', (f) => f.costo ?? ''], ['Costo del máximo', (f) => dinero(costoDelMaximo(f))], ['Nota', (f) => notaDeMinMax(f) || '']];
     return { headers: cols.map((c) => c[0]), rows: filas.map((f) => cols.map((c) => c[1](f))) };
 }
+
+// ── Lo que se liga con el catálogo ──────────────────────────────────────────
+export const ESTADOS_DE_LIGA = {
+    segura:        { label: 'Es el mismo',    tono: 'success' },
+    probable:      { label: 'Probable',       tono: 'info' },
+    equivalente:   { label: 'Vale igual para el Mín/Máx', tono: 'info' },
+    por_confirmar: { label: 'Por confirmar',  tono: 'warning' },
+    sin_producto:    { label: 'Sin producto',   tono: 'neutral' },
+};
+
+/** Lo que falta confirmar, y lo ya ligado por si hay que corregirlo. */
+export const GRUPOS_POR_CONFIRMAR = [
+    { value: 'por_confirmar', label: 'Por confirmar', estados: ['por_confirmar'] },
+    { value: 'probable',      label: 'Probables',     estados: ['probable'] },
+    { value: 'ligados',       label: 'Ya ligados',    estados: ['segura', 'equivalente'] },
+];
+
+/** `con`: sólo lo que tuvo venta en los últimos seis meses. */
+export function productosPorLigar(filas, { estados, con, texto }) {
+    const base = (filas || []).filter((f) => estados.includes(f.estado) && (con !== 'con' || Number(f.venta_mes) > 0));
+    return texto ? filtrar(texto, base, (f) => [f.nombre, f.producto, f.codigo, f.proveedor, f.laboratorio]).resultados : base;
+}
+
+export const GRUPOS_POR_AGREGAR = [
+    { value: 'agregar',      label: 'Por agregar',       va: (f) => f.origen === 'referencia' },
+    { value: 'recomendados', label: 'Recomendados',      va: (f) => f.origen === 'referencia' && esRecomendado(f) },
+    { value: 'sin_numero',   label: 'Sin Mín/Máx',       va: (f) => f.origen === 'ventas' && !!f.product_id && f.max == null },
+    { value: 'revisar',      label: 'Por revisar',       va: (f) => f.revisar },
+    { value: 'corregidos',   label: 'Corregidos a mano', va: (f) => f.max_corregido != null },
+];
+
+export function porAgregar(filas, { grupo, texto }) {
+    const g = GRUPOS_POR_AGREGAR.find((x) => x.value === grupo) || GRUPOS_POR_AGREGAR[0];
+    const base = (filas || []).filter(g.va);
+    return texto ? filtrar(texto, base, (f) => [f.nombre, f.anteriores, f.laboratorio]).resultados : base;
+}
+
+// ── La unidad ───────────────────────────────────────────────────────────────
+// `factor` es cuántas unidades del catálogo hay en una de éste. Una caja que el
+// catálogo lleva por tableta trae 30; una tableta suelta de lo que lleva por
+// caja es 1 de 30.
+export function unidadDeFactor(factor) {
+    const k = Number(factor);
+    // Sin dato no se supone nada: se elige antes de guardar.
+    if (!(k > 0)) return { modo: '', cuantas: '' };
+    if (Math.abs(k - 1) < 1e-9) return { modo: 'igual', cuantas: '' };
+    return k > 1 ? { modo: 'varias', cuantas: String(+k.toFixed(4)) } : { modo: 'parte', cuantas: String(+(1 / k).toFixed(4)) };
+}
+
+/** El factor que dice la pantalla, o `null` si falta el número. */
+export function factorDeUnidad({ modo, cuantas }) {
+    if (modo === 'igual') return 1;
+    if (!modo) return null;
+    const n = Number(String(cuantas).replace(',', '.'));
+    if (!(n > 1) || n > 10000) return null;
+    return modo === 'varias' ? n : 1 / n;
+}
+
+export function textoDeUnidad(factor) {
+    const u = unidadDeFactor(factor);
+    if (!(Number(factor) > 0)) return 'Falta la unidad';
+    if (u.modo === 'igual') return 'Misma unidad';
+    return u.modo === 'varias' ? `Trae ${u.cuantas} unidades` : `Es 1 de ${u.cuantas}`;
+}
+
+export const csvDeProductosPorLigar = (filas) => ({
+    headers: ['Producto', 'Código de barras', 'Estado', 'Producto del catálogo', 'Número', 'Laboratorio', 'Unidad', 'Unidades al mes', 'Venta al mes',
+        'Última venta', 'Costo', 'Precio', 'Último proveedor', 'Última compra'],
+    rows: filas.map((f) => {
+        const ligado = f.estado !== 'sin_producto';
+        return [f.nombre, f.codigo || '', ESTADOS_DE_LIGA[f.estado]?.label || '', ligado ? f.producto || '' : '', ligado ? f.product_id ?? '' : '', ligado ? f.laboratorio || '' : '',
+            ligado && f.product_id ? textoDeUnidad(f.factor) : '', f.unidades_mes, f.venta_mes, f.ultima_venta || '', f.costo ?? '', f.precio ?? '', f.proveedor || '', f.ultima_compra || ''];
+    }),
+});

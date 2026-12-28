@@ -30,3 +30,16 @@ export const leerProductosComprados = ({ branchId, texto, limite, salto }) =>
 export const leerMinMaxHistorico = () => leer('historico_minmax_lista');
 /** Cada producto del histórico, con su último proveedor y su última compra. */
 export const leerProductosDelHistorico = () => leer('historico_productos_lista');
+
+// ── Lo que se liga con el catálogo ──────────────────────────────────────────
+export const leerProductoHistorico = (id) => leer('historico_producto_detalle', { p_id: id });
+
+/**
+ * Liga un producto con uno del catálogo. Sin `productId` queda «Sin producto».
+ * `equivalente`: no es el mismo, sólo suma a su Mín/Máx. La base lo anota.
+ */
+export const ligarProductoHistorico = (id, productId, factor, equivalente = false) =>
+    leer('historico_ligar', { p_id: id, p_product_id: productId ?? null, p_factor: productId ? factor : null, p_equivalente: !!productId && equivalente });
+
+/** Corrige el Mín/Máx calculado; sin números vuelve el calculado. La base lo anota. */
+export const corregirMinMaxHistorico = (id, min, max) => leer('historico_minmax_corregir', { p_id: id, p_min: min, p_max: max });

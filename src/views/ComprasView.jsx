@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useBusqueda } from '@nucleo/hooks/useBusqueda';
 import Badge from '../components/common/Badge';
 import { SkeletonText } from '../components/common/StateViews';
@@ -9,21 +9,26 @@ import ViewTabBar      from '../components/common/ViewTabBar';
 import { DataTable, DataRow, DataCell } from '../components/common/DataTable';
 import TablePagination from '../components/common/TablePagination';
 import LiquidSelect from '../components/common/LiquidSelect';
-import LiquidDatePicker from '../components/common/LiquidDatePicker';
+import PeriodPicker from '../components/common/PeriodPicker';
 import Button from '../components/common/Button';
 import FilterBar from '../components/common/FilterBar';
 import {
     fetchPurchaseReceiptItems, fetchPurchaseReceiptsPage, fetchProductPurchaseSummaryPage,
     fetchSuppliersBasic, fetchUnlinkedPurchaseReceiptsCount, fetchCargadasDesdePortal, fetchIdsDesdePortal,
 } from '@nucleo/data/compras';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
+import SeccionDeHistorico from '../components/common/SeccionDeHistorico';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { useAuth } from '@nucleo/context/AuthContext';
 import ExpedienteMovil from '../components/common/ExpedienteMovil';
 import { useExpedienteMovil } from '../components/common/usarExpediente';
-import { fechaNumerica } from '@nucleo/utils/fecha';
+import { fechaNumerica, ultimosDias } from '@nucleo/utils/fecha';
 import { fechaHora12 } from '@nucleo/utils/hora';
+
+// La usan pocos cargos: baja sólo al elegir un histórico.
+const ComprasHistoricas = lazy(() => import('./purchases/ComprasHistoricas'));
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -83,14 +88,6 @@ function CambioDeCosto({ actual, anterior }) {
             {sube ? '▲' : '▼'} {Math.abs(pct).toFixed(1)}% · antes {fmt$(b)}
         </span>
     );
-}
-
-function defaultRange() {
-    const end   = new Date();
-    const start = new Date();
-    start.setDate(start.getDate() - 29);
-    const iso = (d) => d.toISOString().split('T')[0];
-    return { start: iso(start), end: iso(end) };
 }
 
 // ── ItemsExpand ───────────────────────────────────────────────────────────────
@@ -230,10 +227,11 @@ function ItemsExpand({ receiptId, carga, comoPanel = false }) {
 // ── TabFacturas ───────────────────────────────────────────────────────────────
 
 function TabFacturas({
-    dateStart, setDateStart, dateEnd, setDateEnd,
+    periodo, setPeriodo, periodoInicial,
     suppliers, supplierId, setSupplierId, sinProveedor, setSinProveedor,
-    unlinkedCount, searchTerm,
+    unlinkedCount, searchTerm, opciones, setElegido,
 }) {
+    const [dateStart, dateEnd] = periodo.split('|');
     const { hasPermission } = useAuth();
     // Canon 2026-08-03: en Compras el monto es una columna más — el historial
     // (fecha, proveedor, estado, ítems) se lee igual sin ver cuánto costó.
@@ -316,16 +314,13 @@ function TabFacturas({
             {/* Filter pill — vive en el body, no en el header (regla §17 DESIGN.md) */}
             <div className="flex justify-end">
                 <FilterBar
-                    onClear={() => { setSupplierId(''); setSinProveedor(false); setOrigen(''); }}
-                    activeCount={[supplierId, sinProveedor, origen].filter(Boolean).length}
+                    onClear={() => { setSupplierId(''); setSinProveedor(false); setOrigen(''); setPeriodo(periodoInicial); }}
+                    activeCount={[supplierId, sinProveedor, origen, periodo !== periodoInicial].filter(Boolean).length}
                 >
+                    {opciones.length > 0 && <SeccionDeHistorico placeholder="Bodega" valor="" onChange={setElegido} opciones={opciones} />}
                     {/* 3 · tiempo — esta vista no tiene ámbito ni entidad antes */}
-                    <FilterBar.Section>
-                        <LiquidDatePicker compact shortcuts value={dateStart} onChange={setDateStart} />
-                    </FilterBar.Section>
-
-                    <FilterBar.Section>
-                        <LiquidDatePicker compact shortcuts value={dateEnd} onChange={setDateEnd} />
+                    <FilterBar.Section active={periodo !== periodoInicial} onClear={() => setPeriodo(periodoInicial)} label="período">
+                        <PeriodPicker value={periodo} onChange={setPeriodo} />
                     </FilterBar.Section>
 
                     {/* 2 · entidad */}
@@ -337,7 +332,7 @@ function TabFacturas({
                                 onChange={val => { setSupplierId(val); setSinProveedor(false); }}
                                 disabled={sinProveedor}
                                 options={suppliers.map(s => ({ value: s.id, label: s.nombre }))}
-                                placeholder="Todos los proveedores"
+                                placeholder="Proveedores"
                                 compact bare
                             />
                         </div>
@@ -459,7 +454,7 @@ function TabFacturas({
 
 // ── TabProductos ──────────────────────────────────────────────────────────────
 
-function TabProductos({ searchTerm }) {
+function TabProductos({ searchTerm, opciones, setElegido }) {
     const { hasPermission } = useAuth();
     const canVerMontos = hasPermission('compras_ver_montos');
     const cols = useMemo(
@@ -495,6 +490,11 @@ function TabProductos({ searchTerm }) {
 
     return (
         <div className="flex flex-col gap-4">
+            {opciones.length > 0 && (
+                <div className="flex justify-end">
+                    <FilterBar activeCount={0}><SeccionDeHistorico placeholder="Bodega" valor="" onChange={setElegido} opciones={opciones} /></FilterBar>
+                </div>
+            )}
             <div className="text-label text-content-3 font-medium px-1">
                 {loading ? 'Cargando…' : `${total.toLocaleString('es-SV')} producto${total !== 1 ? 's' : ''} comprados por Bodega · el más reciente primero`}
             </div>
@@ -559,9 +559,12 @@ export default function ComprasView() {
 
     const [search, setSearch, busqueda] = useBusqueda();
 
-    const range = defaultRange();
-    const [dateStart, setDateStart] = useState(range.start);
-    const [dateEnd,   setDateEnd]   = useState(range.end);
+    const periodoInicial = ultimosDias(30);
+    const [periodo, setPeriodo] = useState(periodoInicial);
+
+    // El histórico de sólo consulta cambia la lectura completa.
+    const [elegido, setElegido] = useState('');
+    const { opciones, historica } = useHistoricos(elegido, true);
 
     const [suppliers,     setSuppliers]     = useState([]);
     const [supplierId,    setSupplierId]    = useState('');
@@ -595,22 +598,34 @@ export default function ComprasView() {
         />
     );
 
+    if (!historica) {
+        return (
+            <GlassViewLayout icon={ShoppingCart} title="Compras (Bodega)" filtersContent={filtersContent}>
+                {activeTab === 'facturas' && (
+                    <TabFacturas
+                        opciones={opciones} setElegido={setElegido}
+                        periodo={periodo} setPeriodo={setPeriodo} periodoInicial={periodoInicial}
+                        suppliers={suppliers}
+                        supplierId={supplierId || null} setSupplierId={setSupplierId}
+                        sinProveedor={sinProveedor} setSinProveedor={setSinProveedor}
+                        unlinkedCount={unlinkedCount}
+                        searchTerm={busqueda}
+                    />
+                )}
+                {activeTab === 'productos' && (
+                    <TabProductos searchTerm={busqueda} opciones={opciones} setElegido={setElegido} />
+                )}
+            </GlassViewLayout>
+        );
+    }
+
     return (
-        <GlassViewLayout icon={ShoppingCart} title="Compras (Bodega)" filtersContent={filtersContent}>
-            {activeTab === 'facturas' && (
-                <TabFacturas
-                    dateStart={dateStart} setDateStart={setDateStart}
-                    dateEnd={dateEnd} setDateEnd={setDateEnd}
-                    suppliers={suppliers}
-                    supplierId={supplierId || null} setSupplierId={setSupplierId}
-                    sinProveedor={sinProveedor} setSinProveedor={setSinProveedor}
-                    unlinkedCount={unlinkedCount}
-                    searchTerm={busqueda}
-                />
-            )}
-            {activeTab === 'productos' && (
-                <TabProductos searchTerm={busqueda} />
-            )}
+        <GlassViewLayout icon={ShoppingCart} title="Compras" filtersContent={filtersContent}>
+            <Suspense fallback={<SkeletonText lines={6} />}>
+                <ComprasHistoricas key={`${historica.id}-${activeTab}`} pestana={activeTab} historico={historica} searchTerm={busqueda}
+                    elegido={elegido} setElegido={setElegido} opciones={opciones} CambioDeCosto={CambioDeCosto}
+                    periodo={periodo} setPeriodo={setPeriodo} periodoInicial={periodoInicial} />
+            </Suspense>
         </GlassViewLayout>
     );
 }

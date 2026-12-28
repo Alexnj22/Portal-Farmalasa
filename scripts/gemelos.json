@@ -216,7 +216,8 @@
     },
     "compras": {
       "web": [
-        "src/views/ComprasView.jsx"
+        "src/views/ComprasView.jsx",
+        "src/views/purchases/ComprasHistoricas.jsx"
       ],
       "app": [
         "apps/mobile/app/compra/[id].js",

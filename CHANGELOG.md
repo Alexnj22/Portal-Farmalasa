@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.111 — Compras: histórico de sólo consulta
+
+- Compras puede mostrar el histórico de sólo consulta: facturas con su detalle y productos comprados, con búsqueda, proveedor, período y descarga.
+- Lo ve sólo administración; lo decide la base. No hay nada que escriba.
+- Las pantallas del histórico se bajan sólo al elegirlo, también en Ventas.
+- El período de Compras se elige en un solo control. Ya no se puede dejar vacía una de las dos fechas.
+- Después de las 6 p. m., el período de Compras y el de las métricas de pedidos terminaban mañana: ahora terminan hoy. En la app, igual en las métricas y en la fecha que propone el libro de inyecciones.
+
+Gemelo: compras — la app va después, en su propia entrega
+Gemelo: ventas — sólo se ordenó el código; no cambia lo que se ve
+Gemelo: inyecciones — el portal no propone esa fecha: se elige a mano
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.110 — Ventas: histórico de sólo consulta
 
 - Ventas puede mostrar el histórico de sólo consulta: lista con su detalle, vendedores y productos, con búsqueda, período y descarga.

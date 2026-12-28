@@ -13,6 +13,7 @@ import { guardarLibroDeInyectable } from '@nucleo/data/inyecciones';
 import { REACCIONES_DEL_LIBRO, VIAS_DE_APLICACION, faltaDelLibro, venceDeAmpolla } from '@nucleo/utils/inyeccionesPendientes';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { hoySV } from '@nucleo/utils/fecha';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Dato, Seccion, Vacio } from '../componentes/formulario/Piezas';
@@ -123,7 +124,7 @@ function Cuerpo({ fila, libro }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
                 <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16 }}>Vence</Text>
                 {datos.vence ? <Fecha valor={datos.vence} onCambiar={poner('vence')} /> : (
-                  <Tocable onPress={() => poner('vence')(new Date().toISOString().slice(0, 10))} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Tocable onPress={() => poner('vence')(hoySV())} style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ color: colorSistema.acento, fontSize: 16 }}>Elegir</Text>
                   </Tocable>
                 )}

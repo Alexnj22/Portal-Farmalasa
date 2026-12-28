@@ -504,6 +504,7 @@ export const AREAS = [
             'src/data/historico.js',
             'src/utils/historico.js',
             'src/hooks/useHistoricos.js',
+            'src/hooks/useLectura.js',
             // El control de las aplicaciones de inyección pagadas (2026-10-02).
             // Se cobran en Mi caja (`components/caja/DialogoAplicacion`, que es
             // de Cortes) y se controlan en la pestaña Inyecciones.

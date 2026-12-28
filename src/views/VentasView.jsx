@@ -40,13 +40,14 @@ import { cofNoSeEnviaMh } from '@nucleo/utils/cofNoche';
 // `facturacion.js` entero viajaba con Ventas por estas dos piezas (2026-10-21):
 // el documento para el cliente sólo se ve con una venta abierta, y la lista de
 // clientes se pide una vez al entrar — las dos por `import()`.
+// La usan pocos cargos: baja sólo al elegir un histórico.
+const VentasHistoricas = lazy(() => import('./ventas/VentasHistoricas'));
 const DocumentoParaCliente = lazy(() => import('../components/facturacion/DocumentoParaCliente'));
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { filaDeProductoVendido as mapAggRow, totalesDeProductos, CODIGOS_ESPECIALES as SPECIAL_CODES, diasDelRango as countDays, horaDeCorte as currentHoraCorte, mesEnCurso as currentMonthRange, periodoAnterior as computePrevRange, mesAnteriorDe, puestosDelMesAnterior, rankingDeVendedores, renglonesDeLaVenta, variacionPorDia as dailyPct, ventasDiariasDelVendedor, cuantosOcultos, productosSegunOcultos, laboratoriosDeProductos, DRILL_TIERS, DRILL_TIER_ORDER, detectTier, RELEVANT_CAMPOS, CAMPO_LABELS, fmtCampoVal, lineasDelDrill } from '@nucleo/utils/ventasPeriodo';
 
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import BotonReimprimir from './ventas/BotonReimprimir';
-import VentasHistoricas from './ventas/VentasHistoricas';
 import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import StatCard from '../components/common/StatCard';
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -2821,9 +2822,11 @@ export default function VentasView() {
     return (
         <GlassViewLayout icon={TrendingUp} title="Ventas" filtersContent={filtersContent}>
             {historica && (
-                <VentasHistoricas key={historica.id} pestana={activeTab} historico={historica} searchTerm={debouncedSearch}
-                    filterBranch={filterBranch} setFilterBranch={setFilterBranch} branchOptions={branchOptions}
-                    monthRange={monthRange} setMonthRange={setMonthRange} privacyMode={privacyMode} setPrivacyMode={setPrivacyMode} />
+                <Suspense fallback={<SkeletonText lines={6} />}>
+                    <VentasHistoricas key={historica.id} pestana={activeTab} historico={historica} searchTerm={debouncedSearch}
+                        filterBranch={filterBranch} setFilterBranch={setFilterBranch} branchOptions={branchOptions}
+                        monthRange={monthRange} setMonthRange={setMonthRange} privacyMode={privacyMode} setPrivacyMode={setPrivacyMode} />
+                </Suspense>
             )}
             {!historica && (<>
             {/* Ventas: always mounted — it owns the PeriodPicker and stats cards */}

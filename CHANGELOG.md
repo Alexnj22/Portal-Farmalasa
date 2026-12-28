@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.3 — Inventario inicial en la computadora: sucursal, aprobar y abrir otro
+
+- En la computadora se elige la sucursal del inventario inicial, se aprueba y se puede abrir otro aunque ya haya uno abierto.
+- Antes de cerrar dice quién lo puede aprobar: otra persona de administración que no haya contado ni cerrado. También en la app.
+- App: «Abrir otro inventario» sin tener que cerrar el que está abierto.
+- Se archiva la migración que cuenta las horas de un ingreso en vacaciones según lo marcado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.2 — App: la búsqueda sigue al cambiar de sucursal
 
 - En la app, al buscar algo y poner o quitar el histórico de sólo consulta, la caja conservaba lo escrito y la lista salía sin filtrar. Ahora la lista sigue a la caja.

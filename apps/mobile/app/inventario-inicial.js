@@ -27,7 +27,7 @@ import {
 import {
   EVENTO_COLA_INVENTARIO_INICIAL, colaDeInventarioInicial, enviarColaDeInventarioInicial, conMemoria, marcarProductosCreados } from '@nucleo/data/inventarioInicialCola';
 import { srsNoAparece } from '@nucleo/data/inventarioInicialSrs';
-import { faltaEnSucursalInicial, resumenDeInventarioInicial, srsParaGuardar, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
+import { faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import FijoArriba from '../componentes/FijoArriba';
 import Segmentos from '../componentes/inventarioInicial/piel/Segmentos';
@@ -126,6 +126,7 @@ export default function InventarioInicial() {
   const [cerrando, setCerrando] = useState(false);
   const [nombreNuevo, setNombreNuevo] = useState('');
   const [sucursalNueva, setSucursalNueva] = useState(null);
+  const [otro, setOtro] = useState(false);          // abriendo otro, con uno ya abierto
   const [sucursales, setSucursales] = useState(null);   // { de: id del inventario, lista, error }
   const [eligiendoSucursal, setEligiendoSucursal] = useState(false);
   const recientes = useRef([]);
@@ -145,8 +146,10 @@ export default function InventarioInicial() {
   const vivo = useConteoEnVivo({ tipo: 'i', id, yo: user?.id, activo: abierto && enfocada && !!permisos && (permisos.puede_contar || permisos.puede_resolver) });
   const todasLasSucursales = useStaffStore((s) => s.branches);
   // Sólo quien dirige la elige, y sólo hasta que se aprueba.
-  const eligeSucursal = !!permisos?.puede_cerrar && inventario?.estado !== 'APROBADO';
-  const deEste = sucursales?.de === id ? sucursales : null;
+  // `null`: la del que se está abriendo.
+  const idDeSucursal = otro ? null : id;
+  const eligeSucursal = !!permisos?.puede_cerrar && (otro || inventario?.estado !== 'APROBADO');
+  const deEste = sucursales?.de === idDeSucursal ? sucursales : null;
   const sucursalesDeEste = deEste?.lista ?? null;
 
   const cargarLista = useCallback(async () => {
@@ -183,12 +186,12 @@ export default function InventarioInicial() {
   const vueltaDeSucursales = useRef(0);
   const cargarSucursales = useCallback(async () => {
     const mia = ++vueltaDeSucursales.current;
-    if (!eligeSucursal || (id && !enRevisar)) return;
-    const r = await sucursalesDeInventarioInicial(id);
+    if (!eligeSucursal || (idDeSucursal && !enRevisar)) return;
+    const r = await sucursalesDeInventarioInicial(idDeSucursal);
     if (mia !== vueltaDeSucursales.current) return;
     // Si falla, la lista que ya se había leído se queda.
-    setSucursales((x) => ({ de: id, lista: r.error ? (x?.de === id ? x.lista : null) : r.sucursales, error: r.error }));
-  }, [id, eligeSucursal, enRevisar]);
+    setSucursales((x) => ({ de: idDeSucursal, lista: r.error ? (x?.de === idDeSucursal ? x.lista : null) : r.sucursales, error: r.error }));
+  }, [idDeSucursal, eligeSucursal, enRevisar]);
   useEffect(() => { cargarSucursales(); }, [cargarSucursales, inventario?.branch_id]);
   // Lo contado, cuando ya se sabe qué guarda la base.
   useEffect(() => { if (permisos) cargarLineas(); }, [!permisos, cargarLineas]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -273,12 +276,12 @@ export default function InventarioInicial() {
     const r = await abrirInventarioInicial(nombre, sucursalNueva);
     if (r.error) { fallo('No se pudo abrir', r.error); return; }
     listo('Inventario abierto', 'Agrega a quienes van a contar.');
-    setNombreNuevo(''); setSucursalNueva(null); setElegidoId(r.id);
+    setNombreNuevo(''); setSucursalNueva(null); setOtro(false); setSeccion('contar'); setElegidoId(r.id);
     await cargarLista();
     setTimeout(() => setEquipo(true), RESPIRO);
   };
   const ponerSucursal = async (sucursalId) => {
-    if (!id) { setSucursalNueva(sucursalId); return; }
+    if (!idDeSucursal) { setSucursalNueva(sucursalId); return; }
     trabajando('Guardando la sucursal…');
     const r = await ponerSucursalDeInventarioInicial(id, sucursalId);
     if (r.error) { fallo('No se guardó la sucursal', r.error); return; }
@@ -300,6 +303,7 @@ export default function InventarioInicial() {
   };
   // Lo aprueba quien no contó ni lo cerró: la base lo decide, y contesta por qué no.
   const conteYo = (lineas ?? []).some((l) => l.contado_por === user?.id);
+  const noAprueba = porQueNoAprueba({ puede: permisos?.puede_aprobar, conteYo, cerreYo: !!user?.id && inventario?.cerrado_por === user.id });
   const aprobar = () => Alert.alert('¿Aprobar el inventario?', `Son ${formatQty(resumen.productos)} ${resumen.productos === 1 ? 'producto' : 'productos'} y ${formatQty(resumen.unidades)} unidades en ${nombreDeSucursal(inventario.branch_id) ?? inventario.nombre}. No se puede deshacer. Después se autoriza en Conteos para que entre a la existencia.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Aprobar', onPress: async () => {
@@ -339,12 +343,13 @@ export default function InventarioInicial() {
     </View>
   );
   else if (!permisos) cuerpo = <Cargando />;
-  else if (!inventario) {
+  else if (!inventario || otro) {
     cuerpo = permisos.puede_resolver ? (
       <Seccion titulo="Abrir un inventario" pie="Ponle un nombre que lo distinga. Después agregas a quienes van a contar.">
         <Campo multiline={false} value={nombreNuevo} onChangeText={setNombreNuevo} placeholder="Nombre del inventario" maxLength={80} />
         {sucursalesDeEste?.length ? <CampoDeEleccion texto={nombreDeSucursal(sucursalNueva)} vacio="¿De qué sucursal es? (se puede poner después)" onPress={() => setEligiendoSucursal(true)} /> : null}
         <BotonGrande texto="Abrir" deshabilitado={!nombreNuevo.trim()} onPress={abrir} />
+        {otro ? <BotonGrande texto="Cancelar" borde onPress={() => { setOtro(false); setNombreNuevo(''); setSucursalNueva(null); }} /> : null}
       </Seccion>
     ) : <Vacio titulo="Sin inventarios" detalle="Cuando te agreguen a uno, aparece aquí." />;
   }
@@ -375,8 +380,8 @@ export default function InventarioInicial() {
           <BotonGrande texto={resumen?.pendientes ? `Falta arreglar ${resumen.pendientes} para cerrar` : 'Cerrar inventario'}
             deshabilitado={!!resumen?.pendientes || cola.length > 0} onPress={() => setCerrando(true)} borde />
         ) : null}
-        {permisos.puede_aprobar && inventario.estado === 'CERRADO' && resumen?.lineas ? (conteYo
-          ? <Aviso texto="Contaste en este inventario: lo aprueba otra persona." />
+        {permisos.puede_cerrar && inventario.estado === 'CERRADO' && resumen?.lineas ? (noAprueba
+          ? <Aviso texto={noAprueba} />
           : <BotonGrande texto="Aprobar inventario" deshabilitado={cola.length > 0 || !!resumen.pendientes || !!faltaSucursal} onPress={aprobar} />) : null}
         {inventario.estado === 'APROBADO' ? <Aviso texto="Este inventario ya está aprobado. La existencia entra cuando se autoriza en Conteos." /> : null}
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' ? <BotonGrande texto="Abrir de nuevo" borde onPress={reabrir} /> : null}
@@ -487,13 +492,13 @@ export default function InventarioInicial() {
           de la app los estrena en enero y entonces esto sobra. */}
       <Stack.Screen options={{ ...BARRA_FIJA, title: 'Inventario inicial', contentStyle: { backgroundColor: fondo },
         ...(Platform.OS === 'android' ? { headerStyle: { backgroundColor: fondo } } : { headerTintColor: hojas.marca, headerTitleStyle: { color: hojas.tinta } }) }} />
-      {inventario && permisos ? (
+      {inventario && permisos && !otro ? (
         <FijoArriba><Segmentos activa={seccion} onCambiar={(s) => { setSeccion(s); }} opciones={secciones} /></FijoArriba>
       ) : null}
       <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }}
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await Promise.all([cargarLista(), cargarLineas(), cargarSucursales(), enviar()]); setRecargando(false); }} />}>
-        {inventario ? (
+        {inventario && !otro ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {(inventarios?.length ?? 0) > 1 ? (
               <View style={{ flex: 1 }}><CampoDeEleccion texto={inventario.nombre} onPress={() => setEligiendo(true)} /></View>
@@ -501,15 +506,17 @@ export default function InventarioInicial() {
             {estado ? <Pildora texto={estado} color={colorEstado()} /> : null}
           </View>
         ) : null}
-        {seccion === 'contar' && escrito.trim().length < 2 ? <EnVivo vivo={vivo} /> : null}
+        {!otro && seccion === 'contar' && escrito.trim().length < 2 ? <EnVivo vivo={vivo} /> : null}
         {cuerpo}
-        {inventario && abierto && seccion === 'contar' && escrito.trim().length < 2 && permisos?.puede_resolver ? <BotonGrande texto="Quiénes cuentan" borde onPress={() => setEquipo(true)} /> : null}
+        {inventario && !otro && abierto && seccion === 'contar' && escrito.trim().length < 2 && permisos?.puede_resolver ? <BotonGrande texto="Quiénes cuentan" borde onPress={() => setEquipo(true)} /> : null}
+        {inventario && !otro && permisos?.puede_resolver && (seccion === 'contado' || (seccion === 'contar' && escrito.trim().length < 2))
+          ? <BotonGrande texto="Abrir otro inventario" borde onPress={() => { setEscrito(''); setOtro(true); }} /> : null}
       </ScrollView>
 
       <ElegirDeLista visible={eligiendo} titulo="Inventario" valor={id}
         opciones={(inventarios ?? []).map((i) => ({ id: i.id, label: i.nombre, detalle: ESTADO[i.estado]?.[0] }))}
         onElegir={(v) => { setElegidoId(Number(v) || v); setSeccion('contar'); }} onCerrar={() => setEligiendo(false)} />
-      <ElegirDeLista visible={eligiendoSucursal} titulo="¿De qué sucursal es?" valor={id ? inventario?.branch_id ?? null : sucursalNueva}
+      <ElegirDeLista visible={eligiendoSucursal} titulo="¿De qué sucursal es?" valor={idDeSucursal ? inventario?.branch_id ?? null : sucursalNueva}
         opciones={(sucursalesDeEste ?? []).map((x) => ({ id: x.id, label: x.nombre, detalle: x.lista ? undefined : 'Todavía no se puede aprobar' }))}
         onElegir={(v) => ponerSucursal(Number(v))} onCerrar={() => setEligiendoSucursal(false)} />
       <Escaner visible={escaneando} titulo="Inventario inicial" ayuda="Apunta al código de barras del producto."

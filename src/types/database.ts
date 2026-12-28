@@ -41924,6 +41924,15 @@ export type Database = {
         Args: { p_ids: string[]; p_motivo: string }
         Returns: number
       }
+      autorizar_ingreso_en_vacaciones: {
+        Args: {
+          p_dia: Json
+          p_employee_id: string
+          p_fecha: string
+          p_motivo: string
+        }
+        Returns: Json
+      }
       avisar_a_empleados: {
         Args: {
           p_body?: string
@@ -42663,6 +42672,10 @@ export type Database = {
         Args: { p_motivo: string; p_request_id: string }
         Returns: boolean
       }
+      cancelar_ingreso_en_vacaciones: {
+        Args: { p_evento: string; p_motivo: string }
+        Returns: Json
+      }
       cancelar_mi_solicitud: { Args: { p_solicitud: string }; Returns: Json }
       cancelar_solicitud_aplicada_sola: {
         Args: { p_request: string }
@@ -43377,6 +43390,10 @@ export type Database = {
       consumir_vale_de_identidad: {
         Args: { p_persona: string; p_vale: string }
         Returns: string
+      }
+      contar_ingreso_en_vacaciones: {
+        Args: { p_employee_id: string; p_fecha: string }
+        Returns: undefined
       }
       contar_inventario_por_vencer: {
         Args: {

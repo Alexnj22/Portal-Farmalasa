@@ -63,7 +63,7 @@ const fallo = (error) => (error ? mensajeDeInventarioInicial(error) : null);
 /** Los inventarios que puedo ver (abiertos primero). `{ inventarios, error }`. */
 export async function listarInventariosIniciales() {
     const { data, error } = await supabase.from('inventario_inicial')
-        .select('id, nombre, estado, branch_id, created_at, cerrado_at, aprobado_at')
+        .select('id, nombre, estado, branch_id, created_at, cerrado_at, cerrado_por, aprobado_at')
         .order('created_at', { ascending: false });
     return { inventarios: data ?? [], error: fallo(error), deRed: esFallaDeRed(error) };
 }

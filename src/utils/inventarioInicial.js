@@ -62,6 +62,16 @@ export function faltaEnSucursalInicial(inventario, sucursales) {
     return suya && !suya.lista ? 'La sucursal todavía no está lista para recibir existencia. Avisa a Soporte.' : null;
 }
 
+/** Quién aprueba, para decirlo antes de cerrar. La base lo exige (`inventario_inicial_aprobar`). */
+export const QUIEN_APRUEBA_INICIAL = 'Lo aprueba otra persona que no haya contado ni cerrado: Gerente General, Administrador, Talento Humano o Supervisor/a de Ventas.';
+
+/** Por qué no lo puede aprobar esta persona, en palabras; null si puede. */
+export function porQueNoAprueba({ puede, conteYo = false, cerreYo = false }) {
+    if (!puede) return QUIEN_APRUEBA_INICIAL;
+    if (!conteYo && !cerreYo) return null;
+    return `${conteYo ? 'Contaste en este inventario' : 'Lo cerraste tú'}. ${QUIEN_APRUEBA_INICIAL}`;
+}
+
 /** Las cuentas del inventario: productos distintos, unidades y faltantes. */
 export function resumenDeInventarioInicial(lineas) {
     const productos = new Set();

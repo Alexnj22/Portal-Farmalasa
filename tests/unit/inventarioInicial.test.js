@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo } from '@nucleo/utils/inventarioInicial';
+import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, QUIEN_APRUEBA_INICIAL, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -162,5 +162,20 @@ describe('textoDeHallazgo', () => {
     it('dice la presentación por su nombre, no «1x1»', () => {
         expect(textoDeHallazgo({ id_presentacion: 7, mensaje: '1x1: Preferente ($8.55) queda debajo del costo ($10.00).' }, pres, () => 'Caja')).toBe('Caja: Preferente ($8.55) queda debajo del costo ($10.00).');
         expect(textoDeHallazgo({ id_presentacion: 9, mensaje: 'Otro aviso.' }, pres, () => 'Caja')).toBe('Otro aviso.');
+    });
+});
+
+describe('la sucursal y quién aprueba', () => {
+    it('dice qué le falta a la sucursal', () => {
+        expect(faltaEnSucursalInicial({ branch_id: null }, [{ id: 1, lista: true }])).toMatch(/falta decir de qué sucursal/);
+        expect(faltaEnSucursalInicial({ branch_id: null }, [])).toMatch(/Ninguna sucursal/);
+        expect(faltaEnSucursalInicial({ branch_id: 1 }, [{ id: 1, lista: false }])).toMatch(/no está lista/);
+        expect(faltaEnSucursalInicial({ branch_id: '1' }, [{ id: 1, lista: true }])).toBeNull();
+    });
+    it('sólo aprueba quien puede, no contó y no cerró; y dice por qué', () => {
+        expect(porQueNoAprueba({ puede: true })).toBeNull();
+        expect(porQueNoAprueba({ puede: true, conteYo: true })).toMatch(/^Contaste en este inventario\. Lo aprueba otra persona/);
+        expect(porQueNoAprueba({ puede: true, cerreYo: true })).toMatch(/^Lo cerraste tú\. Lo aprueba otra persona/);
+        expect(porQueNoAprueba({ puede: false })).toBe(QUIEN_APRUEBA_INICIAL);
     });
 });

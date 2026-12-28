@@ -588,6 +588,24 @@
    "por": "manual",
    "manual": true
   },
+  "autorizar_ingreso_en_vacaciones": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "cancelar_ingreso_en_vacaciones": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "contar_ingreso_en_vacaciones": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "trg_contar_ingreso_en_vacaciones": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
   "autorizar_horas_extra": {
    "area": "nomina",
    "por": "código"

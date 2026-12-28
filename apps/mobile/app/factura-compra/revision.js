@@ -25,7 +25,7 @@ import { buscarCorreosDeCompras, classifyPurchaseDteReview, fetchPurchaseDteDocu
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { fechaNumerica, fechaTexto } from '@nucleo/utils/fecha';
+import { fechaNumerica, fechaTexto, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
@@ -39,7 +39,6 @@ import DetectarCodigo from '../../componentes/compras/DetectarCodigo';
 
 const TIPO = { get orphan_pdf() { return ['PDF sin JSON', MARCA.azulClaro]; }, invalidacion_pendiente: ['Invalidación pendiente', MARCA.violetaClaro], orphan_zip: ['ZIP sin abrir', MARCA.ambar] };
 const CLASIFICAR = [{ id: 'anulacion', label: 'Aviso de anulación. Marca la factura como invalidada' }, { id: 'otro', label: 'Otro archivo relacionado. Solo se vincula' }];
-const isoHaceDias = (d) => { const x = new Date(); x.setDate(x.getDate() - d); return x.toISOString().slice(0, 10); };
 
 function Accion({ texto, color = MARCA.azulClaro, onPress }) {
   return (
@@ -83,7 +82,8 @@ export default function RevisionDeFacturas() {
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
   useEffect(() => {
     if (!abierta || documentos.length) return;
-    Promise.resolve(fetchPurchaseDteDocuments(isoHaceDias(90), isoHaceDias(-1))).then(setDocumentos).catch((e) => fallo('No se pudieron traer las facturas', mensajeAmigable(e)));
+    // Hasta mañana: lo que llegó sin fecha se fecha con la hora universal, que de noche ya es otro día.
+    Promise.resolve(fetchPurchaseDteDocuments(sumarDias(hoySV(), -90), sumarDias(hoySV(), 1))).then(setDocumentos).catch((e) => fallo('No se pudieron traer las facturas', mensajeAmigable(e)));
   }, [abierta, documentos.length]);
 
   const visibles = useMemo(() => (busca.trim() ? (filas ?? []).filter((r) => tokenMatch(busca, r.from_email, r.subject, r.filename, r.reason)) : (filas ?? [])), [filas, busca]);

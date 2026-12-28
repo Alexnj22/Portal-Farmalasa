@@ -225,11 +225,15 @@ function FirmaDeAjuste({ rotulo, quien, persona, px = 20, clase = 'text-micro fo
     );
 }
 
+const SIN_HISTORICOS = [];
+// Distingue un histórico de una sucursal en el mismo selector.
+const CLAVE_HISTORICO = 'h:';
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 // Bloque 6.C (continuación): el estado/fetch de este componente vive en el
 // hook useMinMaxData (./tabminmax/useMinMaxData.js) — mismos nombres, misma
 // lógica, extracción mecánica. Este archivo queda solo con el JSX.
-export default function TabMinMax({ searchTerm = '', config, onConfigChange, onRecargarConfig, lockedErpId }) {
+export default function TabMinMax({ searchTerm = '', config, onConfigChange, onRecargarConfig, lockedErpId, historicos = SIN_HISTORICOS, onHistorico }) {
     const cycleDays = config?.cycle_days ?? 45;
 
     const { hasPermission, getScope } = useAuth();
@@ -557,8 +561,8 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                             <FilterBar.Section label="sucursal">
                                 <FilterBar.Sucursal
                                     value={String(selectedErp)}
-                                    onChange={v => { if (v) { setSelectedErp(Number(v)); setFilterAbc('all'); setFilterXyz('all'); setFilterAlert('all'); setSortBy('laboratorio'); setSortDir('asc'); setFilterDraft(false); setFilterHidden(false); } }}
-                                    options={erpOptions}
+                                    onChange={v => { if (String(v).startsWith(CLAVE_HISTORICO)) { onHistorico(v.slice(CLAVE_HISTORICO.length)); return; } if (v) { setSelectedErp(Number(v)); setFilterAbc('all'); setFilterXyz('all'); setFilterAlert('all'); setSortBy('laboratorio'); setSortDir('asc'); setFilterDraft(false); setFilterHidden(false); } }}
+                                    options={[...erpOptions, ...historicos.map(h => ({ value: CLAVE_HISTORICO + h.value, label: h.label }))]}
                                 />
                             </FilterBar.Section>
                         )}

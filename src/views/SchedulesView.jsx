@@ -4,6 +4,7 @@ import SegmentedControl from '../components/common/SegmentedControl';
 import { EmptyState } from '../components/common/StateViews';
 import Button from '../components/common/Button';
 import { AnimatePresence, m as motion } from 'framer-motion';
+import { hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { tokenMatch, normSearch } from '@nucleo/utils/searchUtils';
 import {
     CalendarDays, ChevronLeft, ArrowRight, Building2, BookOpen,
@@ -479,10 +480,7 @@ const SchedulesView = ({ openModal, setView }) => {
         const fetchSales = async () => {
             setIsLoadingSales(true);
             try {
-                const standardDaysBack = 90;
-                const today = new Date();
-                today.setDate(today.getDate() - standardDaysBack);
-                const dateStr = today.toISOString().split('T')[0];
+                const dateStr = sumarDias(hoySV(), -90);
 
                 const { data: rawSalesData, error } = await fetchBranchHourlySales(filterBranch, dateStr);
 

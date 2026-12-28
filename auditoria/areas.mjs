@@ -1185,7 +1185,7 @@ export const AREAS = [
                   'minmax_ver_costos', 'minmax_descargar'],
         rutas: ['/minmax'],
         archivos: [
-            'src/views/MinMaxView.jsx', 'src/views/productos/TabMinMax.jsx',
+            'src/views/MinMaxView.jsx', 'src/views/productos/TabMinMax.jsx', 'src/views/productos/MinMaxHistorico.jsx',
             // «Agotados»: lo que la sala no tiene y sí vende. Vive en esta área
             // y no en `inventario` por lo mismo que `inventory_daily` — lo que
             // mira es la entrada del cálculo, no la existencia de hoy.

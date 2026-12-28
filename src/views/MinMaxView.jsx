@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { useBusqueda } from '@nucleo/hooks/useBusqueda';
 import { BarChart2 } from 'lucide-react';
 import GlassViewLayout    from '../components/GlassViewLayout';
 import ViewTabBar         from '../components/common/ViewTabBar';
 import TabMinMax          from './productos/TabMinMax';
 import TabQuiebres        from './productos/TabQuiebres';
+import { SkeletonText }   from '../components/common/StateViews';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { useAuth }       from '@nucleo/context/AuthContext';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 import { fetchStockConfigFull, fetchErpSucursalIdForBranchLocked } from '@nucleo/data/stockParams';
+
+// La usan pocos cargos: baja sólo al elegir un histórico.
+const MinMaxHistorico = lazy(() => import('./productos/MinMaxHistorico'));
 
 // La pestaña «Red» se retiró el 2026-08-09 a pedido del usuario: «no se me es de
 // utilidad». Se fue entera —vista, permiso `minmax_tab_red` y el RPC
@@ -65,6 +70,9 @@ export default function MinMaxView() {
     const [lockedErpId,     setLockedErpId]     = useState(null);
 
 
+    const [elegido, setElegido] = useState('');
+    const { opciones, historica } = useHistoricos(elegido, getScope('minmax') === 'ALL');
+
     const loadConfig = useCallback(async () => {
         const { data, error } = await fetchStockConfigFull();
         if (error) console.error('MinMaxView: fetch stock_config failed:', error.message);
@@ -98,8 +106,15 @@ export default function MinMaxView() {
 
     return (
         <GlassViewLayout icon={BarChart2} title="Mín/Máx" filtersContent={filtersContent}>
-            {configLoaded && activeTab === 'sucursal' && (
+            {historica && activeTab === 'sucursal' && (
+                <Suspense fallback={<SkeletonText lines={6} />}>
+                    <MinMaxHistorico historico={historica} searchTerm={debouncedSearch} elegido={elegido} setElegido={setElegido} opciones={opciones} />
+                </Suspense>
+            )}
+            {!historica && configLoaded && activeTab === 'sucursal' && (
                 <TabMinMax
+                    historicos={opciones}
+                    onHistorico={setElegido}
                     searchTerm={debouncedSearch}
                     config={configFalla ? null : config}
                     onRecargarConfig={loadConfig}

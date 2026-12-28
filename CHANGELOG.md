@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.120 — Mín/Máx: histórico de sólo consulta
+
+- Mín/Máx puede mostrar el histórico de sólo consulta en tres listas: los que tenemos, los que no tenemos (con su costo, último proveedor y última compra) y los nuestros que conviene agregar. Con búsqueda y descarga. Lo ve sólo administración y no cambia el de ninguna sucursal.
+- Los últimos cálculos que tomaban la fecha con la hora universal ya usan la de El Salvador: el promedio de ventas de Horarios, el orden de los movimientos de caja y, en la app, las facturas de la revisión de compras.
+
+Gemelo: minmax — la app va después, en su propia entrega
+Gemelo: schedules — la app no hace ese cálculo
+Gemelo: facturas_compra — el portal elige el período a mano
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.119 — El marcador conserva sus marcas cuando alguien cierra sesión
 
 - Cerrar la sesión limpia las marcas que veía esa persona, pero no las del marcador abierto en otra pestaña: con ellas decide si toca entrada o salida.

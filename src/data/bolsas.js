@@ -5,7 +5,7 @@ import { signPhotosDeep, subirArchivo } from '../utils/storageFiles';
 import { encolarFoto, vaciarFotosEnEspera } from './fotosEnEspera';
 import { recordarIngresoEnEspera } from './ingresosEnEspera';
 import { repartoDeUnaSalida } from '../utils/repartoDeSalida';
-import { hoySV } from '../utils/fecha';
+import { hoySV, sumarDias } from '../utils/fecha';
 import { formatMoney } from '../utils/formatNumber';
 import { preguntarSiFueHoy } from '../utils/preguntaDiaDeCaja';
 import { anotar } from './audit';
@@ -616,7 +616,7 @@ export async function fetchTrasladosPorPagar() {
  */
 export async function fetchUsoDeTipos(sala) {
     if (!sala) return new Map();
-    const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const desde = sumarDias(hoySV(), -30);
     const { data, error } = await supabase.from('caja_movimientos_portal')
         .select('tipo_codigo')
         .eq('branch_id', Number(sala))

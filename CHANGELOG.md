@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.122 — App: Ventas con histórico de sólo consulta
+
+- En la app, Ventas también deja elegir el histórico de sólo consulta: facturas, vendedores y productos, con búsqueda y orden. Lo ve sólo administración.
+- Con el histórico elegido, la pantalla de siempre no se abre ni consulta nada.
+- En el portal y en la app, el resumen de ese histórico dice «—» mientras carga, en vez del número del período anterior.
+
+Gemelo: ventas — el portal ya lo tiene desde la v2.1670.110
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.121 — Datos anteriores: ligar productos con el catálogo
 
 - Página nueva para administración: confirma con qué producto del catálogo va cada uno del histórico, mira los que no están y corrige el Mín/Máx calculado.

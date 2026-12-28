@@ -54,7 +54,9 @@ export default function VentasHistoricas({ pestana, historico, searchTerm, filte
     const mes = mesEnCurso();
     const porDefecto = `${mes.fini}|${mes.ffin}`;
     const otroPeriodo = monthRange !== porDefecto;
-    const a = ahora.data, b = antes.data;
+    // Mientras llega lo del período nuevo no se muestra lo del anterior.
+    const a = ahora.cargando ? null : ahora.data;
+    const b = antes.cargando ? null : antes.data;
     const delta = (x, y) => (y > 0 ? variacionPorDia(x, diasDelRango(fini, ffin), y, diasDelRango(prevFini, prevFfin)) : null);
     const ticket = (r) => (r?.ventas > 0 ? r.total / r.ventas : 0);
     const Contenido = { ventas: ListaDeVentas, vendedores: Vendedores, productos: Productos }[pestana];
@@ -63,7 +65,7 @@ export default function VentasHistoricas({ pestana, historico, searchTerm, filte
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                 {verCards && (
-                    <CarrilCards className="flex-1" ariaLabel="Resumen de ventas" fallo={!!ahora.error}>
+                    <CarrilCards className="flex-1" ariaLabel="Resumen de ventas" fallo={!a}>
                         {[
                             { label: 'Facturas', value: formatQty(a?.ventas || 0), icon: FileText, iconBg: 'bg-chart-1/10', iconCls: 'text-chart-1-text', valueCls: 'text-chart-1-text', delta: a && b ? delta(a.ventas, b.ventas) : null },
                             { label: 'Total ventas', value: formatMoney(a?.total || 0), icon: TrendingUp, iconBg: 'bg-success/10', iconCls: 'text-success-text', valueCls: 'text-success-text', delta: a && b ? delta(a.total, b.total) : null },

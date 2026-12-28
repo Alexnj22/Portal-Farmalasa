@@ -1139,6 +1139,7 @@
         "apps/mobile/app/vendedor/[cod].js",
         "apps/mobile/app/venta/[id].js",
         "apps/mobile/app/ventas.js",
+        "apps/mobile/componentes/historico/**",
         "apps/mobile/componentes/ventas/**"
       ]
     },

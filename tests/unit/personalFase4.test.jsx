@@ -18,6 +18,8 @@ vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc: (...a) => rpc(...a) 
 const bajas = vi.fn(async () => []);
 vi.mock('@nucleo/data/employees', async (orig) => ({ ...(await orig()), fetchUltimasBajas: (...a) => bajas(...a) }));
 
+vi.mock('@nucleo/data/historico', () => ({ leerHistoricos: async () => ({ data: [], error: null }), leerVendedoresHistoricos: vi.fn() }));
+
 const practicantesData = { fetchPracticantes: vi.fn() };
 vi.mock('@nucleo/data/practicantes', () => ({
     upsertInstitucionCatalogEntry: vi.fn(() => Promise.resolve({})),

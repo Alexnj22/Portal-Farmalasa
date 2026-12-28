@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.130 — Prueba de Personal al día con el histórico
+
+- Sólo pruebas: la de Personal conoce la lectura del histórico. No cambia nada de lo que se ve.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.129 — App: histórico de sólo consulta y archivos que sí salen en Android
 
 - En la app, Ventas también deja elegir el histórico de sólo consulta: facturas, vendedores y productos, con búsqueda y orden. Lo ve sólo administración.

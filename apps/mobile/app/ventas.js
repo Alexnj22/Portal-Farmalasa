@@ -43,10 +43,12 @@ import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ordenDeSala } from '@nucleo/constants/erp';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import Vendedores from '../componentes/ventas/Vendedores';
+import Historico from '../componentes/ventas/Historico';
 import Productos, { ORDENES_DE_PRODUCTOS } from '../componentes/ventas/Productos';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
@@ -124,10 +126,14 @@ function Fila({ r, sala, vendedor, privado, canjeo }) {
   );
 }
 
+/**
+ * Lo que comparten las sucursales y el histórico: el período, la sucursal y la
+ * pestaña. Con un histórico elegido la pantalla de siempre ni se monta, así que
+ * ninguna de sus lecturas sale con ese número.
+ */
 export default function Ventas() {
-  const { user, getScope, hasPermission } = useAuth();
+  const { getScope, hasPermission } = useAuth();
   const sucursales = useStaffStore((s) => s.branches);
-  const empleados = useStaffStore((s) => s.employees);
   const todas = getScope?.('ventas') === 'ALL';
   const verCifras = hasPermission('ventas_ver_cards');
   // Las mismas pestañas que el portal, cada una con su permiso.
@@ -138,19 +144,39 @@ export default function Ventas() {
     verProductos && { id: 'productos', label: 'Productos' }].filter(Boolean);
   const [vistaElegida, setVista] = useState('facturas');
   const vista = vistas.some((v) => v.id === vistaElegida) ? vistaElegida : (vistas[0]?.id ?? 'facturas');
+  const [privado, setPrivado] = useState(false);
+  const [periodo, setPeriodo] = useState('mes');
+  const [rango, setRango] = useState(() => ({ desde: `${hoySV().slice(0, 7)}-01`, hasta: hoySV() }));
+  const [salaElegida, setSala] = useState('todas');
+  const [fini, ffin] = useMemo(() => rangoDe(periodo, hoySV(), rango), [periodo, rango]);
+  const rangoTexto = fini === ffin ? fechaTexto(fini, { weekday: 'long', day: 'numeric', month: 'long' })
+    : `${fechaTexto(fini, { day: 'numeric', month: 'short' })} – ${fechaTexto(ffin, { day: 'numeric', month: 'short' })}`;
+
+  const { opciones: historicos, historica } = useHistoricos(salaElegida, todas);
+  const salas = useMemo(() => [...(sucursales || [])].sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id)), [sucursales]);
+  const gruposComunes = [
+    { id: 'periodo', titulo: 'Período', activa: periodo, porDefecto: 'mes', onCambiar: setPeriodo, opciones: PERIODOS },
+    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: salaElegida, porDefecto: 'todas', onCambiar: setSala,
+      opciones: [{ id: 'todas', label: 'Todas' }, ...salas.map((b) => ({ id: String(b.id), label: b.name })), ...historicos.map((h) => ({ id: h.value, label: h.label }))] }] : []),
+  ];
+  const comun = { vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado };
+  return historica ? <Historico key={historica.id} historico={historica} {...comun} /> : <VentasDeSucursales salaElegida={salaElegida} {...comun} />;
+}
+
+function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado }) {
+  const { user, getScope } = useAuth();
+  const sucursales = useStaffStore((s) => s.branches);
+  const empleados = useStaffStore((s) => s.employees);
+  const todas = getScope?.('ventas') === 'ALL';
   const [ordenProductos, setOrdenProductos] = useState('neto');
   const [verOcultos, setVerOcultos] = useState('no');
   const [laboratorio, setLaboratorio] = useState('todos');
   const [labs, setLabs] = useState([]);
-  const [privado, setPrivado] = useState(false);
   const miSala = String(user?.branchId || '');
 
-  const [periodo, setPeriodo] = useState('mes');
-  const [rango, setRango] = useState(() => ({ desde: `${hoySV().slice(0, 7)}-01`, hasta: hoySV() }));
   const [orden, setOrden] = useState('fecha|desc');
   const [estadoPuntos, setEstadoPuntos] = useState('todos');
   const [sinProducto, setSinProducto] = useState(null);
-  const [salaElegida, setSala] = useState('todas');
   const [mostrar, setMostrar] = useState('todas');
   const [texto, setTexto] = useState('');
   const busqueda = useTextoRebotado(texto, 350).trim();
@@ -168,7 +194,6 @@ export default function Ventas() {
   const [sinPuntos, setSinPuntos] = useState(false);
   const pedido = useRef(0);
 
-  const [fini, ffin] = useMemo(() => rangoDe(periodo, hoySV(), rango), [periodo, rango]);
   const [sortCol, sortDir] = orden.split('|');
   const filtroPuntos = estadoPuntos === 'todos' ? '' : estadoPuntos;
   const canjeo = mostrar === 'canjeo';
@@ -284,11 +309,8 @@ export default function Ventas() {
     setRecargando(false);
   };
 
-  const salas = useMemo(() => [...(sucursales || [])].sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id)), [sucursales]);
   const grupos = [
-    { id: 'periodo', titulo: 'Período', activa: periodo, porDefecto: 'mes', onCambiar: setPeriodo, opciones: PERIODOS },
-    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: salaElegida, porDefecto: 'todas', onCambiar: setSala,
-      opciones: [{ id: 'todas', label: 'Todas' }, ...salas.map((b) => ({ id: String(b.id), label: b.name }))] }] : []),
+    ...gruposComunes,
     ...(vista === 'facturas' ? [{ id: 'mostrar', titulo: 'Mostrar', activa: buscando && mostrar === 'canjeo' ? 'todas' : mostrar, porDefecto: 'todas', onCambiar: setMostrar,
       opciones: [{ id: 'todas', label: 'Todas las ventas' }, { id: 'receta', label: 'Con receta médica' }, { id: 'anuladas', label: 'Sólo anuladas' }, { id: 'canjeo', label: 'Canjeó puntos' }] },
     // El estado de los puntos va por la lista paginada (como el portal): con búsqueda o receta no aplica.
@@ -306,8 +328,6 @@ export default function Ventas() {
   const dias = diasDelRango(fini, ffin);
   const ticket = c && c.validas ? c.total / c.validas : 0;
   const ticketPrevio = c?.previo && c.previo.validas ? c.previo.total / c.previo.validas : 0;
-  const rangoTexto = fini === ffin ? fechaTexto(fini, { weekday: 'long', day: 'numeric', month: 'long' })
-    : `${fechaTexto(fini, { day: 'numeric', month: 'short' })} – ${fechaTexto(ffin, { day: 'numeric', month: 'short' })}`;
 
   const alFinal = useMasAlFinal(() => setPagina((p) => p + 1), !cargando && datos.hayMas);
 

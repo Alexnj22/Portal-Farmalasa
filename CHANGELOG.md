@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.8 — Mín/Máx en la app: la pastilla dice cuántos días de datos hay
+
+- En Mín/Máx de la app, la pastilla decía «d datos», sin el número. Ahora dice los días, y «Poca venta» cuando no se sabe cuántos son.
+
+Gemelo: minmax — el portal ya muestra los días y no pinta la pastilla cuando faltan
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.7 — Mis documentos: detalles de la revisión de diseño
 
 - En «Mis documentos», cada solicitud dice qué días, con quién o cuánto, igual en el portal y en la app. La pestaña «Mis solicitudes» muestra cuántas esperan tu respuesta. Un cambio de turno en un día sin horario publicado se frena al pedirlo. En la app, las vacaciones dicen desde cuándo es el próximo período y el rechazo se confirma al primer toque.

@@ -102,7 +102,7 @@ function Fila({ r, esBodega, onAbrir, onMantener }) {
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
               {ajuste ? <Pildora texto={r._manual_motivo ? `${ETIQUETA_AJUSTE[ajuste]} · ${MOTIVO_AJUSTE[r._manual_motivo]?.label ?? r._manual_motivo}` : ETIQUETA_AJUSTE[ajuste]} color={COLOR_AJUSTE[ajuste]} /> : null}
               {regla ? <Pildora texto="Regla de despacho" color={MARCA.ambar} /> : null}
-              {r.draft_status === 'sparse_data' ? <Pildora texto={`${r.draft_data_days ?? ''}d datos`} color={MARCA.ambar} /> : null}
+              {r.draft_status === 'sparse_data' ? <Pildora texto={r.draft_data_days != null ? `${r.draft_data_days} ${r.draft_data_days === 1 ? 'día' : 'días'} de datos` : 'Poca venta'} color={MARCA.ambar} /> : null}
             </View>
           ) : null}
         </View>

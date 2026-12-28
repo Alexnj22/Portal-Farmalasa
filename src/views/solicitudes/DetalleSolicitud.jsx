@@ -25,6 +25,7 @@ import HorariosDelCambio from './HorariosDelCambio';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ajusteSinCambio, fmtUltimaVenta } from '@nucleo/utils/minmaxSolicitud';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { lotesPorRenglon } from '@nucleo/utils/trasladoTexto';
 import LotesConFuente from '../../components/common/LotesConFuente';
 import { fetchContextoDeSolicitudMinMax } from '@nucleo/data/minmaxRequests';
@@ -818,7 +819,7 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                     </div>
                 )}
                 {meta.docUrl ? (
-                    <a href={meta.docUrl} target="_blank" rel="noreferrer"
+                    <a href={meta.docUrl} onClick={(e) => { e.preventDefault(); openStoredFile(meta.docUrl); }}
                         className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-surface-card-hover border border-border-card text-label font-bold text-content-2 hover:text-brand-text transition-all">
                         <FileImage size={12} strokeWidth={2} />{meta.docName || 'Ver certificado adjunto'}
                     </a>

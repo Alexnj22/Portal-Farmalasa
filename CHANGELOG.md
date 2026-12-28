@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.2 — La boleta de una incapacidad se puede abrir desde la solicitud
+
+- Solicitudes: la boleta adjunta a una incapacidad ya se abre en la computadora. El enlace iba al archivo privado sin permiso y daba error.
+
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
+Gemelo: traslados — el archivo es compartido; los traslados no cambian
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.1 — Mín/Máx en la app: menos avisos repetidos
 
 - En la app, al revisar una sucursal que no recibe pedidos, cada producto ya no repite «Sin existencia» ni «borrador sin cambio». Al descartar un borrador se avisa que no se puede recuperar.
@@ -56,7 +65,7 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 - Al aprobar un anticipo, el detalle recuerda en una línea que falta anotarlo en la planilla. Está en el portal y en la app.
 
-Gemelo: requests — la app lo muestra en el detalle de sus avisos (DetalleDeAviso)
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 
 Gemelo: notificaciones — en el portal la línea va en el detalle de Solicitudes
 
@@ -207,7 +216,7 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 - Nadie ve el botón para decidir su propia solicitud cuando la tiene que decidir otra persona.
 - Los minutos del almuerzo ya no se parten en dos líneas.
 
-Gemelo: requests — el portal ya lo hacía bien y el detalle de la app se iguala
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: notificaciones — el portal cambia igual en la pieza compartida de los avisos
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
@@ -784,7 +793,7 @@ Si falla la descarga de una parte del portal, la pantalla lo dice y deja volver 
 - El ticket de un documento de la distribuidora avisa si no se pudo armar.
 
 Gemelo: schedules — la app ya trae todo instalado y no descarga pantallas por partes.
-Gemelo: requests — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: payroll — la app ya trae todo instalado y no descarga pantallas por partes.
 Gemelo: vacation_plan — la app ya trae todo instalado y no descarga pantallas por partes.
 Gemelo: distribucion — la app ya trae todo instalado y no descarga pantallas por partes.
@@ -852,7 +861,7 @@ El portal abre más liviano: baja 282 kB en vez de 313 al entrar. Lo que sirve p
 - La suite de GitHub comprueba que la app del personal se puede empaquetar para iPhone y Android.
 
 Gemelo: announcements — el borrador, el lugar del mensaje y la descarga por partes son del portal en computadora.
-Gemelo: requests — la app ya avisa cuando no se pudo subir el documento; aquí se quedaba cargando.
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: schedules — sólo cambia el texto del error al archivar un turno.
 Gemelo: staff_list — sólo cambia el texto del error al subir una hoja o guardar el contacto.
 Gemelo: branches — sólo cambia el texto del error de dispositivos.
@@ -918,7 +927,7 @@ Gemelo: traslados — sólo textos y colores de la app
 Gemelo: facturas_compra — sólo textos y colores de la app
 Gemelo: gestion_stock — sólo textos y colores de la app
 Gemelo: notificaciones — sólo textos y colores de la app
-Gemelo: requests — sólo textos y colores de la app
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: pedidos — sólo textos y colores de la app
 Gemelo: productos — sólo textos y colores de la app
 Gemelo: distribucion — sólo textos y colores de la app
@@ -946,7 +955,7 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 Gemelo: time_audit — sólo visual
 Gemelo: overview — sólo visual
-Gemelo: requests — sólo visual
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: reservas — sólo visual
 Gemelo: cargar_compra — el campo que no se bloqueaba es del portal
 Gemelo: traslados — el campo que no se bloqueaba es del portal
@@ -1797,7 +1806,7 @@ Antes de publicar: la migración `fiestas_patronales_por_sucursal`. El cálculo 
 
 Gemelo: staff_list — mismo cambio del portal en src/components/forms/FormNovedad.jsx, en este commit
 Gemelo: vacation_plan — la app no marca los asuetos al elegir las fechas
-Gemelo: requests — la app no marca los asuetos al elegir las fechas
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1669.1 — El horario de apertura sale de los turnos publicados
@@ -2076,7 +2085,7 @@ Gemelo: corte_z — la app ya mostraba sólo el error, sin cifras
 Gemelo: resumen_fiscal — la app ya mostraba sólo el error, sin cifras
 Gemelo: cumplimiento — la app ya calla la lista vacía si hubo error
 Gemelo: overview — son los diálogos y widgets de la web; el Inicio de la app no cambia
-Gemelo: requests — son los diálogos de la web; la app los resuelve en otras pantallas
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: productos — la app ya dice «No se pudo cargar» con las cifras en «—»
 Gemelo: proveedores — la app ya calla la lista vacía si hubo error
 Gemelo: branches — sólo el margen del teléfono
@@ -2953,7 +2962,7 @@ Segunda vuelta del paquete de caja, con lo que encontró Revisión. Sin desplega
 - Lo que ya entró a la caja contesta «ya estaba», aunque sea de otro día.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-Gemelo: requests — la app usa el mismo rechazo del núcleo
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 
 ## v2.1666.39 — Reservas: el traslado de un 2x1 se cuenta en unidades
 
@@ -5749,7 +5758,7 @@ Bodega le devuelve producto al proveedor y la nota de crédito llega hasta dos m
 - Migraciones `20261211151217_compra_entrega_proveedor` y `20261211151340_compra_entrega_proveedor_en_la_nota`; `cargar-compra-erp` desplegada.
 
 Gemelo: overview — el formulario de ajuste del inicio es el mismo que el de Solicitudes; en la app vive en `nueva/ajuste` (módulo requests)
-Gemelo: requests — en `apps/mobile/app/nueva/ajuste.js`
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Gemelo: cargar_compra — en `apps/mobile/componentes/compras/PestanasDeCarga.js`
 Novedades: no — `gate:novedades --valorar` dio 0 de 4; lo usa sólo Bodega y se le avisa directo.
 
@@ -6698,7 +6707,7 @@ apruébalo si llegó». Pasó en 460 avisos.
   (caja y salida de bolsa) y en la app (meter y sacar dinero).
 
 Gemelo: cortes_caja — en apps/mobile/app/meter-dinero.js y sacar-dinero.js
-Gemelo: requests — en apps/mobile/componentes/solicitudes/ExtrasDelDetalle.js
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
 Novedades: no — lo decidió el usuario (2026-12-05)
 
 ## v2.1624.14 — Cargar compra: el costo de cada producto dice cuántos trae el pack

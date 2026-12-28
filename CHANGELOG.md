@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.128 — El aviso del marcador se lee completo
+
+- Marcador y kiosco de caja: al marcar, un aviso largo se lee en varios renglones. Antes salía en uno solo y se cortaba en el borde, como el de «Tu horario de hoy no se guardó» y el de marcar sin conexión.
+- El nombre de quien marca sale entero debajo de la foto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.127 — En la app, cada solicitud se decide con el permiso de su tipo
 
 - App: «Aprobar» y «Rechazar» salen según el permiso del tipo de solicitud, igual que en el portal. En vacaciones, permisos, incapacidades, anticipos, constancias, horas extra y cambios de turno no salían.

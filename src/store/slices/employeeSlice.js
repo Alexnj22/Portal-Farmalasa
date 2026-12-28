@@ -13,16 +13,15 @@ import {
 import { insertEmployeeBranches, deleteEmployeeBranches, updateEmployeeEventMetadata } from '../../data/system';
 import { usuarioDesdeNombre } from '../../utils/nameUtils';
 import { aplicarPendientes } from '../../data/documentosCompartidos';
-import { guardarDiaDeHorario } from '../../data/schedules';
+import { autorizarIngresoEnVacaciones } from '../../data/schedules';
 import { TERMINATION_REASONS, SIN_ASIGNAR } from '../../data/constants';
-import { claveDeDia } from '../../utils/scheduleHelpers';
 import { emitir } from '@plataforma/eventos';
 import { comprimirFotoDeEmpleado } from '@plataforma/imagenes';
-import { hoySV, lunesDe } from '../../utils/fecha';
+import { hoySV } from '../../utils/fecha';
 import { mensajeAmigable } from '../../utils/errorMessages';
 import { revisarNup } from '../../utils/nupAfp';
 import { contratoConPlazo } from '../../utils/contrato';
-import { contratoVencido, diasSinContrato, faltaParaIngreso, vacacionEnCurso } from '../../utils/reingresoYRecontratacion';
+import { contratoVencido, diasSinContrato, diaDelIngreso, faltaParaIngreso, vacacionEnCurso } from '../../utils/reingresoYRecontratacion';
 import { assertHeadcountAvailable } from '../cupoDelCargo';
 import { createEmployeeArranque } from './employeeArranque';
 
@@ -1734,80 +1733,36 @@ export const createEmployeeSlice = (set, get) => ({
         return true;
     },
 
-    vacationRecallEmployee: async (id, recallData) => {
+    // `f`: el formulario (`recall_*`). La base suma las horas, cambia el horario
+    // de ese día y lo deja en el historial, todo o nada.
+    vacationRecallEmployee: async (id, f) => {
         const emp = get().employees.find(e => String(e.id) === String(id));
         if (!emp) throw new Error("Empleado no encontrado");
-
-        const { date, shift_id, reason, approved_by } = recallData;
-        const falta = faltaParaIngreso({ recall_date: date, recall_shift_id: shift_id, recall_reason: reason }, vacacionEnCurso(emp, hoySV()));
+        const falta = faltaParaIngreso(f, vacacionEnCurso(emp, hoySV()));
         if (falta) throw Object.assign(new Error(falta), { userFacing: true });
 
-        // 1. Reactivar ese día en employee_rosters (quitar LIBRE, asignar turno)
-        const weekStart = lunesDe(date);
-        // Domingo = "0" (ver `claveDeDia`). Con 7 el día reactivado quedaba en
-        // una clave que ni la pantalla de horarios ni la planilla leen.
-        const dayId   = claveDeDia(new Date(date + 'T00:00:00'));
-
-        const { error: rosterErr } = await guardarDiaDeHorario(
-            id, weekStart, dayId, { shiftId: shift_id, note: 'Ingreso en vacaciones' });
-        if (rosterErr) throw rosterErr;
-
-        // 2. Calcular horas del turno para sumar a hours_owed
-        const shifts = get().shifts || [];
-        const shift = shifts.find(s => String(s.id) === String(shift_id));
-        let hoursWorked = 0;
-        if (shift?.start && shift?.end) {
-            const [sh, sm] = shift.start.split(':').map(Number);
-            const [eh, em] = shift.end.split(':').map(Number);
-            let mins = (eh * 60 + em) - (sh * 60 + sm);
-            if (mins < 0) mins += 24 * 60;
-            hoursWorked = Math.round((mins / 60) * 10) / 10;
-        }
-
-        // 3. Incrementar hours_owed en employees
-        const currentOwed = parseFloat(emp.hours_owed || 0);
-        const newOwed = currentOwed + hoursWorked;
-        // Los dos con su `error` (auditoría 2026-10-21): antes, si el update
-        // fallaba (RLS, red), la pantalla mostraba las horas debidas y al
-        // recargar volvían a 0 — la persona perdía el día trabajado.
-        const { error: owedErr } = await updateEmployeeRow(id, { hours_owed: newOwed });
-        if (owedErr) throw owedErr;
-
-        // 4. Registrar en employee_events
-        const { error: eventErr } = await insertEmployeeEventRaw({
-            employee_id: id,
-            type: 'VACATION_RECALL',
-            date,
-            note: reason || 'Ingreso durante período de vacaciones',
-            metadata: {
-                shift_id,
-                hours_worked: hoursWorked,
-                hours_owed_total: newOwed,
-                approved_by,
-                reason,
-            }
-        });
-        if (eventErr) throw eventErr;
+        const { data, error } = await autorizarIngresoEnVacaciones(id, f.recall_date, diaDelIngreso(f), f.recall_reason.trim());
+        if (error) throw error;
 
         await get().appendAuditLog('INGRESO_EN_VACACIONES', id, {
             timeline_title: `Ingreso en Vacaciones: ${emp.name}`,
             dimension: 'HR',
             branch_id: emp.branchId,
-            new_value: `${hoursWorked}h — Horas debidas acumuladas: ${newOwed}h`,
-            notas: reason
+            new_value: `${data.horas}h — Horas debidas acumuladas: ${data.total}h`,
+            notas: f.recall_reason.trim()
         });
-
+        await get().traerEventoAlHistorial(id, data.evento);
         emitir('force-history-refresh');
 
         set((state) => {
             const next = state.employees.map(e =>
-                String(e.id) !== String(id) ? e : { ...e, hours_owed: newOwed }
+                String(e.id) !== String(id) ? e : { ...e, hours_owed: data.total }
             );
             persistEmployees(next);
             return { employees: next };
         });
 
-        return { hoursWorked, newOwed };
+        return { horas: data.horas, total: data.total, publicada: data.publicada };
     },
 
     // 🚨 SOFT DELETE: delega en registerEmployeeEvent(TERMINATION) para que exista

@@ -8,6 +8,7 @@ import {
 import { mensajeAmigable } from '../../utils/errorMessages';
 import {
     fetchHorariosDeLaSemana, guardarDiaDeHorario as guardarDiaRpc, publicarHorariosDeSala as publicarHorariosRpc,
+    cancelarIngresoEnVacaciones,
 } from '../../data/schedules';
 import {
     fetchOverlappingEvents, insertEmployeeEvent, fetchEmployeeEventForCancel, fetchEmployeeEventMetadata,
@@ -425,6 +426,24 @@ export const createSystemSlice = (set, get) => ({
         try {
             const { data: existing, error: fetchErr } = await fetchEmployeeEventForCancel(eventId);
             if (fetchErr) throw fetchErr;
+
+            // Un ingreso en vacaciones sumó horas y cambió el horario: lo deshace la base.
+            if (existing.type === 'VACATION_RECALL') {
+                const { data: r, error } = await cancelarIngresoEnVacaciones(eventId, reason);
+                if (error) throw error;
+                await get().appendAuditLog('ACCION_RRHH_CANCELADA', existing.employee_id, {
+                    timeline_title: 'Evento RRHH cancelado: VACATION RECALL',
+                    dimension: 'HR',
+                    branch_id: get().employees.find(e => String(e.id) === String(existing.employee_id))?.branchId,
+                    old_value: existing.type,
+                    new_value: reason,
+                    details: { eventId, horas_debidas: r?.total, dia_devuelto: r?.dia_devuelto },
+                });
+                set((state) => ({ employees: state.employees.map(e =>
+                    String(e.id) !== String(existing.employee_id) ? e : { ...e, hours_owed: r?.total }) }));
+                await get().traerEventoAlHistorial(existing.employee_id, eventId);
+                return r;
+            }
 
             const currentMeta = typeof existing.metadata === 'string'
                 ? JSON.parse(existing.metadata)

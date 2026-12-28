@@ -25,7 +25,7 @@ import { EVENT_TYPES } from '@nucleo/data/constants';
 import { fetchEmployeeTimeline } from '@nucleo/data/employees';
 import { fetchEmployeeApprovalRequestsDetail } from '@nucleo/data/requests';
 import { REQUEST_STATUS, rotuloDeSolicitud } from '@nucleo/store/slices/requestsSlice';
-import { ausenciasFiltradas, diasDeAusencia, diasDeSeguro, eventoVigente, historialDeFicha, varianteDeEvento } from '@nucleo/utils/historialDeFicha';
+import { ausenciasFiltradas, diasDeAusencia, diasDeSeguro, eventoCorregible, eventoVigente, historialDeFicha, textoDeCancelado, varianteDeEvento } from '@nucleo/utils/historialDeFicha';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -99,8 +99,10 @@ function Evento({ ev, emp, puedeEditar, onCambio }) {
     { text: 'Cancelar el evento', style: 'destructive', onPress: async (motivo) => {
       if (!motivo?.trim()) { fallo('Falta el motivo', 'Escribe por qué se cancela.'); return; }
       trabajando('Cancelando…');
-      const ok = await Promise.resolve(anular(ev.eventoId, motivo.trim())).catch(() => false);
-      if (ok) { listo('Evento cancelado', EVENT_TYPES[ev.type]?.label || 'Movimiento'); onCambio(); } else fallo('No se canceló', 'Intenta de nuevo.');
+      try {
+        const r = await anular(ev.eventoId, motivo.trim());
+        listo('Evento cancelado', textoDeCancelado(r)); onCambio();
+      } catch (e) { fallo('No se canceló', mensajeAmigable(e, 'Intenta de nuevo.')); }
     } },
   ], 'plain-text');
 
@@ -127,7 +129,7 @@ function Evento({ ev, emp, puedeEditar, onCambio }) {
                 : puedeEditar && m.status !== 'CANCELLED' ? <Enlace texto="Adjuntar respaldo" color={MARCA.violetaClaro} onPress={adjuntar} /> : null}
               {puedeEditar && descuento === null ? <Enlace texto="Con descuento" color={MARCA.rojo} onPress={() => decidir(true)} /> : null}
               {puedeEditar && descuento === null ? <Enlace texto="Sin descuento" color={MARCA.verde} onPress={() => decidir(false)} /> : null}
-              {puedeEditar && vigente ? <Enlace texto="Corregir" onPress={() => router.push({ pathname: '/empleado/accion', params: { id: String(emp.id), evento: String(ev.eventoId) } })} /> : null}
+              {puedeEditar && eventoCorregible(ev) ? <Enlace texto="Corregir" onPress={() => router.push({ pathname: '/empleado/accion', params: { id: String(emp.id), evento: String(ev.eventoId) } })} /> : null}
               {puedeEditar && vigente ? <Enlace texto="Cancelar" color={MARCA.rojo} onPress={cancelar} /> : null}
             </View>
           ) : null}

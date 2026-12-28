@@ -181,7 +181,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
       if (pregunta) deOtras.push({ linea: l, pregunta });
     }
     if (mismas.length) {
-      Alert.alert('Ya contaste este lote', `Acabas de guardar ${textoDeLoContado(mismas)} con el mismo lote y vencimiento. ¿Lo sumas?`, [
+      Alert.alert('Ya contaste este lote', `Ya guardaste este lote con el mismo vencimiento. ¿Sumas ${textoDeLoContado(mismas)} más?`, [
         { text: 'Revisar', style: 'cancel' },
         { text: 'Sí, sumar', onPress: () => preguntarOtras(lineas, deOtras, seguir) },
       ]);

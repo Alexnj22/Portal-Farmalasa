@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.5 — App: inventario inicial, el aviso de lote repetido dice lo que se va a sumar
+
+- Al contar otra vez el mismo lote, el aviso dice cuánto se va a sumar, y no lo da por guardado.
+
+Gemelo: inventario_inicial — la página de la computadora va después, en otra versión
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.4 — App: inventario inicial, varias presentaciones y lotes sin volver a escanear
 
 - Al contar un producto con varias presentaciones, cada una tiene su casilla: se escriben todas juntas y se ve el total en unidades.

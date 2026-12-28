@@ -24,6 +24,8 @@ import {
 } from '@nucleo/utils/solicitudPersonal';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
+import { textoDelDia } from '@nucleo/utils/cambioDeTurno';
+import { useTurnosDelCambio } from '@nucleo/hooks/useCambioDeTurno';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
@@ -119,6 +121,9 @@ export default function NuevaPersonal() {
     });
     return () => { vivo = false; };
   }, [tipo, payload.targetEmployeeId, payload.date]);
+
+  const turnos = useStaffStore((s) => s.shifts);
+  const delCambio = useTurnosDelCambio({ empleadoId, companeroId: tipo === 'SHIFT_CHANGE' ? payload.targetEmployeeId : null, fecha: payload.date, turnos });
 
   const motivo = motivoParaNoEnviar({ empleadoId, tipo, payload, nota, antiguedad, vacacionAprobada, incapacidades, companeroOcupado });
 
@@ -240,6 +245,13 @@ export default function NuevaPersonal() {
                 onCambiar={(v) => set('targetEmployeeId', v)} />
               {companeroSinLeer ? <Aviso tono="cuidado" texto="No se pudo revisar si esa persona está libre ese día. Confírmalo antes de enviar." /> : null}
               {companeroOcupado ? <Aviso tono="freno" texto={`Está ${companeroOcupado.motivo} ese día.`} /> : null}
+              {!companeroOcupado && delCambio.sinLeer ? <Aviso tono="cuidado" texto="No se pudieron ver los turnos de ese día." /> : null}
+              {!companeroOcupado && delCambio.data ? (
+                <>
+                  <Dato rotulo="Turno ese día" valor={textoDelDia(delCambio.data.propio)} />
+                  <Dato rotulo="Turno de la otra persona" valor={textoDelDia(delCambio.data.companero)} />
+                </>
+              ) : null}
             </Seccion>
           ) : null}
 

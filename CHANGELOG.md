@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.124 — Aprobar un cambio de turno cambia los dos horarios
+
+- Al pedirlo se ven los turnos de los dos en la semana elegida, y no deja elegir un día que ya pasó. Antes de aprobar se ve cómo queda el día de cada uno, o por qué no se puede. También avisa si falta que la otra persona acepte o si alguien se queda sin día de descanso esa semana.
+
+Gemelo: notificaciones — el portal lo muestra en Solicitudes
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.123 — El marcador avisa si no guardó el horario declarado
 
 - Al marcar en un día libre y declarar las horas, si el horario no se guarda el marcador lo dice. La entrada queda marcada igual.

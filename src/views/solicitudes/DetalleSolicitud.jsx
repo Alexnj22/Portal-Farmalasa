@@ -18,6 +18,7 @@ import { CaraPersona, ChipPersona, BloquePersonas } from './PersonasSolicitud';
 import LaVenta from './VentaDeSolicitud';
 import PuntosDelCambio from './PuntosDelCambio';
 import FaltaAntesDeAprobar from './FaltaAntesDeAprobar';
+import HorariosDelCambio from './HorariosDelCambio';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ajusteSinCambio, fmtUltimaVenta } from '@nucleo/utils/minmaxSolicitud';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -786,18 +787,7 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                         </div>
                     </div>
                 )}
-                {(meta.myShift || meta.targetShift) && (
-                    <div className="grid grid-cols-2 gap-2">
-                        <Caja>
-                            <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-0.5 truncate" title={req.employee?.name}>{shortEmployeeName(req.employee)}</p>
-                            <p className="text-label font-black text-content-2">{meta.myShift || '—'}</p>
-                        </Caja>
-                        <div className="bg-chart-3/10 border border-chart-3/30 rounded-2xl p-2.5">
-                            <p className="text-micro font-black text-chart-3-text uppercase tracking-widest mb-0.5 truncate" title={meta.targetEmployeeName}>{shortEmployeeName(meta.targetEmployeeName)}</p>
-                            <p className="text-label font-black text-content-2">{meta.targetShift || '—'}</p>
-                        </div>
-                    </div>
-                )}
+                <HorariosDelCambio req={req} meta={meta} />
             </div>
         );
     }

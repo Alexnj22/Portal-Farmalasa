@@ -11,7 +11,7 @@ beforeEach(() => rpc.mockReset());
 describe('la sucursal del inventario inicial', () => {
     it('dice qué falta para aprobar', () => {
         expect(faltaEnSucursalInicial({ branch_id: null }, null)).toMatch(/de qué sucursal/);
-        expect(faltaEnSucursalInicial({ branch_id: null }, [])).toMatch(/Ninguna sucursal lo puede recibir/);
+        expect(faltaEnSucursalInicial({ branch_id: null }, [])).toMatch(/Todas las sucursales ya tienen su inventario/);
         expect(faltaEnSucursalInicial({ branch_id: 9 }, [{ id: 9, lista: false }])).toMatch(/no está lista/);
         expect(faltaEnSucursalInicial({ branch_id: 9 }, [{ id: 9, lista: true }])).toBeNull();
         // Sin poder leer la lista no se inventa un freno: la base decide.

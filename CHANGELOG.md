@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.8 — Inventario inicial: detalles de la página y de la app
+
+- En la app, la sucursal, cerrar y aprobar van arriba en «Revisar», y al abrir otro el título lo dice.
+- En la computadora, los botones van a la derecha, «Aprobado» sale una sola vez y el teclado sigue donde estaba.
+- Si no quedan sucursales para elegir, lo dice.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.7 — Mis documentos: detalles de la revisión de diseño
 
 - En «Mis documentos», cada solicitud dice qué días, con quién o cuánto, igual en el portal y en la app. La pestaña «Mis solicitudes» muestra cuántas esperan tu respuesta. Un cambio de turno en un día sin horario publicado se frena al pedirlo. En la app, las vacaciones dicen desde cuándo es el próximo período y el rechazo se confirma al primer toque.

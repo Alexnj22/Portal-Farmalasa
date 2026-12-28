@@ -345,8 +345,9 @@ export default function InventarioInicial() {
   else if (!permisos) cuerpo = <Cargando />;
   else if (!inventario || otro) {
     cuerpo = permisos.puede_resolver ? (
-      <Seccion titulo="Abrir un inventario" pie="Ponle un nombre que lo distinga. Después agregas a quienes van a contar.">
+      <Seccion titulo={otro ? 'Abrir otro inventario' : 'Abrir un inventario'} pie="Ponle un nombre que lo distinga. Después agregas a quienes van a contar.">
         <Campo multiline={false} value={nombreNuevo} onChangeText={setNombreNuevo} placeholder="Nombre del inventario" maxLength={80} />
+        {deEste && !sucursalesDeEste?.length ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>La sucursal se pone después, en «Revisar».</Text> : null}
         {sucursalesDeEste?.length ? <CampoDeEleccion texto={nombreDeSucursal(sucursalNueva)} vacio="¿De qué sucursal es? (se puede poner después)" onPress={() => setEligiendoSucursal(true)} /> : null}
         <BotonGrande texto="Abrir" deshabilitado={!nombreNuevo.trim()} onPress={abrir} />
         {otro ? <BotonGrande texto="Cancelar" borde onPress={() => { setOtro(false); setNombreNuevo(''); setSucursalNueva(null); }} /> : null}
@@ -358,11 +359,7 @@ export default function InventarioInicial() {
   else if (seccion === 'contado') {
     cuerpo = (
       <View style={{ gap: 14 }}>
-        {lineas == null ? (error ? <Aviso tono="freno" texto={error} /> : <Cargando />) : (
-          <LoContado inventarioId={id} lineas={lineas} nuevos={nuevos} cola={cola} permisos={permisos} userId={user?.id} abierto={abierto}
-            onRecargar={cargarLineas}
-            onRecontar={recontar} />
-        )}
+        {/* Arriba: con muchos productos quedaba al final de la lista. */}
         {eligeSucursal ? (
           <Seccion titulo="Sucursal" pie={deEste?.error && !sucursalesDeEste ? undefined : faltaSucursal ?? undefined}>
             {inventario.branch_id || sucursalesDeEste?.length
@@ -385,6 +382,11 @@ export default function InventarioInicial() {
           : <BotonGrande texto="Aprobar inventario" deshabilitado={cola.length > 0 || !!resumen.pendientes || !!faltaSucursal} onPress={aprobar} />) : null}
         {inventario.estado === 'APROBADO' ? <Aviso texto="Este inventario ya está aprobado. La existencia entra cuando se autoriza en Conteos." /> : null}
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' ? <BotonGrande texto="Abrir de nuevo" borde onPress={reabrir} /> : null}
+        {lineas == null ? (error ? <Aviso tono="freno" texto={error} /> : <Cargando />) : (
+          <LoContado inventarioId={id} lineas={lineas} nuevos={nuevos} cola={cola} permisos={permisos} userId={user?.id} abierto={abierto}
+            onRecargar={cargarLineas}
+            onRecontar={recontar} />
+        )}
       </View>
     );
   } else {

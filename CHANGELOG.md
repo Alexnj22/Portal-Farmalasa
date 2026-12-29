@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.17 — App: quien recibe un cambio de turno lo encuentra en Solicitudes
+
+- El inicio avisaba «Solicitudes por decidir», pero al tocarlo la lista no traía el cambio de turno que un compañero pidió. Ahora sale con «Te toca decidir», también para quien no ve las solicitudes de los demás.
+- Android: al rechazar una solicitud, el teclado ya no tapa el motivo ni «Confirmar rechazo».
+
+Gemelo: requests — el portal no tiene ese contador; ahí el cambio se contesta en Mis documentos
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.16 — Inventario inicial: la carga sigue sola
 
 - Después de cargar el primer producto se compara con la caja. Si quedó igual, sigue con los demás; si no, se detiene y avisa.

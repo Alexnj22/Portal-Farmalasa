@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
+import { useMotivoSobreTeclado } from '../../componentes/useMotivoSobreTeclado';
 import Refrescar from '../../componentes/Refrescar';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -89,6 +90,7 @@ export default function Solicitud() {
   const [recargando, setRecargando] = useState(false);
   const [rechazando, setRechazando] = useState(false);
   const [nota, setNota] = useState('');
+  const alMotivo = useMotivoSobreTeclado();
   const [sePuede, setSePuede] = useState(true); // un cambio de turno puede no poderse
   const [ajuste, setAjuste] = useState(null);   // { lineas, seleccion, cantidades }
   const [vuelta, setVuelta] = useState(0);      // remonta el cuerpo al recargar
@@ -210,8 +212,8 @@ export default function Solicitud() {
   return (
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: titulo }} />
-      <ScrollView style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}
+      <ScrollView ref={alMotivo.lista} style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 + alMotivo.alto }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setVuelta((v) => v + 1); setRecargando(false); }} />}>
         {fila === undefined || redirige ? (
@@ -260,7 +262,7 @@ export default function Solicitud() {
                   {rechazando ? (abono ? 'Por qué se devuelve' : 'Motivo de rechazo') : 'Por qué no entra todo'}
                   <Text style={{ color: MARCA.rojo }}> *</Text>
                 </Text>
-                <Campo value={nota} onChangeText={setNota} placeholder="Explica el motivo…" editable={!ocupado} style={{ minHeight: 80 }} />
+                <Campo value={nota} onChangeText={setNota} placeholder="Explica el motivo…" editable={!ocupado} style={{ minHeight: 80 }} {...alMotivo.campo} />
               </View>
             ) : null}
 

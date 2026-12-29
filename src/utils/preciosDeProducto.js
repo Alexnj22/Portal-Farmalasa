@@ -80,11 +80,12 @@ export function specialLossKeys(pp) {
 
 export const specialLossLabel = (key) => (key === 'premium' ? 'Premium' : 'Precio 7');
 
-/** El rótulo de un margen: pérdida (<0), margen bajo (<15 %) o nada. */
-export function marginLabel(m) {
+/** El rótulo de un margen: pérdida (<0), margen bajo (<`limite` %) o nada. Quien
+ *  ya cuenta el IVA del costo pasa `MARGEN_BAJO`; el 15 es el del costo sin IVA. */
+export function marginLabel(m, limite = 15) {
     if (m === null || m === undefined) return null;
     if (m < 0) return { label: 'Pérdida', variante: 'danger' };
-    if (m < 15) return { label: 'Margen bajo', variante: 'warning' };
+    if (m < limite) return { label: 'Margen bajo', variante: 'warning' };
     return null;
 }
 

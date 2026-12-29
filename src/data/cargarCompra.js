@@ -349,7 +349,7 @@ async function invocarProducto(body) {
 
 /**
  * Revisa el alta de un producto nuevo sin crearlo. Devuelve lo sugerido
- * (proveedor de la factura, datos del parecido, precio con su margen) y, con
+ * (proveedor de la factura, datos y % del parecido) y, con
  * `catalogos`, las listas del formulario del sistema.
  */
 export async function simularProductoNuevo(datos) {

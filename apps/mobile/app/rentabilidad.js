@@ -1,8 +1,8 @@
 // Rentabilidad, NATIVO — la pestaña del portal (`productos/TabRentabilidad`):
 // los productos cuya viñeta Regular deja menos de 15 % sobre el costo y los que
 // perdieron 5 puntos o más de margen en el período. Cada uno con su costo, el
-// precio Regular, el margen, el margen de antes (costo · viñeta · desde cuándo)
-// y la viñeta sugerida que recupera ese margen. Lo calcula la base
+// precio Regular, el margen y el margen de antes (costo · Regular · desde
+// cuándo). No propone subir el Regular. Lo calcula la base
 // (`fetchRentabilidad`, núcleo), lo mismo que ve el portal.
 //
 // Como el portal: la sección (Todos · En pérdida · Margen bajo · Bajó) fija
@@ -46,7 +46,6 @@ const PASA = { todos: () => true, perdida: enPerdida, bajo: margenBajo, bajo5 };
 
 function Fila({ x }) {
   const cayo = x.margen_antes != null ? x.margen_antes - x.margen : null;
-  const sube = x.sugerida > x.vineta + 0.004;
   const colorMargen = x.margen < 0 ? MARCA.rojo : x.margen < 15 ? MARCA.ambar : colorSistema.texto2;
   return (
     <Vidrio radio={20}>
@@ -73,7 +72,6 @@ function Fila({ x }) {
         <Dato rotulo="Antes" valor={x.margen_antes != null
           ? `${x.margen_antes} % · ${formatMoney(x.costo_antes)} · ${formatMoney(x.vineta_antes)} · ${fechaNumerica(String(x.desde).slice(0, 10))}`
           : '—'} />
-        <Dato rotulo="Sugerida" fuerte valor={sube ? formatMoney(x.sugerida) : '—'} />
       </View>
     </Vidrio>
   );
@@ -117,7 +115,7 @@ export default function Rentabilidad() {
     <View style={{ gap: 12, marginBottom: 10 }}>
       <Subfiltro opciones={PERIODOS} activa={dias} onCambiar={setDias} />
       <View style={{ marginHorizontal: 16, gap: 6 }}>
-        <Aviso texto="Productos con un precio Regular que deja menos de 15 % sobre el costo, y los que bajaron 5 puntos o más de margen en el período. «Sugerida» es el precio que recupera el margen de antes. El historial de costos empieza el 13-ago-2026." />
+        <Aviso texto="Productos con un precio Regular que deja menos de 15 % sobre el costo, y los que bajaron 5 puntos o más de margen en el período. El Regular es el precio impreso en la caja: aquí no se propone subirlo. El historial de costos empieza el 13-ago-2026." />
         {filas ? (
           <Text style={{ color: colorSistema.texto, fontSize: 14, marginHorizontal: 4 }}>
             {`Hoy: ${cuenta.perdida} en pérdida · ${cuenta.bajo} con margen bajo · ${cuenta.bajo5} que bajaron.`}

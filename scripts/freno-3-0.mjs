@@ -9,14 +9,15 @@
 // todo, también `npm run publicar`.
 // Si no se puede leer alguno de los dos remotos, frena: no medir no es pasar.
 //
-// La página del inventario inicial sí puede ir a main (`PUEDE_IR`).
+// Sí pueden ir a main (`PUEDE_IR`) la página del inventario inicial y la pieza que
+// revisa las facturas antes de volver a enviar una venta (2026-12-29).
 // Lo que no ve: un cambio de la 3.0 copiado en un archivo que main ya tiene.
 //   node scripts/freno-3-0.mjs [commit]
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export const MARCAS = ['docs/PLAN-3.0.md', 'docs/DISENO-MOSTRADOR.md', 'docs/borradores-2.0', 'src/views/catalogoDiseno', 'src/components/timeclock/pantallas'];
-export const PUEDE_IR = /^(src\/views\/InventarioInicialView\.jsx$|src\/views\/inventarioInicial\/|src\/inventario-inicial\/|vite\.inventario\.config\.js$)/;
+export const PUEDE_IR = /^(src\/views\/InventarioInicialView\.jsx$|src\/views\/inventarioInicial\/|src\/inventario-inicial\/|vite\.inventario\.config\.js$|supabase\/functions\/_shared\/reenvioSeguro\.ts$|tests\/unit\/reenvioSeguro\.test\.js$)/;
 export const ES_DE_LA_3_0 = (rama) => rama === 'sesion/portal-2-0' || /(^|[/-])3-0($|[/-])/.test(rama);
 
 const gitEn = (cwd) => (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, timeout: 180_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();

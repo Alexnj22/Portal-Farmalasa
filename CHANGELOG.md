@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.25 — Las hojas de pedido y la app de clientes nombran igual a cada sucursal
+
+- La marca y el nombre de una sucursal los decide un solo sitio. Nada cambia en las actuales.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.24 — Metas y Ventas toman sus sucursales de una sola lista
 
 - Metas: el tablero, el histórico, el bono y los formularios usan la misma lista de sucursales, en el portal y en la app.

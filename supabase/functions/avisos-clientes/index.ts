@@ -58,6 +58,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret } from "../_shared/security.ts";
 import { mensajePush } from "../_shared/avisoPrivado.ts";
 import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts";
+import { nombreDeFarmacia } from "../../../src/utils/nombreDeFarmacia.js";
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -658,7 +659,7 @@ Deno.serve(async (req) => {
       const { data: brs, error: eBr } = salas.length
         ? await admin.from("branches").select("id, name").in("id", salas) : { data: [], error: null };
       if (eBr) console.error("no se pudieron leer las sucursales:", eBr.message);
-      const sala = new Map((brs ?? []).map((b: any) => [b.id, String(b.name ?? "").trim()]));
+      const sala = new Map((brs ?? []).map((b: any) => [b.id, nombreDeFarmacia(b.name)]));
       for (const r of listas ?? []) {
         // El plazo es un DÍA entero, no una hora (2026-10-21): `reservas_vencer`
         // la vence cuando termina el día de `vence_at` en El Salvador. Antes decía

@@ -4,6 +4,7 @@ import { formatMoney } from '../utils/formatNumber';
 import { conDatosDeLaCompra, nombreDelRenglon, unidadesDelRenglon } from '../utils/compraSinCuenta';
 import { nivelesVisibles } from '../utils/preciosDeProducto';
 import { subirArchivo } from '../utils/storageFiles';
+import { marcaDeFarmacia, nombreDeFarmacia } from '../utils/nombreDeFarmacia';
 
 /**
  * Reservas de la app de clientes — migración `app_reservas_de_ofertas`.
@@ -89,11 +90,13 @@ export async function marcarAvisadaPorWhatsapp(id) {
 
 export const codigoDeReserva = (id) => `R-${String(id).padStart(6, '0')}`;
 
+const quienSaluda = (sala) => (marcaDeFarmacia(sala) === 'otra' ? nombreDeFarmacia(sala) : `Farmacia Salud ${sala ?? ''}`);
+
 /** El mensaje que el dependiente manda por WhatsApp a quien no tiene la app. */
 export function mensajeDeReservaLista(r, sala) {
     const nombre = String(r.cliente ?? '').trim().split(/\s+/)[0] ?? '';
     const primero = nombre ? nombre[0] + nombre.slice(1).toLowerCase() : '';
-    return `Hola${primero ? ` ${primero}` : ''}, le saludamos de Farmacia Salud ${sala ?? ''}. `
+    return `Hola${primero ? ` ${primero}` : ''}, le saludamos de ${quienSaluda(sala)}. `
         + `Su reserva ${codigoDeReserva(r.id)} (${r.cantidad} × ${nombreDelRenglon(r)}) ya está lista. `
         // El plazo es un día entero, no una hora (2026-10-20): se dice el día.
         + (r.vence_at ? `Puede pasar a retirarla hasta el ${fechaTexto(r.vence_at, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'Puede pasar a retirarla')
@@ -109,7 +112,7 @@ export function mensajeDeReservaLista(r, sala) {
 export function mensajeDeEncargo(e, sala) {
     const nombre = String(e.cliente ?? '').trim().split(/\s+/)[0] ?? '';
     const primero = nombre ? nombre[0] + nombre.slice(1).toLowerCase() : '';
-    const hola = `Hola${primero ? ` ${primero}` : ''}, le saludamos de Farmacia Salud ${sala ?? e.sala ?? ''}. `;
+    const hola = `Hola${primero ? ` ${primero}` : ''}, le saludamos de ${quienSaluda(sala ?? e.sala)}. `;
     if (e.estado === 'listo') return `${hola}Su encargo ${e.codigo} (${e.cantidad} × ${e.producto}) ya llegó. Puede pasar a retirarlo. ¡Le esperamos!`;
     return `${hola}Conseguimos su encargo ${e.codigo} (${e.cantidad} × ${e.producto}): `
         + `${formatMoney(Number(e.precio_unitario ?? 0))} c/u, total ${formatMoney(Number(e.anticipo ?? 0))}`
@@ -121,7 +124,7 @@ export function mensajeDeEncargo(e, sala) {
 export function mensajeDeEnlaceDePago(e, sala) {
     const nombre = String(e.cliente ?? '').trim().split(/\s+/)[0] ?? '';
     const primero = nombre ? nombre[0] + nombre.slice(1).toLowerCase() : '';
-    return `Hola${primero ? ` ${primero}` : ''}, le saludamos de Farmacia Salud ${sala ?? ''}. `
+    return `Hola${primero ? ` ${primero}` : ''}, le saludamos de ${quienSaluda(sala)}. `
         + `Este es el enlace para pagar ${formatMoney(Number(e.monto ?? 0))} de ${e.codigo}${e.detalle ? ` (${e.detalle})` : ''}: ${e.url} `
         + 'Puede pagar con tarjeta. Al pagarlo queda registrado y le avisamos cuando esté listo para retirar.';
 }

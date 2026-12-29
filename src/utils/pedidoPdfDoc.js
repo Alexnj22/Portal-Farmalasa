@@ -14,6 +14,7 @@ import { ERP_NAMES, SUCURSALES } from '../constants/erp';
 import { hora12Papel } from './hora';
 import { fechaTexto } from './fecha';
 import { fefoProject } from './codigoDePedido';
+import { marcaDeFarmacia, nombreDeFarmacia } from './nombreDeFarmacia';
 import { esAdicional, lotesAsignadosToDispatch, toDispatch } from './papelDePedido';
 
 // Los nombres, el orden y los códigos de sala viven en `constants/erp.js`, que
@@ -29,10 +30,11 @@ const CUSTOM_LABELS    = ['CAJA', 'ESTUCHE', 'BOLSA'];
 export const isAdicional = esAdicional;
 
 // Nombre de farmacia según destino
-function getFarmaciaName(sucId) {
+export function getFarmaciaName(sucId, nombre) {
     if (sucId === 5) return 'FARMACIA LA POPULAR';
     if (sucId === 6) return 'BODEGA FARMALASA';
-    return 'FARMACIA LA SALUD';
+    const sala = nombre ?? ERP_NAMES[sucId];
+    return marcaDeFarmacia(sala) === 'otra' ? nombreDeFarmacia(sala).toUpperCase() : 'FARMACIA LA SALUD';
 }
 
 // Margen inferior 44pt — espacio para el footer original (Revisado/Recibido).
@@ -141,7 +143,7 @@ function buildProductRows(rows, withRowIds = false) {
 // Fila 2: Origen: Bodega, dirección  →  Destino: Sucursal, dirección
 // Fila 3: Columnas de tabla
 function buildSectionTable(sec, fecha, logo, addrMap) {
-    const farmaciaName = getFarmaciaName(sec.sucId);
+    const farmaciaName = getFarmaciaName(sec.sucId, sec.nombre);
     const bodegaAddr   = addrMap?.[6] ?? '';
     const sucAddr      = addrMap?.[sec.sucId] ?? '';
 

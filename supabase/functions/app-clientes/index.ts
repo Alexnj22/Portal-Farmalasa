@@ -46,6 +46,7 @@ import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts
 import { reconocer } from "../_shared/autoRespuesta.ts";
 import { bloqueoPorVencidas, fechaCorta } from "../_shared/reservasBloqueo.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { nombreDeFarmacia } from "../../../src/utils/nombreDeFarmacia.js";
 import { atiendeClientes, farmaciaParaCliente, farmaciasParaClientes } from "../_shared/farmacias.ts";
 import { faltaDelNombre, nombreDeRegistro, resumenSinDuiVisto, SIN_DUI_VISTO, traeUbicacion, ubicacionDeCodigos } from "../_shared/registroCliente.ts";
 
@@ -177,7 +178,7 @@ const TERMINOS_RESERVA_V2 = {
 };
 
 // Cómo se llama cada sucursal PARA EL CLIENTE (decisión del usuario,
-// 2026-10-06): el barrio, no el número interno. Lo demás pasa tal cual.
+// 2026-10-06): el barrio, no el número interno. Lo demás, `nombreDeFarmacia`.
 const NOMBRE_SUCURSAL: Record<string, string> = {
   "Salud 1": "La Salud - San Antonio",
   "Salud 2": "La Salud - El Calvario",
@@ -185,7 +186,7 @@ const NOMBRE_SUCURSAL: Record<string, string> = {
   "Salud 4": "La Salud - El Paraíso",
   "Salud 5": "La Salud - Nueva Concepción",
 };
-const sucursal = (n: unknown) => (n == null ? n : NOMBRE_SUCURSAL[String(n)] ?? String(n));
+const sucursal = (n: unknown) => (n == null ? n : NOMBRE_SUCURSAL[String(n)] ?? nombreDeFarmacia(n));
 // deno-lint-ignore no-explicit-any
 const conSucursal = (x: any): any =>
   Array.isArray(x) ? x.map(conSucursal)

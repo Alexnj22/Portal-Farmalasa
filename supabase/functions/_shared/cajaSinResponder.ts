@@ -30,7 +30,7 @@ export function cajaSinResponder(x: {
   // No se pudo buscar la clave: no se puede jurar que no haya nada anotado.
   if (x.errFila) {
     return { que: "contestar", status: 503, cuerpo: { ok: false, sin_confirmar: true,
-      error: "No se pudo revisar si ya estaba anotado. No lo repitas como otro: vuelve a intentarlo en un minuto." } };
+      error: "No se pudo revisar si ya estaba anotado. Vuelve a guardarlo en un minuto: si ya está, no se repite." } };
   }
   const f = x.fila;
   if (f && !f.anulado_at) {

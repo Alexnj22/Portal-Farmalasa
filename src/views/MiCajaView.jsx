@@ -85,6 +85,7 @@ import { choqueDeSentido as sentidoQueChoca, frenoDelMonto, lecturaDeBoleta, PIS
 import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { motivoDeSalida } from '@nucleo/utils/salidaSinConfirmar';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
 import { accionDeLaCaja, avisoCambioDeBolsas, avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
 import useParaElCorte from '@nucleo/hooks/useParaElCorte';
@@ -858,7 +859,8 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             if (r?.error || !r?.ok) {
                 const no = !!r?.error?.noSalio;
                 if (r?.error?.codigo === 'otro_dia') cargar();
-                return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(r?.error), error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
+                const dicho = mensajeAmigable(r?.error || 'La caja no aceptó su parte.');
+                return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(r?.error), error: dicho, motivo: motivoDeSalida(r?.error, dicho) };
             }
             if (r.aviso) showToast('Quedó algo pendiente', r.aviso, 'warning');
             return { ok: true, movimiento: r.movimiento };
@@ -902,7 +904,9 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         if (escrita?.error) {
             const no = !!escrita.error.noSalio;
             if (escrita.error.codigo === 'otro_dia') cargar();
-            return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(escrita.error), error: mensajeAmigable(escrita.error) };
+            const dicho = mensajeAmigable(escrita.error);
+            return { ok: false, noSalio: no, sinConfirmar: !no, sinSaber: escrita.error.sinConfirmar === true, ...deOtroDia(escrita.error),
+                error: dicho, motivo: motivoDeSalida(escrita.error, dicho) };
         }
         const r = await correr(async () => escrita, 'Salida anotada.');
         // `correr` ya mostró el motivo en un aviso y dejó el diálogo abierto:

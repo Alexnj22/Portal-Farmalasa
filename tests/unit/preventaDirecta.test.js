@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     copagoDe, cubreDe, limpiarGestion, notaDeBeneficiario, notaDeCopago, problemasDeVenta,
     agregarConCantidad, agregarLinea, desgloseDeVenta, estadoDePreventa, faltaParaEnviar, lineasDeVenta, lineasParaCotizar, nombreDeLista,
-    diferenciasDelCobro, porQueEsaLista, sePuedeAnular, opcionesDePrecio, faltaEnPuntos, maximoDePuntos, descuentoDePuntos, sePuedeCorregir, totalesDe, MAX_PRODUCTOS,
+    diferenciasDelCobro, porQueEsaLista, sePuedeAnular, opcionesDePrecio, faltaEnPuntos, maximoDePuntos, descuentoDePuntos, sePuedeCorregir, totalesDe, MAX_PRODUCTOS, motivoDePreventa,
 } from '@nucleo/utils/preventaDirecta.js';
 
 const losartan = { id: 2750, nombre: 'LOSARTAN' };
@@ -84,6 +84,8 @@ describe('estados y nombres', () => {
         expect(sePuedeAnular({ estado: 'fallida' })).toBe(true);
         expect(sePuedeAnular({ estado: 'facturada' })).toBe(false);
         expect(estadoDePreventa({ estado: 'descartada' }).texto).toBe('Anulada');
+        expect(estadoDePreventa({ estado: 'fallida', error: 'Sin confirmar: La caja no contestó.' }).texto).toBe('Sin confirmar');
+        expect(estadoDePreventa({ estado: 'fallida', error: 'La caja está cerrada' }).texto).toBe('No llegó a caja');
     });
     it('los nombres de lista son los del portal', () => {
         expect(nombreDeLista('descuento_1')).toBe('Público');
@@ -180,5 +182,13 @@ describe('copago de un convenio', () => {
         const claves = problemasDeVenta({ ...base, copago: { asegurado: null, gestion: '' } }).map((p) => p.clave);
         expect(claves).toEqual(expect.arrayContaining(['asegurado', 'gestion']));
         expect(problemasDeVenta({ ...base, copago: { asegurado: { id: 2 }, gestion: 'RM1' } }).map((p) => p.clave)).not.toContain('asegurado');
+    });
+});
+
+describe('motivoDePreventa', () => {
+    it('no repite la etiqueta y empieza en mayúscula', () => {
+        expect(motivoDePreventa({ error: 'Sin confirmar: el envío se cortó.' })).toBe('El envío se cortó.');
+        expect(motivoDePreventa({ error: 'Caja cerrada.' })).toBe('Caja cerrada.');
+        expect(motivoDePreventa({})).toBe('');
     });
 });

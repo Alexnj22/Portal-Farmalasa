@@ -68,6 +68,14 @@ describe('lo que se corta no siempre es una falla', () => {
         expect(enviados()).toEqual(['No se pudieron leer las marcas de asistencia']);
     });
 
+    it('la frase «Sin internet…» que la pantalla vuelve a pasar no es otra falla', async () => {
+        const { mensajeAlGuardar } = await import('@nucleo/utils/errorMessages');
+        const frase = mensajeAlGuardar(new Error(RED));
+        mensajeAmigable(frase);
+        vi.advanceTimersByTime(60_000);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
     it('cualquier otra falla sale al momento, y al volver al frente se sigue reportando', () => {
         mensajeAmigable(new Error('No se pudo guardar: duplicate key'));
         expect(rpc).toHaveBeenCalledTimes(1);

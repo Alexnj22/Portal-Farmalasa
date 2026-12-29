@@ -33,6 +33,9 @@ export function esPagoSinConfirmar(err) {
     return /\bSIN_CONFIRMAR:/.test(texto);
 }
 
+/** Lo que se dice de ese pago, venga del servidor o de una red que se cortó. */
+export const TEXTO_PAGO_SIN_CONFIRMAR = 'No se sabe si el bono salió. No lo repitas: revisa en la caja y resuélvelo desde «Sin confirmar».';
+
 /** Reserva el pago: devuelve `{ clave, monto, concepto, tipo, employee_id }`. */
 export async function reservarPagoBono(item) {
     const { data, error } = await supabase.rpc('reservar_pago_bono', { p_item: item });

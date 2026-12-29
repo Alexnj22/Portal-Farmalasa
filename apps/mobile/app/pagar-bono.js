@@ -12,7 +12,7 @@ import { Alert, ScrollView, Text } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { esPagoSinConfirmar, reservarPagoBono } from '@nucleo/data/bonosProducto';
+import { TEXTO_PAGO_SIN_CONFIRMAR, esPagoSinConfirmar, reservarPagoBono } from '@nucleo/data/bonosProducto';
 import { anotarSalida } from '@nucleo/data/bolsas';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -80,7 +80,7 @@ export default function PagarBono() {
           setIdentidad(null);
           // La caja no contestó: el bono queda «en la caja» y la lista lo dice.
           // No se ofrece repetir — se vuelve a la lista.
-          if (esPagoSinConfirmar(e)) { fallo('La caja no contestó', mensajeAmigable(e)); router.back(); }
+          if (esPagoSinConfirmar(e)) { mensajeAmigable(e); fallo('Pago sin confirmar', TEXTO_PAGO_SIN_CONFIRMAR); router.back(); } // `mensajeAmigable` lo deja anotado
           else fallo('No se pudo pagar', mensajeAmigable(e, 'Vuelve a intentarlo.'));
         } finally { setGuardando(false); }
       } },

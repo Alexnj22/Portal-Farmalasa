@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.19 — Una venta o una salida de caja no se guarda dos veces si la red repite el envío
+
+- **Enviar una venta a caja lleva una clave por operación.** Si el mismo envío llega dos veces, se hace una sola preventa y los dos reciben la misma respuesta. Dos ventas iguales siguen siendo dos.
+- Si la caja no contesta, la venta queda «Sin confirmar». Al enviarla otra vez, el portal la busca en caja y la liga; nunca crea otra por su cuenta.
+- Si no aparece en caja, el portal pregunta antes de enviar otra: «Enviar otra vez» o «Volver». Cambiar la venta después de un envío sin respuesta tampoco crea otra sin averiguar qué fue del primero.
+- Si no está y alguien la envía de nuevo, sale una sola aunque lo hagan dos personas, y queda anotado quién fue y sobre cuál venta. Con más de una parecida en caja, sigue «Sin confirmar».
+- **Sacar dinero de caja:** si el mismo envío llega dos veces a la vez, el segundo dice «sin confirmar» en lugar de «no». Antes se podía anotar otra vez con otra clave.
+- **Los avisos de dinero sin confirmar dan una sola indicación.** Antes «Sacar dinero» decía «Intenta de nuevo» y, enseguida, «No la anotes otra vez». Igual en el portal y en la app.
+- Pagar un bono en el portal avisa si la caja no contestó o no lo aceptó. Antes no decía nada.
+- Sin internet, el error se dice una sola vez.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.18 — Inventario inicial: varios lotes en la misma hoja
 
 - «Otro lote» agrega un renglón en la misma hoja. Los anteriores quedan a la vista, cada uno con «Editar».

@@ -5,8 +5,8 @@ import { enHoraHabil } from "../_shared/horaHabil.ts";
 import { anotarAccionDeCuenta, type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { getCortesCreds } from "../_shared/creditos.ts";
 import {
-  borrarPreventaDeLaCaja, buscarPreventaEnLaCaja, enviarPreventaALaCaja, fechaDeLaCaja, finalizarEnLaCaja, guardarEnLaCaja, listaDeLaCaja,
-  prepararCobroEnLaCaja, preventaVivaEnLaCaja, sesionDeCaja,
+  borrarPreventaDeLaCaja, buscarPreventaEnLaCaja, CajaSinConfirmar, enviarPreventaALaCaja, fechaDeLaCaja, finalizarEnLaCaja, guardarEnLaCaja, listaDeLaCaja,
+  prepararCobroEnLaCaja, preventaVivaEnLaCaja, sesionDeCaja, textoSinConfirmar,
 } from "../_shared/preventaCaja.ts";
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
 import { posAceptado } from "../../../src/utils/posDeTarjeta.js";
@@ -15,6 +15,8 @@ import { verificarLectura } from "../_shared/cobroCredito.ts";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { cobradaEnLaCaja, comoVaElCobro, facturaDeLaCaja } from "../_shared/comoVaElCobro.ts";
 import { type CodigoDeCobro, copagoDelCobro, copagoEnRespuesta, esOtraForma, esOtroCopago, guardadaCon } from "../_shared/cobroGuardado.ts";
+import { buscarLaSinConfirmar } from "../_shared/preventaSinConfirmar.ts";
+import { crearUnaVez } from "../_shared/ventaConClave.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
@@ -193,7 +195,31 @@ async function directa(
   const permiso = await permisoDeModulo(admin, quien.id, "preventa", "can_edit");
   if (permiso.roto) return responder({ ok: false, error: permiso.roto }, 503);
   if (!permiso.puede) return responder({ ok: false, error: "No tienes permiso para hacer preventas." }, 403);
-  const motivoDe = (m: string) => (m === "FORBIDDEN" ? "No puedes hacer preventas en esa sucursal." : m);
+  if (accion === "anular" || body.preventa_id != null) return await directaPermitida(admin, quien, accion, body, responder);
+
+  // Crear: la misma clave no deja dos ventas. Todo «no» lleva `codigo`, para que
+  // la pantalla sepa si puede enviar otra (`FALLO`) o si repite la misma clave.
+  const conCodigo = (b: unknown, s = 200) => {
+    const c = b as Record<string, unknown>;
+    return responder(c?.ok === false && !c.codigo ? { ...c, codigo: "FALLO" } : b, s);
+  };
+  const crear = () => directaPermitida(admin, quien, accion, body, conCodigo);
+  return await crearUnaVez({ admin, empleado: quien.id, body, responder: conCodigo, entrar, crear, sinPermiso: motivoDeSucursal("FORBIDDEN"),
+    anotar: (id, detalle) => anotarAccionDeCuenta(admin, quien, "PREVENTA_ENVIADA_OTRA_VEZ", String(id), detalle, "INFO") });
+}
+
+const motivoDeSucursal = (m: string) => (m === "FORBIDDEN" ? "No puedes hacer preventas en esa sucursal." : m);
+
+const entrar = async (sucursal: number) => {
+  const { username, password } = getCortesCreds();
+  return await sesionDeCaja(username, password, sucursal);
+};
+
+async function directaPermitida(
+  admin: ClienteAdmin, quien: NonNullable<Awaited<ReturnType<typeof requireActiveEmployeeUser>>>,
+  accion: string, body: Record<string, unknown>, responder: (b: unknown, s?: number) => Response,
+) {
+  const motivoDe = motivoDeSucursal;
 
   // ── Anular ──────────────────────────────────────────────────────────────
   if (accion === "anular") {
@@ -201,6 +227,18 @@ async function directa(
     if (!Number.isInteger(id) || id <= 0) return responder({ ok: false, error: "No se dijo qué preventa." }, 400);
     const { data: info, error: eInfo } = await admin.rpc("preventa_anular", { p_employee: quien.id, p_id: id, p_paso: "revisar" });
     if (eInfo) return responder({ ok: false, error: motivoDe(String(eInfo.message ?? "")) }, eInfo.message === "FORBIDDEN" ? 403 : 409);
+    // Sin confirmar: puede estar en caja, lista para cobrar. Se busca antes de
+    // anularla; si está, queda ligada y se borra allá como cualquiera.
+    if (!info.externo_id && info.estado === "fallida") {
+      const { data: p, error: eP } = await admin.from("preventas").select("destino").eq("id", id).maybeSingle();
+      if (eP) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
+      if ((p?.destino as { sin_confirmar?: unknown } | null)?.sin_confirmar) {
+        const r = await (await buscarLaSinConfirmar(admin, id, quien.id, responder, entrar)).json();
+        if (r.ok) info.externo_id = r.externo_id;
+        else if (r.sin_buscar) return responder({ ok: false, error: "No se pudo buscar en caja. Revísala allá: ahí se puede borrar." }, 409);
+        else if (r.codigo !== "REVISAR") return responder({ ok: false, error: "Todavía no se sabe si esta venta está en caja. Revísala allá o intenta en un minuto." }, 409);
+      }
+    }
     // Llegó a caja pero sin número: se busca por su referencia antes de
     // darla por anulada (si no, caja la seguiría teniendo para cobrar).
     if (!info.externo_id && info.estado === "sin_enlace") {
@@ -433,6 +471,13 @@ async function directa(
     }
   } catch (e) {
     console.error("[preventa-caja] directa:", (e as Error).message);
+    if (e instanceof CajaSinConfirmar && !corrige) {
+      const m = textoSinConfirmar(e.que, !!String(body.clave_envio ?? "").trim());
+      const { error } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_venta: venta,
+        p_destino: { sin_confirmar: e.busqueda }, p_error: `Sin confirmar: ${m}` });
+      if (error) console.error("[preventa-caja] registrar sin confirmar:", error.message);
+      return responder({ ok: false, codigo: "NO_SE_SABE", preventa_id: preventaId, error: m }, 502);
+    }
     return await fallar((e as Error).message, 502, venta);
   } finally {
     await soltar();
@@ -445,7 +490,7 @@ async function directa(
   });
   if (eReg) {
     console.error("[preventa-caja] registrar directa:", eReg.message);
-    return responder({ ok: false, error: `La preventa #${resultado.referencia} quedó en caja, pero el portal no la pudo guardar.` }, 500);
+    return responder({ ok: false, codigo: "REVISAR", preventa_id: preventaId, error: `La preventa #${resultado.referencia} quedó en caja, pero el portal no la pudo guardar. No la envíes otra vez.` }, 500);
   }
   if (alCobrar?.enviada_por && alCobrar.enviada_por !== quien.id) {
     // Quién corrigió ya quedó en el registro (PREVENTA_CORREGIDA).

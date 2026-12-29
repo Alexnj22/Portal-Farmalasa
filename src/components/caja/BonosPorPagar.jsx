@@ -7,7 +7,7 @@ import LiquidModal from '../common/LiquidModal';
 import Notice from '../common/Notice';
 import PortalTextarea from '../common/PortalTextarea';
 import IdentidadDeQuienRetira from '../bolsas/IdentidadDeQuienRetira';
-import { esPagoSinConfirmar, fetchBonosProductoSala, reservarPagoBono, resolverPagoBonoSinConfirmar } from '@nucleo/data/bonosProducto';
+import { TEXTO_PAGO_SIN_CONFIRMAR, esPagoSinConfirmar, fetchBonosProductoSala, reservarPagoBono, resolverPagoBonoSinConfirmar } from '@nucleo/data/bonosProducto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -192,7 +192,13 @@ function DialogoPagarBono({ item, onClose, onSalida, onPagado, onSinConfirmar, o
                 clave: r.clave,
             });
             if (salida?.ok) onPagado();
-            else { olvidar(); onFallo(); }   // el vale ya se gastó en el intento: hay que volver a identificarse
+            else if (salida?.sinSaber) {
+                showToast('Pago sin confirmar', TEXTO_PAGO_SIN_CONFIRMAR, 'warning');
+                onSinConfirmar(item);
+            } else {
+                if (salida?.error) showToast('No se pudo pagar', salida.error, 'error');
+                olvidar(); onFallo();
+            }   // el vale ya se gastó en el intento: hay que volver a identificarse
         } catch (err) {
             if (esPagoSinConfirmar(err)) {
                 showToast('Pago sin confirmar', mensajeAmigable(err), 'warning');

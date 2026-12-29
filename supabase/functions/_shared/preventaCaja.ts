@@ -312,6 +312,33 @@ export async function buscarPreventaEnLaCaja(
   return null;
 }
 
+/**
+ * TODAS las que podrían ser la nuestra, con lo que dice la caja de cada una. Dos
+ * ventas iguales son posibles: con más de una no se elige. Si una no se puede
+ * leer, lanza: callarla sería decir que no está.
+ */
+export async function parecidasEnLaCaja(
+  http: Http, fecha: string, b: { total: number; vendedor: string; productos: number[]; antes: Set<string> },
+): Promise<{ id: string; referencia: string; datos: Record<string, unknown> }[]> {
+  const salen = [];
+  for (const c of await listaDeLaCaja(http)) {
+    if (b.antes.has(c.id) || Math.abs(Number(c.total) - b.total) >= 0.005) continue;
+    const j = JSON.parse(await http.post("venta.php", { process: "cargar_data", n_ref: c.id, fecha })) as Record<string, unknown>;
+    if (String(j.id_factura ?? "") !== c.id) throw new Error(`La caja no devolvió la preventa ${c.id}.`);
+    if (String(j.codvende ?? "") === b.vendedor && b.productos.every((id) => new RegExp(`\\b${id}\\b`).test(String(j.lista ?? "")))) {
+      salen.push({ id: c.id, referencia: c.referencia, datos: j });
+    }
+  }
+  return salen;
+}
+
+/** ¿Lo que tiene la caja es exactamente esta venta? Cliente, comprobante, cantidades y lotes. */
+export const esEsaVenta = (datos: Record<string, unknown>, venta: unknown, enviados: unknown[] | null) => !diferenciaConLaCaja({
+  cabecera: { id_cliente: clienteDePreventa(datos.select_cliente), tipo_documento: String(datos.tipo_documento ?? "") },
+  // deno-lint-ignore no-explicit-any
+  renglones: leerRenglonesDeLista(datos.lista), venta, enviados: enviados as any[] | null,
+});
+
 /** Centavos: el precio que se manda es el mismo que vio quien vende. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -320,6 +347,22 @@ export const loteNormal = (s: string | null | undefined) => {
   const t = String(s ?? "").trim().toUpperCase();
   return t === "" || t === "GENERICO" ? "INICIAL" : t;
 };
+
+/** Lo que hace falta para buscar después, en caja, una venta que no se supo si llegó. */
+export type BusquedaEnCaja = { total: number; vendedor: string; productos: number[]; antes: string[] | null; enviados: Record<string, unknown>[] };
+
+/**
+ * Qué se le dice a quien vende. Sólo con clave la segunda se busca antes de
+ * crearse: una pantalla sin actualizar no la manda, y ahí hay que mirar la caja.
+ */
+export const textoSinConfirmar = (que: string, conClave: boolean) => conClave
+  ? `${que} Envíala otra vez: si ya está en caja, no se repite.`
+  : `${que} Revisa en caja si llegó antes de enviarla otra vez.`;
+
+/** Se le mandó la venta a la caja y no se sabe si quedó: no es un «no». */
+export class CajaSinConfirmar extends Error {
+  constructor(readonly que: string, readonly busqueda: BusquedaEnCaja) { super(textoSinConfirmar(que, true)); }
+}
 
 export async function enviarPreventaALaCaja(
   http: Http, venta: Venta,
@@ -489,14 +532,18 @@ export async function enviarPreventaALaCaja(
   if (!resp) {
     // Sin respuesta (o ilegible) la venta pudo haber quedado igual: se busca
     // antes de decir que falló, para que nadie la mande dos veces.
-    const hallada = antes ? await buscarPreventaEnLaCaja(http, fecha, { total, vendedor: venta.vendedor, productos, soloNuevas: antes }) : null;
+    const parecidas = antes
+      ? await parecidasEnLaCaja(http, fecha, { total, vendedor: venta.vendedor, productos, antes })
+        .catch((e) => { console.error("[preventaCaja] buscar:", (e as Error).message); return []; })
+      : [];
+    const hallada = parecidas.length === 1 ? parecidas[0] : null;
     if (hallada) {
       avisos.push("La caja tardó en contestar, pero la venta sí llegó.");
       return { referencia: hallada.referencia, externo_id: hallada.id, total_caja: total, renglones_caja: renglonesCaja, avisos };
     }
-    throw new Error(crudo == null
-      ? "La caja no contestó. Revisa en caja si llegó antes de enviarla otra vez."
-      : "La caja contestó algo que no se entiende. Revisa en caja si llegó antes de enviarla otra vez.");
+    const que = crudo == null ? "La caja no contestó." : "La caja contestó algo que no se entiende.";
+    if (opc.idFactura) throw new Error(textoSinConfirmar(que, false));
+    throw new CajaSinConfirmar(que, { total, vendedor: venta.vendedor, productos, antes: antes ? [...antes] : null, enviados: renglonesCaja });
   }
   if (resp.typeinfo !== "Success") throw new Error(`La caja no aceptó la preventa: ${resp.msg ?? "sin motivo"}`);
   const referencia = String(resp.referencia ?? "").trim();
@@ -514,7 +561,9 @@ export async function enviarPreventaALaCaja(
   }
 
   // El número de la venta: por la referencia en la lista de la sala, y se relee.
-  const externo = (await buscarPreventaEnLaCaja(http, fecha, { referencia, vendedor: venta.vendedor, productos }))?.id ?? null;
+  // La caja ya la aceptó: si esta lectura falla, falta el número, no la venta.
+  const externo = (await buscarPreventaEnLaCaja(http, fecha, { referencia, vendedor: venta.vendedor, productos })
+    .catch((e) => { console.error("[preventaCaja] número:", (e as Error).message); return null; }))?.id ?? null;
   if (!externo) avisos.push("No se pudo confirmar el número de la venta en la caja.");
   return { referencia, externo_id: externo, total_caja: total, renglones_caja: renglonesCaja, avisos };
 }

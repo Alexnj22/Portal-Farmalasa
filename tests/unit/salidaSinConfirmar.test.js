@@ -13,6 +13,7 @@ const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
 const {
     esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
     nuevaClaveDeEnvio, textoPendiente, conMotivo, unirPendientes, esDeOtraCaja, esDeOtroDia,
+    TEXTO_SIN_CONFIRMAR, avisoDeSalida, motivoDeSalida,
     apartarParaRevisar, leerPorRevisar, quitarPorRevisar,
 } = await import('@nucleo/utils/salidaSinConfirmar');
 
@@ -193,5 +194,45 @@ describe('una de otro día no se vuelve a mandar: entraría en la caja de hoy', 
         olvidarSalidaSinConfirmar(5);
         const circular = {}; circular.yo = circular;
         expect(guardarSalidaSinConfirmar(5, circular)).toBe(false);
+    });
+});
+
+describe('una salida sin confirmar da UNA sola indicación', () => {
+    const error = (texto, mas = {}) => Object.assign(new Error(texto), mas);
+    const DE_NUEVO = /intenta de nuevo|vuelve a (intentar|anotar|guardar|apretar|tocar)/i;
+
+    it('la red cortada no suma «intenta de nuevo» a «no la anotes otra vez»', () => {
+        for (const e of [error('Failed to fetch'), error('Failed to send a request to the Edge Function', { sinConfirmar: true }), error('cualquier cosa rara'), null, undefined]) {
+            expect(motivoDeSalida(e)).toBeNull();
+            expect(avisoDeSalida(motivoDeSalida(e))).toBe(TEXTO_SIN_CONFIRMAR);
+            expect(avisoDeSalida(motivoDeSalida(e), 'OTR-1')).not.toMatch(DE_NUEVO);
+        }
+    });
+
+    it('tampoco cuando contestó el servidor y no sabe si salió', () => {
+        const e = error('La caja no contestó y no se sabe si la salida se hizo. Vuelve a intentarlo en un minuto.', { conCuerpo: true, sinConfirmar: true });
+        expect(motivoDeSalida(e)).toBeNull();
+    });
+
+    it('ni cuando el servidor manda un error técnico o pide repetir', () => {
+        for (const m of ['Signal timed out.', 'NO_SE_PUDO', 'error sending request for url (https://x)', 'No se pudo leer quién recibió la salida. Vuelve a intentarlo.', 'No se pudo guardar. Intenta de nuevo.']) {
+            expect(motivoDeSalida(error(m, { conCuerpo: true })), m).toBeNull();
+        }
+    });
+
+    it('un motivo de verdad se sigue leyendo', () => {
+        const m = motivoDeSalida(error('Esa boleta ya se usó.', { conCuerpo: true }));
+        expect(avisoDeSalida(m)).toBe(`Esa boleta ya se usó. ${TEXTO_SIN_CONFIRMAR}`);
+    });
+
+    it('si hay que mirar la caja, eso es lo único que se pide', () => {
+        for (const texto of [
+            'Ese intento quedó anulado sin saber si la caja lo anotó. Revisa en la caja si salió antes de repetirlo.',
+            'Ese movimiento no llegó a confirmarse en la caja. Revisa en la caja si está antes de repetirlo.',
+        ]) {
+            const m = motivoDeSalida(error(texto, { conCuerpo: true, sinConfirmar: true }));
+            expect(m).toBe(texto);
+            expect(avisoDeSalida(m, 'OTR-1')).toBe(texto);
+        }
     });
 });

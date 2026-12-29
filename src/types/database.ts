@@ -20510,6 +20510,51 @@ export type Database = {
           },
         ]
       }
+      envios_con_clave: {
+        Row: {
+          clave: string
+          codigo_http: number | null
+          created_at: string
+          employee_id: string
+          operacion: string
+          respuesta: Json | null
+          terminado_at: string | null
+        }
+        Insert: {
+          clave: string
+          codigo_http?: number | null
+          created_at?: string
+          employee_id: string
+          operacion: string
+          respuesta?: Json | null
+          terminado_at?: string | null
+        }
+        Update: {
+          clave?: string
+          codigo_http?: number | null
+          created_at?: string
+          employee_id?: string
+          operacion?: string
+          respuesta?: Json | null
+          terminado_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "envios_con_clave_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "envios_con_clave_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       equipos_de_administracion: {
         Row: {
           created_at: string
@@ -45572,6 +45617,14 @@ export type Database = {
       }
       enviar_push_de_aviso: { Args: { p_id: string }; Returns: boolean }
       envio_json: { Args: { p_request_id: string }; Returns: Json }
+      envio_terminar: {
+        Args: { p_clave: string; p_codigo: number; p_respuesta: Json }
+        Returns: undefined
+      }
+      envio_tomar: {
+        Args: { p_clave: string; p_empleado: string; p_operacion: string }
+        Returns: Json
+      }
       envios_json: {
         Args: { p_ids: string[] }
         Returns: {

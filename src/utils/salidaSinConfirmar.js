@@ -1,4 +1,5 @@
 import * as almacen from '@plataforma/almacen';
+import { mensajeAmigable } from './errorMessages';
 import { hoySV } from './fecha';
 
 /**
@@ -89,6 +90,30 @@ export const TEXTO_SIN_CONFIRMAR = 'La caja no confirmó la salida y puede que y
 
 export function textoMixtaSinConfirmar(folio) {
     return `La parte de la bolsa (${folio}) quedó registrada y la de la caja no se confirmó. No la anotes otra vez: la estamos confirmando con la caja.`;
+}
+
+/* Lo que pide mirar la caja es la única indicación y no lleva otra al lado. */
+const HAY_QUE_MIRAR = /revisa en la caja/i;
+const PIDE_REPETIR = /vuelve a |int[eé]nta(lo)?( de nuevo| otra vez)/i;
+
+/**
+ * El motivo que vale la pena leer junto a «la caja no confirmó», o null. Sólo la
+ * frase del servidor tal cual: si `mensajeAmigable` la tradujo era un error
+ * técnico, y su traducción termina en «intenta de nuevo», que al lado de «No la
+ * anotes otra vez» son dos órdenes contrarias. Por lo mismo se quita lo que pide
+ * repetir y lo que dice que no se sabe si salió: eso ya lo dice el aviso.
+ * `dicho` se calcula siempre: es lo que deja el error en el registro.
+ */
+export function motivoDeSalida(error, dicho = mensajeAmigable(error)) {
+    if (!error?.conCuerpo || dicho !== String(error.message ?? '').trim()) return null;
+    if (HAY_QUE_MIRAR.test(dicho)) return dicho;
+    return error.sinConfirmar || PIDE_REPETIR.test(dicho) ? null : dicho;
+}
+
+/** El aviso completo de una salida sin confirmar, con UNA indicación. */
+export function avisoDeSalida(motivo, folio = null) {
+    if (HAY_QUE_MIRAR.test(motivo ?? '')) return motivo;
+    return conMotivo(folio ? textoMixtaSinConfirmar(folio) : TEXTO_SIN_CONFIRMAR, motivo);
 }
 
 /**

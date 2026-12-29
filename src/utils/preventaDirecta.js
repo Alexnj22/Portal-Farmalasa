@@ -207,6 +207,12 @@ export const cobradaSinFactura = (p) => p?.estado === 'viva' && Boolean(p?.cobra
 /** ¿Sigue esperando en caja? Viva y sin cobrar. */
 export const esperaEnCaja = (p) => p?.estado === 'viva' && !p?.cobrada_at;
 
+/** La caja no contestó: pudo haber llegado. Lo escribe `preventa-caja`. */
+export const sinConfirmar = (p) => p?.estado === 'fallida' && /^Sin confirmar/.test(p.error ?? '');
+
+/** Por qué quedó así, para la pantalla: «Sin confirmar» ya lo dice la etiqueta. */
+export const motivoDePreventa = (p) => (p?.error ?? '').replace(/^Sin confirmar: (.)/, (_, x) => x.toUpperCase());
+
 /** El estado de una preventa en la lista, como se lee en la sucursal. */
 export function estadoDePreventa(p) {
     if (cobradaSinFactura(p)) return { texto: 'Cobrada', tono: 'success' };
@@ -214,7 +220,8 @@ export function estadoDePreventa(p) {
         case 'viva': return { texto: 'En caja', tono: 'info' };
         case 'facturada': return { texto: 'Facturada', tono: 'success' };
         case 'enviando': return { texto: 'Enviando…', tono: 'neutral' };
-        case 'fallida': return { texto: 'No llegó a caja', tono: 'danger' };
+        case 'fallida': if (sinConfirmar(p)) return { texto: 'Sin confirmar', tono: 'warning' };
+            return { texto: 'No llegó a caja', tono: 'danger' };
         case 'sin_enlace': return { texto: 'En caja sin número', tono: 'warning' };
         case 'descartada': return { texto: 'Anulada', tono: 'neutral' };
         default: return { texto: p?.estado ?? '—', tono: 'neutral' };

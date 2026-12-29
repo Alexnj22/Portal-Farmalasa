@@ -15,6 +15,8 @@ const CORTE = new RegExp(`${TEXTO_DE_RED.source}|AbortError|operation was aborte
 const SIEMPRE = /Failed to send a request to the Edge Function|imported module|Importing a module script/i;
 // «No se pudieron leer las marcas»: junto a un corte, es el mismo corte.
 const SIN_CAUSA = /^No se pud(o|ieron)\b[^:]*$/i;
+// Lo que la app ya le dijo a la persona. El corte de verdad se anotó al traducirlo.
+const YA_DICHO = /^Sin (internet|conexión)\b/i;
 const ESPERA = 4_000;
 const REPETIDO_DESDE = 5_000;
 const REPETIDO_HASTA = 5 * 60_000;
@@ -63,6 +65,7 @@ export function instalarReporteDeErrores(dondeEstoy, version = null) {
         let pantalla = null;
         try { pantalla = dondeEstoy?.() ?? null; } catch { /* sin ruta */ }
         const texto = String(falla.crudo);
+        if (YA_DICHO.test(texto)) return undefined;
         const corte = CORTE.test(texto);
         if (!corte && !SIN_CAUSA.test(texto)) return mandar(falla, pantalla);
         if (yendose) return undefined;

@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { PAGOS, diferenciasDelCobro, estadoDePreventa, sePuedeAnular, sePuedeCorregir } from '@nucleo/utils/preventaDirecta';
+import { PAGOS, diferenciasDelCobro, estadoDePreventa, motivoDePreventa, sePuedeAnular, sePuedeCorregir, sinConfirmar } from '@nucleo/utils/preventaDirecta';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
 import { Presionable as Pressable } from '../Tocable';
@@ -77,7 +77,7 @@ export default function Tarjeta({ p, puedeVender, onCorregir, onRepetir, onAnula
                 ))}
               </Nota>
             ) : null}
-            {p.error ? <Nota color={p.estado === 'viva' ? MARCA.ambar : MARCA.rojo} texto={p.error} /> : null}
+            {p.error ? <Nota color={p.estado === 'viva' || sinConfirmar(p) ? MARCA.ambar : MARCA.rojo} texto={motivoDePreventa(p)} /> : null}
             {(p.avisos ?? []).map((a) => <Nota key={a} color={MARCA.ambar} texto={a} />)}
             {puedeVender ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

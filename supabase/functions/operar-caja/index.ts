@@ -899,7 +899,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
               .select("id, tipo, anulado_at, erp_movimiento_id").eq("clave_envio", claveYa).maybeSingle();
             if (!errYa && ya && !ya.anulado_at && !ya.erp_movimiento_id) {
               return json({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
-                error: "No se pudo revisar la caja: sigue sin saberse si se hizo. No lo repitas como otro: vuelve a intentarlo en un minuto." }, 503);
+                error: "No se pudo revisar la caja. Vuelve a guardarlo en un minuto: si ya se hizo, no se repite." }, 503);
             }
           }
           throw e;
@@ -1825,7 +1825,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
               console.error(`[operar-caja] forma mov=${mov.id}: sin respuesta de la caja: ${String((e as Error)?.message ?? e)}`);
               await anotarFallaDeLaCaja(supabase, quien.id, sala, accion, e, false);
               return json({ ok: false, sin_confirmar: true, movimiento_del_portal: mov.id,
-                error: "La caja no contestó y no se sabe si el efectivo entró. No lo anotes aparte: vuelve a aprobar en un minuto y el portal revisa la caja antes." }, 504);
+                error: "La caja no contestó y no se sabe si el efectivo entró. Vuelve a aprobar en un minuto: si ya entró, no se repite." }, 504);
             }
             if (!exito(r)) {
               console.error(`[operar-caja] forma mov=${mov.id}: ingreso en caja: ${r.slice(0, 1000)}`);
@@ -2455,15 +2455,27 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     /* La clave se busca OTRA VEZ justo antes de decir `no_salio` (Revisión,
      * 2026-12-21): entre la primera búsqueda y el rechazo, el mismo envío
      * repetido pudo escribir su fila y mandarla. */
-    const sigueSinFila = async (): Promise<boolean> => {
-      if (!claveTemprana || errFilaDeLaClave || filaDeLaClave) return false;
+    const filaAhora = async (): Promise<{ id: number; anulado_at: string | null } | null | "error"> => {
       const { data, error } = await supabase.from("caja_movimientos_portal")
-        .select("id").eq("clave_envio", claveTemprana).limit(1);
+        .select("id, anulado_at").eq("clave_envio", claveTemprana!).limit(1);
       if (error) console.error(`[operar-caja] clave ${claveTemprana}: volver a buscar: ${error.message}`);
-      return !error && !data?.length;
+      return error ? "error" : (data?.[0] ?? null);
+    };
+    const sigueSinFila = async (): Promise<boolean> =>
+      !!claveTemprana && !errFilaDeLaClave && !filaDeLaClave && (await filaAhora()) === null;
+    /* El mismo envío llegó dos veces a la vez y el otro ya escribió: lo que éste
+     * iba a rechazar es la huella del otro (el vale usado, el efectivo que ya
+     * bajó). Un «no» haría repetirla con otra clave y saldría dos veces. */
+    const laTieneElOtro = (id: number) => {
+      console.log(`[operar-caja] salida repetida: clave=${claveTemprana} la tiene la fila ${id}`);
+      return json({ ok: false, sin_confirmar: true, movimiento_del_portal: id,
+        error: "Esa salida ya se está anotando. No la repitas: confírmala en un minuto." }, 409);
     };
     const rechazarSalida = async (cuerpo: { ok: false; error: string } & Record<string, unknown>, status: number) => {
-      if (!salidaSinFila || !(await sigueSinFila())) return json(cuerpo, status);
+      if (!salidaSinFila) return json(cuerpo, status);
+      const otra = await filaAhora();
+      if (otra === "error") return json(cuerpo, status);
+      if (otra) return otra.anulado_at ? json(cuerpo, status) : laTieneElOtro(otra.id);
       const sinAnular = await anularBolsaPropiaSinCaja(body.operacion_bolsa);
       return json({ ...cuerpo, no_salio: true, ...deLaBolsa(sinAnular), error: `${cuerpo.error}${sinAnular?.texto ?? ""}` }, status);
     };
@@ -3188,6 +3200,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           });
         if (errVale) {
           console.error(`[operar-caja] salida sala=${sala}: identidad: ${errVale.message}`);
+          // El vale pudo gastarlo este MISMO envío, que llegó dos veces: entre
+          // gastarlo y escribir su fila pasa un momento.
+          for (let i = 0; i < 6 && salidaSinFila && await sigueSinFila(); i++) await new Promise((ok) => setTimeout(ok, 500));
           return await rechazarSalida({ ok: false, error: errVale.message }, 403);
         }
         recibidoPor = String(body.recibido_por);
@@ -3287,6 +3302,12 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         }
         if (ya) {
           console.log(`[operar-caja] ${accion} carrera: clave=${claveEnvio} gano la fila ${ya.id}`);
+          // El otro la está mandando y la caja todavía no contesta: «ya estaba»
+          // sería darla por hecha sin saberlo.
+          if (!ya.anulado_at && !ya.erp_movimiento_id && ya.envio_intentado_at) {
+            return json({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
+              error: "Ese movimiento ya se está anotando. No lo repitas: confírmalo en un minuto." }, 409);
+          }
           return json({
             ok: true, movimiento_del_portal: ya.id, movimiento_en_caja: ya.erp_movimiento_id,
             abono: null, movimiento: ya, repetido: true,
@@ -3575,7 +3596,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             console.error(`[operar-caja] retiro fila=${fila.id}: sin respuesta; la caja ${visto ? "todavía no lo tiene" : "no se pudo mirar"}: ${String((e as Error)?.message ?? e)}`);
             await anotarFallaDeLaCaja(supabase, quien.id, sala, accion, e, false);
             return json({ ok: false, sin_confirmar: true, movimiento_del_portal: fila.id,
-              error: "La caja no contestó y no se sabe si el vale salió. No lo repitas con otro: vuelve a apretar «Guardar» y el portal revisa en la caja." }, 504);
+              error: "La caja no contestó y no se sabe si el vale salió. Vuelve a tocar «Hacer el vale»: si ya salió, no se repite." }, 504);
           }
         } else
         /* Un ingreso común queda EN ESPERA (2026-11-03): la fila ya está, y el
@@ -3621,7 +3642,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             console.error(`[operar-caja] salida sin respuesta fila=${fila.id}: ${String((e as Error)?.message ?? e)}`);
             await anotarFallaDeLaCaja(supabase, quien.id, sala, accion, e, false);
             return json({ ok: false, sin_confirmar: true, movimiento_del_portal: fila.id,
-              error: "La caja no contestó y no se sabe si la salida se hizo. No la repitas como otra: vuelve a apretar «Guardar» y el portal revisa en la caja antes de mandarla." }, 504);
+              error: "La caja no contestó y no se sabe si la salida se hizo. No la anotes otra vez: la estamos confirmando con la caja." }, 504);
           }
         }
       }

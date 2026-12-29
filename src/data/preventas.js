@@ -1,3 +1,4 @@
+import { mensajeAmigable } from '../utils/errorMessages';
 import { repartirPos } from '../utils/posDeTarjeta';
 import { supabase } from '../supabaseClient';
 import { aBase64Reducido } from '@plataforma/fotoParaLeer';
@@ -69,6 +70,8 @@ async function invocar(body) {
             let detalle = '';
             let cuerpo = null;
             try { cuerpo = await error.context?.json(); detalle = cuerpo?.error ?? ''; } catch { /* sin cuerpo legible */ }
+            // Sin respuesta de la función: la pantalla lo dice con su texto; aquí queda anotado.
+            if (!detalle && sinSaberSiLlego(error)) mensajeAmigable(error);
             return {
                 ok: false, error: detalle || error.message || 'No se pudo.',
                 ...(cuerpo?.no_en_caja ? { no_en_caja: true } : {}),
@@ -78,6 +81,9 @@ async function invocar(body) {
                 ...(cuerpo?.total_cambio ? { total_cambio: true, totales: cuerpo.totales } : {}),
                 // En qué quedó la venta, dicho por el servidor (2026-12-24). Con él ya no se adivina.
                 ...(cuerpo?.codigo ? { codigo: String(cuerpo.codigo) } : {}),
+                ...(cuerpo?.preventa_id ? { preventa_id: Number(cuerpo.preventa_id) } : {}),
+                ...(cuerpo?.varias ? { varias: true } : {}),
+                ...(cuerpo?.se_puede_repetir ? { se_puede_repetir: true } : {}),
                 ...(cuerpo?.guardada_con ? { guardada_con: cuerpo.guardada_con } : {}),
                 ...((cuerpo?.codigo ? cuerpo.codigo === 'NO_SE_SABE' : sinSaberSiLlego(error)) ? { sinSaber: true } : {}),
             };
@@ -91,13 +97,22 @@ async function invocar(body) {
 /**
  * Mandar la venta a caja, o corregir la que ya está (`preventaId`).
  * Devuelve `{ ok, referencia, codigo, corregida, avisos }` o `{ ok: false, error }`. Nunca lanza.
+ * Con `sinSaber` pudo haber llegado: se repite con la misma `clave`.
  */
-export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null, copagoPct = null, medicoId = null, beneficiarioId = null, alCobrar = false }) =>
+export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null, copagoPct = null, medicoId = null, beneficiarioId = null, alCobrar = false, clave = null, clavesAntes = null, repiteDe = null, noEstaEnCaja = false }) =>
     invocar({
         accion: 'directa', branch_id: Number(branchId), customer_id: customerId ? Number(customerId) : null,
         documento, pago, puntos, nota, lineas, ...(preventaId ? { preventa_id: Number(preventaId) } : {}),
         // Corregida por quien la cobra: la venta sigue siendo de quien la hizo.
         ...(preventaId && alCobrar ? { al_cobrar: true } : {}),
+        // La misma clave no deja dos preventas (ver `utils/claveDeEnvio`).
+        ...(clave ? { clave_envio: clave } : {}),
+        // Las que quedaron sin saberse y se cambiaron después.
+        ...(clavesAntes?.length ? { claves_antes: clavesAntes } : {}),
+        // La que quedó sin confirmar: el servidor la busca antes de mandar otra.
+        ...(repiteDe ? { repite_de: Number(repiteDe) } : {}),
+        // La persona la buscó en caja y dijo que no está.
+        ...(repiteDe && noEstaEnCaja ? { no_esta_en_caja: true } : {}),
         ...(motivoPrecio ? { motivo_precio: motivoPrecio } : {}),
         // El asegurado de un convenio con copago (Mapfre): con él, la base calcula el copago.
         ...(Number(aseguradoId) > 0 ? { asegurado_id: Number(aseguradoId) } : {}),

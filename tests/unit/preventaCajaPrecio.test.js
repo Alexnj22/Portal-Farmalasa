@@ -1,7 +1,8 @@
 // Auditoría de la preventa (2026-11-16): lo que ve quien vende es lo que
 // cobra la caja. Una caja de mentira contesta como la de verdad.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { enviarPreventaALaCaja, leerRenglonDeStock, loteNormal } from '../../supabase/functions/_shared/preventaCaja.ts';
+import { CajaSinConfirmar, enviarPreventaALaCaja, leerRenglonDeStock, loteNormal, textoSinConfirmar } from '../../supabase/functions/_shared/preventaCaja.ts';
 
 const tr = (precios, { stock = 50, regulado = false, lotes = '' } = {}) =>
     `<td id='cant_stock'>${stock}</td><input id='exento' name='exento' value='0'>`
@@ -68,7 +69,40 @@ describe('enviarPreventaALaCaja: respuesta perdida', () => {
         const http = caja({ precios: ['4.00'], insert: () => 'html roto' });
         http.post = ((orig) => async (p, d) => (d.process === 'get_referencias' ? JSON.stringify({ success: true, options: '' }) : orig(p, d)))(http.post);
         await expect(enviarPreventaALaCaja(http, venta({ precio: 4, precio_normal: 4 })))
-            .rejects.toThrow(/Revisa en caja si llegó/);
+            .rejects.toThrow(/si ya está en caja, no se repite/);
+    });
+    it('no contesta y la lista tampoco se lee: queda sin confirmar, con qué buscar', async () => {
+        const http = caja({ precios: ['4.00'], insert: () => { throw new Error('timeout'); }, lista: [{ id: '10', ref: '5', total: 4 }] });
+        let mandada = false;
+        http.post = ((orig) => async (p, d) => {
+            if (d.process === 'get_referencias' && mandada) throw new Error('timeout');
+            if (d.process === 'insert_preventa') mandada = true;
+            return orig(p, d);
+        })(http.post);
+        const e = await enviarPreventaALaCaja(http, venta({ precio: 4, precio_normal: 4 })).catch((x) => x);
+        expect(e).toBeInstanceOf(CajaSinConfirmar);
+        expect(e.busqueda).toMatchObject({ total: 4, vendedor: '123', productos: [5], antes: ['10'] });
+    });
+    it('sin clave no promete que no se repite: la pantalla sin actualizar crearía otra', async () => {
+        const http = caja({ precios: ['4.00'], insert: () => { throw new Error('timeout'); } });
+        http.post = ((orig) => async (p, d) => (d.process === 'get_referencias' ? JSON.stringify({ success: true, options: '' }) : orig(p, d)))(http.post);
+        const e = await enviarPreventaALaCaja(http, venta({ precio: 4, precio_normal: 4 })).catch((x) => x);
+        expect(textoSinConfirmar(e.que, false)).toBe('La caja no contestó. Revisa en caja si llegó antes de enviarla otra vez.');
+        expect(textoSinConfirmar(e.que, true)).toBe('La caja no contestó. Envíala otra vez: si ya está en caja, no se repite.');
+        // Y la función elige por la clave que llegó en el envío.
+        const fuente = readFileSync('supabase/functions/preventa-caja/index.ts', 'utf8');
+        expect(fuente).toMatch(/textoSinConfirmar\(e\.que, !!String\(body\.clave_envio \?\? ""\)\.trim\(\)\)/);
+        expect(fuente).not.toMatch(/instanceof CajaSinConfirmar && !corrige\) \{[^}]*e\.message/);
+    });
+    it('la caja dijo que sí y falla la lectura del número: la venta llegó', async () => {
+        const http = caja({ precios: ['4.00'] });
+        let mandada = false;
+        http.post = ((orig) => async (p, d) => {
+            if (d.process === 'get_referencias' && mandada) throw new Error('timeout');
+            if (d.process === 'insert_preventa') mandada = true;
+            return orig(p, d);
+        })(http.post);
+        expect(await enviarPreventaALaCaja(http, venta({ precio: 4, precio_normal: 4 }))).toMatchObject({ referencia: '77', externo_id: null });
     });
 });
 

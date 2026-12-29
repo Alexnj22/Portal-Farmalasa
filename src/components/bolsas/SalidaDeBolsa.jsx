@@ -29,7 +29,7 @@ import {
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
-    TEXTO_DE_OTRA_CAJA, TEXTO_SIN_CONFIRMAR, esDeOtraCaja, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
+    TEXTO_DE_OTRA_CAJA, avisoDeSalida, esDeOtraCaja, esDeOtroDia, esSinConfirmar, motivoDeSalida, noSalio, nuevaClaveDeEnvio, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
 import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -1001,11 +1001,11 @@ export default function SalidaDeBolsa({
                 /* La caja no confirmó: no se sabe si salió. Se guarda para
                  * confirmarla con la MISMA clave y no se invita a repetir. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, dia: diaDeHoy, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) }, bolsa: null, motivo: r?.error || null };
+                    const registro = { clave: claveDeEnvio, dia: diaDeHoy, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) }, bolsa: null, motivo: r?.motivo || null };
                     guardarPendiente(registro);
                     releerPendientes();
                     descartar();
-                    setError(TEXTO_SIN_CONFIRMAR);
+                    setError(avisoDeSalida(r?.motivo));
                     return;
                 }
                 if (!r?.ok) {
@@ -1090,11 +1090,11 @@ export default function SalidaDeBolsa({
                  * confirmarla con la misma clave; el vale sale al confirmar. */
                 if (esSinConfirmar(r)) {
                     const registro = { clave: claveDeEnvio, dia: diaDeHoy, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) },
-                        bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.error || null };
+                        bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.motivo || null };
                     guardarPendiente(registro);
                     releerPendientes();
                     descartar();
-                    setError(textoMixtaSinConfirmar(data.folio));
+                    setError(avisoDeSalida(r?.motivo, data.folio));
                     return;
                 }
                 if (!r?.ok) {
@@ -1144,7 +1144,7 @@ export default function SalidaDeBolsa({
             if (deOtroDia && !p.enElServidor) { await releerPendientes(); return; }
             if (!reg || deOtroDia) {
                 const r = await mandarALaCaja({ sala: salaId, movimiento: p.movimiento });
-                if (r?.error) setError(mensajeAmigable(r.error));
+                if (r?.error) setError(noSalio(r) ? mensajeAmigable(r.error) : avisoDeSalida(motivoDeSalida(r.error), p.folio));
                 else showToast?.('Salida confirmada', p.folio ? `Imprime el vale ${p.folio} desde el detalle de la bolsa.` : `De la caja · ${formatMoney(p.monto)}`, 'success');
                 await releerPendientes();
                 return;
@@ -1160,8 +1160,9 @@ export default function SalidaDeBolsa({
                 return;
             }
             if (esSinConfirmar(r)) {
-                guardarPendiente({ ...reg, motivo: r?.error || reg.motivo || null });
-                setError(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
+                const motivo = r?.motivo || reg.motivo || null;
+                guardarPendiente({ ...reg, motivo });
+                setError(avisoDeSalida(motivo, reg.bolsa?.operacion.folio));
                 return;
             }
             // De la caja de otro día: el dinero pudo salir aquel día. No se olvida.

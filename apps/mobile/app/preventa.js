@@ -32,8 +32,9 @@ import {
 } from '@nucleo/data/preventas';
 import {
   MAX_PRODUCTOS, PAGOS, agregarConCantidad, agregarLinea, desgloseDeVenta, descuentoDePuntos, faltanParaCcf, lineasDeVenta, lineasParaCotizar, lineasParaEnviar,
-  maximoDePuntos, problemasDeVenta, queCompletar, totalesDe,
+  maximoDePuntos, problemasDeVenta, queCompletar, sinConfirmar, totalesDe,
 } from '@nucleo/utils/preventaDirecta';
+import { claveDelEnvio, trasEnviarVenta } from '@nucleo/utils/claveDeEnvio';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -412,18 +413,38 @@ export default function Preventa() {
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const bloqueada = problemas.length > 0 || revisando;
-  const enviar = async () => {
+  const enviar = async (opciones) => {
     if (bloqueada || enviando || !puedeVender || recordatorio?.frena) return;
     setEnviando(true);
+    // Tras «No está, enviar», con las marcas de esa respuesta.
+    const pendiente = opciones?.marcas ?? { envio: venta.envio, repite: venta.repite };
     const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} ${formatMoney(saldoUsado)}: facturar total` : '';
-    const r = await enviarPreventaDirecta({
+    const datos = {
       branchId: sala, customerId: clienteId, documento: venta.documento, pago: pagoQueViaja, puntos,
       nota: [notaSaldo, venta.nota].filter(Boolean).join(' · ').slice(0, 120),
       lineas: lineasParaEnviar(venta.lineas), preventaId: venta.corrigiendo?.id ?? null,
-      totalEsperado: aPagar,
-    });
+      totalEsperado: aPagar, repiteDe: pendiente.repite ?? null,
+    };
+    // Queda en el borrador antes de enviar: si la app se cierra a la mitad, repite la misma.
+    const envio = claveDelEnvio(pendiente.envio, datos);
+    saveDraft(claveBorrador, { ...venta, ...pendiente, envio });
+    setVenta((v) => ({ ...v, envio }));
+    const r = await enviarPreventaDirecta({ ...datos, clave: envio.clave, clavesAntes: envio.antes, noEstaEnCaja: Boolean(opciones?.marcas) });
     setEnviando(false);
-    if (!r?.ok) { fallo('No llegó a caja', `${r?.error ?? 'Algo falló.'} Revisa la venta e intenta de nuevo.`); setVuelta((n) => n + 1); return; }
+    const { marcas, aviso } = trasEnviarVenta(r, { envio, repite: pendiente.repite });
+    setVenta((v) => ({ ...v, ...marcas }));
+    if (aviso) {
+      // La anterior no aparece en caja: otra sale sólo si la persona dice que no está.
+      if (aviso.preguntar) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        Alert.alert(aviso.titulo, aviso.texto, [
+          { text: 'Volver', style: 'cancel' },
+          { text: 'Enviar otra vez', onPress: () => enviar({ marcas }) },
+        ]);
+      } else fallo(aviso.titulo, aviso.texto);
+      if (aviso.duda) recargar(); else setVuelta((n) => n + 1);
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const idPreventa = Number(typeof r.preventa === 'object' ? r.preventa?.id : r.preventa);
     if (venta.saldo?.uso_id && idPreventa > 0) {
@@ -450,7 +471,7 @@ export default function Preventa() {
     setResultado(null);
     setPestana('nueva');
   };
-  const repetir = (p) => { setVenta(desdeGuardada(p)); setResultado(null); setPestana('nueva'); };
+  const repetir = (p) => { setVenta({ ...desdeGuardada(p), repite: sinConfirmar(p) ? p.id : null }); setResultado(null); setPestana('nueva'); };
   const nombreDe = (p) => (p.externo_ref ? `#${p.externo_ref}` : p.codigo);
   const anular = (p) => Alert.alert(`¿Anular la preventa ${nombreDe(p)}?`, 'Se borra de caja y ya no se puede facturar. No se puede deshacer.', [
     { text: 'Cancelar', style: 'cancel' },

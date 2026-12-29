@@ -40,7 +40,7 @@ import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
 import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
 import {
-  TEXTO_DE_OTRA_CAJA, TEXTO_SIN_CONFIRMAR, conMotivo, esDeOtraCaja, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
+  TEXTO_DE_OTRA_CAJA, avisoDeSalida, esDeOtraCaja, esDeOtroDia, esSinConfirmar, motivoDeSalida, noSalio, nuevaClaveDeEnvio, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
 import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import Motivos from '../componentes/formulario/Motivos';
@@ -401,7 +401,7 @@ export default function SacarDinero() {
     try {
       if (!reg || deOtroDia) {
         const r = await mandarALaCaja({ sala, movimiento: p.movimiento });
-        if (r?.error) fallo('La caja no confirmó', mensajeAmigable(r.error));
+        if (r?.error) fallo('La caja no confirmó', noSalio(r) ? mensajeAmigable(r.error) : avisoDeSalida(motivoDeSalida(r.error), p.folio));
         else listo('Salida confirmada', p.folio ? `Imprime el vale ${p.folio} desde el detalle de la bolsa.` : `De la caja · ${formatMoney(p.monto)}`);
         await releerPendientes();
         return;
@@ -414,9 +414,9 @@ export default function SacarDinero() {
         return;
       }
       if (esSinConfirmar(r)) {
-        const motivo = r?.error ? mensajeAmigable(r.error) : reg.motivo || null;
+        const motivo = motivoDeSalida(r?.error) ?? reg.motivo ?? null;
         guardarPendiente({ ...reg, motivo });
-        fallo('La caja no confirmó', conMotivo(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR, motivo));
+        fallo('La caja no confirmó', avisoDeSalida(motivo, reg.bolsa?.operacion.folio));
         return;
       }
       // De la caja de otro día: el dinero pudo salir aquel día. No se olvida.
@@ -459,11 +459,11 @@ export default function SacarDinero() {
         const r = await anotarSalida(datosCaja);
         // No se sabe si salió: se guarda para confirmarla con la misma clave.
         if (esSinConfirmar(r)) {
-          const motivo = r?.error ? mensajeAmigable(r.error) : null;
+          const motivo = motivoDeSalida(r?.error);
           const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(clave) }, bolsa: null, motivo,
             papel: { etiqueta: t.etiqueta, detalle: [entidadDicha, nota.trim()].filter(Boolean).join(' · '), persona: identidad?.persona?.name || entidad.trim() } };
           guardarPendiente(registro); releerPendientes(); descartar();
-          fallo('La caja no confirmó', conMotivo(TEXTO_SIN_CONFIRMAR, motivo));
+          fallo('La caja no confirmó', avisoDeSalida(motivo));
           return;
         }
         if (r?.error?.noFueHoy) { descartar(); fallo('No se mandó', mensajeAmigable(r.error)); router.back(); return; }
@@ -510,11 +510,11 @@ export default function SacarDinero() {
           /* No se sabe si la caja escribió su parte: la de la bolsa NO se anula
            * y no se dice «No se sacó nada». El vale sale al confirmar. */
           if (esSinConfirmar(rc)) {
-            const motivo = rc?.error ? mensajeAmigable(rc.error) : null;
+            const motivo = motivoDeSalida(rc?.error);
             const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(clave) }, motivo,
               bolsa: { operacion: data, repartos: eleccion.repartos } };
             guardarPendiente(registro); releerPendientes();
-            fallo('La caja no confirmó', conMotivo(textoMixtaSinConfirmar(data.folio), motivo));
+            fallo('La caja no confirmó', avisoDeSalida(motivo, data.folio));
             return;
           }
           if (rc?.error?.noFueHoy) { descartar(); fallo('No se mandó', mensajeAmigable(rc.error)); router.back(); return; }

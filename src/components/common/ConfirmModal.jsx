@@ -37,7 +37,11 @@ const ConfirmModal = ({
     // Falta un dato que el diálogo mismo pide (una fecha, un motivo): el botón
     // espera. Mejor que dejarlo apretar y contestar con un error.
     confirmDisabled = false,
+    // Al abrir, el foco en la salida que no hace nada: una lectura del escáner
+    // termina en Enter y no debe confirmar.
+    focoEnCancelar = false,
 }) => {
+    const sinFoco = focoEnCancelar ? { 'data-sin-foco-inicial': true } : null;
     // En táctil el cuerpo es el canónico de hoja: título a la izquierda, ícono
     // en línea y botones apilados de ancho completo. El de abajo es el cuerpo de
     // escritorio y se queda como está — un panel centrado de 384px SÍ quiere su
@@ -68,6 +72,7 @@ const ConfirmModal = ({
                             loading={isProcessing}
                             disabled={confirmDisabled}
                             onClick={onConfirm}
+                            {...sinFoco}
                         >
                             {isProcessing
                                 ? (isDestructive ? 'Eliminando…' : 'Confirmando…')
@@ -136,6 +141,7 @@ const ConfirmModal = ({
                     // vez decían lo mismo dos veces (reporte del 29-oct).
                     disabled={isProcessing || confirmDisabled}
                     onClick={onConfirm}
+                    {...sinFoco}
                 >
                     {isProcessing
                         ? (isDestructive ? 'Eliminando…' : 'Confirmando…')

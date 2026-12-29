@@ -3938,6 +3938,14 @@
    "area": "plataforma",
    "por": "código"
   },
+  "envio_terminar": {
+   "area": "app-clientes",
+   "por": "tablas"
+  },
+  "envio_tomar": {
+   "area": "app-clientes",
+   "por": "tablas"
+  },
   "envios_json": {
    "area": "traslados",
    "por": "tablas"

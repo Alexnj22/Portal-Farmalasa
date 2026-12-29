@@ -53,12 +53,13 @@ import { estadoDeCaja, dejarComprobanteEnCola } from '@nucleo/data/bolsas';
 import {
     MAX_PRODUCTOS, NOMBRE_DE_PROGRAMA, PAGOS, agregarConCantidad, agregarLinea, datosQueFaltan, desgloseDeVenta, descuentoDePuntos, estadoDePreventa,
     faltanParaCcf, diferenciasDelCobro, lineasDeVenta, lineasParaCotizar, lineasParaEnviar, maximoDePuntos, opcionesDePresentacion, montoDelCorreo, mesDeVencimiento, mismoLote, planDeLotes, queCompletar, nombreDeComprobante, nombreDeLista, opcionesDePrecio,
-    copagoDe, cubreDe, limpiarGestion, notaDeBeneficiario, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
+    copagoDe, cubreDe, limpiarGestion, motivoDePreventa, notaDeBeneficiario, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, sinConfirmar, totalesDe, vencePronto,
 } from '@nucleo/utils/preventaDirecta';
 import {
     cambiosAlCobrar, cobrarLoQueSeVe, conSusPuntos, contenidoGuardado, contenidoVisto, esConvenioSinCopago, mismoContenido, mixtoDelConvenio, motivoCajaDistinta,
     notaLibre, pagoAlGuardar, porQueNoSeGuarda,
 } from '@nucleo/utils/cobrarLoQueSeVe';
+import { claveDelEnvio, trasEnviarVenta } from '@nucleo/utils/claveDeEnvio';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { datosDeLoBuscado, esContribuyente } from '@nucleo/utils/clienteValidacion';
@@ -510,15 +511,19 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // ── Enviar o corregir ─────────────────────────────────────────────────
     const [enviando, setEnviando] = useState(false);
     const [resultado, setResultado] = useState(null);
+    // La anterior no aparece en caja: otra sale sólo si la persona dice que no está.
+    const [porRepetir, setPorRepetir] = useState(null);
     const bloqueada = problemas.length > 0 || revisando;
     // `yCobrar` (venta rápida, 2026-12-11): la misma preventa, y en vez de
     // dejarla en la cola se abre su cobro aquí mismo (`onCobrarYa`).
     const enviar = async (opciones) => {
         const yCobrar = opciones?.yCobrar === true;
+        const noEstaEnCaja = opciones?.noEstaEnCaja === true;
+        setPorRepetir(null);
         if (bloqueada || enviando || !puedeVender || frenaEntrada) return;
         setEnviando(true);
         const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} ${formatMoney(saldoUsado)}: facturar total` : '';
-        const r = await enviarPreventaDirecta({
+        const datos = {
             branchId: sala, customerId: clienteId, documento: venta.documento, pago: pagoQueViaja, puntos,
             nota: conCopago ? notaDeCopago({ gestion: venta.gestion, asegurado: venta.asegurado, nota: venta.nota })
                 : conCubre ? notaDeBeneficiario({ convenio: nombreConvenio, asegurado: venta.asegurado, nota: venta.nota })
@@ -526,10 +531,22 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             aseguradoId: conBeneficiario ? venta.asegurado?.id : null,
             lineas: lineasParaEnviar(venta.lineas), preventaId: venta.corrigiendo?.id ?? null,
             // Lo que se ve es lo que se manda: si la base calcula otro total, frena.
-            totalEsperado: aPagar,
-        });
+            totalEsperado: aPagar, repiteDe: venta.repite ?? null,
+        };
+        // Queda en el borrador antes de enviar: si la página se cierra a la mitad, repite la misma.
+        const envio = claveDelEnvio(venta.envio, datos);
+        saveDraft(claveBorrador, { ...venta, envio });
+        setVenta((v) => ({ ...v, envio }));
+        const r = await enviarPreventaDirecta({ ...datos, clave: envio.clave, clavesAntes: envio.antes, noEstaEnCaja });
         setEnviando(false);
-        if (!r?.ok) { showToast('No llegó a caja', `${r?.error ?? 'Algo falló.'} Revisa la venta e intenta de nuevo.`, 'error'); setVuelta((n) => n + 1); return; }
+        const { marcas, aviso } = trasEnviarVenta(r, { envio, repite: venta.repite });
+        setVenta((v) => ({ ...v, ...marcas }));
+        if (aviso) {
+            if (aviso.preguntar) setPorRepetir({ ...aviso, yCobrar });
+            else showToast(aviso.titulo, aviso.texto, aviso.duda ? 'warning' : 'error', 10000);
+            if (aviso.duda) recargar(); else setVuelta((n) => n + 1);
+            return;
+        }
         // El saldo apartado queda ligado a su preventa: si se descarta, vuelve solo.
         const idPreventa = Number(typeof r.preventa === 'object' ? r.preventa?.id : r.preventa);
         if (venta.saldo?.uso_id && idPreventa > 0) {
@@ -870,7 +887,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         alBuscador();
     };
     const repetir = (p) => {
-        setVenta({ ...VACIA, lineas: lineasDeVenta(p.venta).map((l) => (puedeAutorizar ? l : { ...l, lista: null })), cliente: p.customer_id ? { id: p.customer_id, name: p.cliente } : null });
+        setVenta({ ...VACIA, lineas: lineasDeVenta(p.venta).map((l) => (puedeAutorizar ? l : { ...l, lista: null })), cliente: p.customer_id ? { id: p.customer_id, name: p.cliente } : null, repite: sinConfirmar(p) ? p.id : null });
         setResultado(null);
         setPestana('nueva');
         alBuscador();
@@ -1504,6 +1521,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 title={`La ${borradaEnCaja?.externo_ref ? `#${borradaEnCaja.externo_ref}` : borradaEnCaja?.codigo ?? ''} ya no está en caja`}
                 message="¿La borraron en caja? Si es así, se marca anulada aquí. Si se facturó, aparece como facturada en un momento."
                 confirmText="Sí, la borraron" />
+            <ConfirmModal isOpen={Boolean(porRepetir)} onClose={() => { setPorRepetir(null); alBuscador(); }}
+                onConfirm={() => enviar({ yCobrar: porRepetir?.yCobrar, noEstaEnCaja: true })}
+                title={porRepetir?.titulo ?? ''} message={porRepetir?.texto ?? ''} confirmText="Enviar otra vez" cancelText="Volver" isDestructive={false} focoEnCancelar />
             <ConfirmModal isOpen={porVaciar} onClose={() => { setPorVaciar(false); alBuscador(); }} onConfirm={vaciar}
                 title={venta.corrigiendo ? '¿Dejar de corregir?' : '¿Vaciar la venta?'}
                 message={venta.corrigiendo ? 'La preventa en caja queda como estaba.' : 'Se quitan el cliente y los productos.'}
@@ -2565,7 +2585,7 @@ function Tarjeta({ p, puedeVender, onCorregir, onRepetir, onAnular }) {
                             </ul>
                         </Notice>
                     )}
-                    {p.error && <Notice variant={p.estado === 'viva' ? 'warning' : 'danger'}>{p.error}</Notice>}
+                    {p.error && <Notice variant={p.estado === 'viva' || sinConfirmar(p) ? 'warning' : 'danger'}>{motivoDePreventa(p)}</Notice>}
                     {(p.avisos ?? []).map((a) => <Notice key={a} variant="warning">{a}</Notice>)}
                     {puedeVender && (
                         <div className="flex flex-wrap gap-2">

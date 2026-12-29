@@ -1007,6 +1007,8 @@ export const AREAS = [
                  'producto_cantidad_habitual',
                  // La preventa de una reserva enviada a caja (2026-10-21).
                  'preventas', 'preventa_cobros_con_monto', 'convenio_beneficiarios',
+                 // La clave de cada envío: el que llega dos veces se hace una (2026-12-29).
+                 'envios_con_clave',
                  // Frases del día cargadas en el portal (2026-11-03).
                  'app_frases',
                  // El libro del saldo a favor: usos (pasados a puntos), devoluciones y vencimientos (2026-10-21).

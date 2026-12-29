@@ -9,6 +9,7 @@ import PortalInput from '../common/PortalInput';
 import PortalTextarea from '../common/PortalTextarea';
 import { corregirLectura, registrarLectura, rotularRango } from '@nucleo/data/bitacoras';
 import { rango12 } from '@nucleo/utils/hora';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Anotar —o corregir— una lectura.
@@ -75,7 +76,7 @@ export default function AnotarLectura({ area, franja, lectura, fecha, valores, o
                 temperatura: tempNum, humedad: area.mide_humedad ? hum : null, accion,
             });
         setGuardando(false);
-        if (res.error) { setError(res.error); return; }
+        if (res.error) { setError(textoLegible(res.error)); return; }
         onCerrar(true);
     }, [corrigiendo, lectura, tempNum, area, hum, accion, motivo, fecha, franja, onCerrar]);
 

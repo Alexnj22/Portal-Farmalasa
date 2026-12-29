@@ -23,6 +23,7 @@ import { printPerSucursal, getExactPageGroups } from '@nucleo/utils/pedidoPrint'
 import { capturarHojasDelPedido, confirmarPedidoDirecto, vistaPreviaDePedido } from '@nucleo/data/accionesDePedido';
 import { nivelDeUrgenciaDeSala, ordenarSinBodega, salaSinMinMaxPublicado, ultimoPedidoDeSala, urgenciaDeSala } from '@nucleo/utils/tableroDePedidos';
 import { ERP_NAMES, SUCURSALES } from '@nucleo/constants/erp';
+import { esErrorDeConexion } from '@nucleo/utils/errorDeRed';
 import { fetchActiveEmployeesBasic, fetchTableroParaGenerarPedido } from '@nucleo/data/pedidos';
 import LiquidTooltip from '../../components/common/LiquidTooltip';
 
@@ -34,7 +35,7 @@ function friendlyError(e) {
         return msg.replace(/^REGLAS_PENDIENTES:\s*/, '');
     if (/statement timeout|canceling statement/i.test(msg))
         return 'El cálculo tardó demasiado. Elige menos sucursales e intenta de nuevo.';
-    if (/Failed to fetch|NetworkError|network/i.test(msg))
+    if (esErrorDeConexion(msg) || /network/i.test(msg))
         return 'No hay conexión. Revisa tu internet e intenta de nuevo.';
     if (/abastecida|nada que pedir/i.test(msg))
         return msg;

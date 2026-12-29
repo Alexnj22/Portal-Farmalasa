@@ -17,6 +17,7 @@
 // clave de siempre: lo que un navegador ya tenía en cola se sigue leyendo.
 import * as almacen from '@plataforma/almacen';
 import { emitir } from '@plataforma/eventos';
+import { esErrorDeConexion } from '../utils/errorDeRed';
 import {
     crearPedido, guardarPagos, facturarPedido, enviarContingencia, fetchPedidoPorUuid, mensajeDeDistribucion,
 } from './distribucion';
@@ -61,7 +62,7 @@ export function uuidV4() {
  */
 export function esErrorDeRed(e) {
     const m = `${e?.name ?? ''} ${e?.message ?? ''}`;
-    return /Failed to fetch|NetworkError|Load failed|network|FunctionsFetchError|fetch failed|Failed to send a request/i.test(m);
+    return esErrorDeConexion(e) || /network|FunctionsFetchError|Failed to send a request/i.test(m);
 }
 
 /**

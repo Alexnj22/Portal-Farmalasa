@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient';
 import { ponerReportero } from '../utils/errorMessages';
+import { TEXTO_DE_RED } from '../utils/errorDeRed';
 import { alCortarseUnGuardado } from '../utils/guardadosCortados';
 import { escucharSalida, escucharVisibilidad, visibilidad } from '@plataforma/cicloDeVida';
 
@@ -8,7 +9,7 @@ import { escucharSalida, escucharVisibilidad, visibilidad } from '@plataforma/ci
 // una llega aquí como error de red, ANTES de avisar que la página se va (medido
 // en Firefox el 2026-12-28: 0.1 a 0.7 s antes). Por eso un corte espera: si la
 // página se va, se descarta.
-const CORTE = /NetworkError|Failed to fetch|Load failed|Network request failed|AbortError|operation was aborted|Failed to send a request to the Edge Function|imported module|Importing a module script/i;
+const CORTE = new RegExp(`${TEXTO_DE_RED.source}|AbortError|operation was aborted|Failed to send a request to the Edge Function|imported module|Importing a module script`, 'i');
 // Lo que la persona pidió y no salió, y la pantalla que no abrió: se reportan
 // aunque pasen una vez. Un corte de lectura, sólo si se repite.
 const SIEMPRE = /Failed to send a request to the Edge Function|imported module|Importing a module script/i;
@@ -39,6 +40,7 @@ const JUNTO = 10_000;
 export function instalarReporteDeErrores(dondeEstoy, version = null) {
     let yendose = false;
     let cortes = [];
+    let guardadoCortado = -Infinity; // ya queda anotado como guardado: el error que ve la pantalla es el mismo
     const enEspera = new Map(); // el reloj → qué hacer si la página se va antes
 
     escucharSalida(() => {
@@ -71,7 +73,7 @@ export function instalarReporteDeErrores(dondeEstoy, version = null) {
         const reloj = setTimeout(() => {
             enEspera.delete(reloj);
             const va = corte
-                ? repetido || SIEMPRE.test(texto)
+                ? SIEMPRE.test(texto) || (repetido && Math.abs(guardadoCortado - cuando) > JUNTO)
                 : !cortes.some((c) => Math.abs(c - cuando) <= JUNTO);
             if (va) mandar(falla, pantalla);
         }, ESPERA);
@@ -85,6 +87,7 @@ export function instalarReporteDeErrores(dondeEstoy, version = null) {
     alCortarseUnGuardado(({ destino, rpc, funcion, error, mandarYa }) => {
         let pantalla = null;
         try { pantalla = dondeEstoy?.() ?? null; } catch { /* sin ruta */ }
+        if (!funcion) guardadoCortado = Date.now();
         const detalle = { codigo: null, status: null, version, guardado: true, ...(rpc ? { rpc } : {}) };
         const alSalir = () => mandarYa({
             pantalla, accion: null, mensaje: `Guardado cortado al salir: ${destino}`, detalle: { ...detalle, al_salir: true },

@@ -16,6 +16,7 @@ import { borrarTodosLosBorradores, fijarDuenoDeBorradores } from "../utils/draft
 import { soltarPushDelEquipoSiEsCompartido, soltarPushAlCerrarLaPagina } from "@plataforma/pushEquipo";
 import { programarEn } from "../utils/temporizadorLargo";
 import { equipoPropio } from "../utils/equipoPropio";
+import { esErrorDeConexion } from "../utils/errorDeRed";
 
 const AuthContext = createContext(null);
 
@@ -46,11 +47,7 @@ const withTimeout = (promise, ms, label = "timeout") =>
 // Transient DNS/network failures (ERR_NAME_NOT_RESOLVED, etc.) surface as "Failed to fetch"
 // from the browser's fetch API, regardless of which Supabase client (auth/postgrest/functions) made the call.
 const NETWORK_ERROR_MSG = 'No hay conexión a internet. Revisa tu WiFi o tus datos e intenta de nuevo.';
-const isNetworkError = (err) => {
-  if (!err) return false;
-  const text = String(err.message || err.name || '');
-  return err.name === 'AuthRetryableFetchError' || /Failed to fetch|NetworkError|Load failed/i.test(text);
-};
+const isNetworkError = esErrorDeConexion;
 // Retries a Supabase call ({data,error} shape) up to `attempts` times when the failure
 // looks like a transient network blip — most DNS/connectivity hiccups clear within a couple seconds.
 const withNetworkRetry = async (fn, attempts = 3, delayMs = 1200) => {

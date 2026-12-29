@@ -1450,7 +1450,7 @@ export const AREAS = [
             'supabase/functions/_shared/procesosDeSalvi.ts',
             'src/plataforma/archivosEnEspera.js', 'src/data/fotosEnEspera.js', 'src/hooks/useColasEnEspera.js', 'src/data/ingresosEnEspera.js',
             'src/components/forms/FormAuditDetail.jsx',
-            'src/data/egreso.js', 'src/data/reporteDeErrores.js', 'src/utils/guardadosCortados.js',
+            'src/data/egreso.js', 'src/data/reporteDeErrores.js', 'src/utils/guardadosCortados.js', 'src/utils/errorDeRed.js',
             // 2026-12-21: las edge functions anotan sus fallas en errores_portal.
             'supabase/functions/_shared/errores.ts',
             // 2026-11-04: Saly, ayuda en pantalla.

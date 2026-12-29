@@ -10,6 +10,7 @@ import { fmtCuando } from '@nucleo/utils/trasladoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ChipPersona } from '../solicitudes/PersonasSolicitud';
 import Notice from '../../components/common/Notice';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 
 // Lo que faltó en una bolsa, y qué se hizo con eso.
 //
@@ -89,7 +90,7 @@ export function FilaFaltante({ faltante: f, onHecho, personaPor = null, supervis
         setOcupado(true); setError('');
         const r = await ingresarAparecido(f);
         setOcupado(false);
-        if (!r.ok) { setError(r.error); return; }
+        if (!r.ok) { setError(textoLegible(r.error)); return; }
         onHecho?.();
     };
 

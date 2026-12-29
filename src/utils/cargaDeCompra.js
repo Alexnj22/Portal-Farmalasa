@@ -8,6 +8,7 @@
 // y la revisión (`simularCarga`).
 import { formatMoney } from './formatNumber';
 import { calcMargin, marginLabel } from './preciosDeProducto';
+import { costoConIva, MARGEN_BAJO } from './costoConIva';
 
 // Lo que la persona ajustó en un renglón: unidades por cada una del proveedor,
 // lote y vencimiento. Arranca con lo que trae la propuesta.
@@ -688,18 +689,36 @@ export const faltaDelRenglon = (r, aj, confirmado, elegido = null) => {
 export function costoDeLaRevision(x) {
     if (!x?.linea || x.linea.bandera !== 'PRODUCTO') return null;
     const nuevo = Number(x.linea.compra), antes = x.costo_anterior, venta = Number(x.linea.venta);
-    const cambio = antes ? (nuevo - antes) / antes * 100 : null;
-    const margen = calcMargin(venta, nuevo);
+    // Los precios de venta llevan IVA: el margen y el cambio se miran con el
+    // costo también con IVA. El de antes es el del catálogo, siempre sin IVA.
+    const exento = Number(x.linea.exento) === 1;
+    const nuevoConIva = costoConIva(nuevo, { exento, ivaIncluido: !!x.iva_incluido });
+    const antesConIva = costoConIva(antes, { exento });
+    const cambio = antesConIva && nuevoConIva != null ? (nuevoConIva - antesConIva) / antesConIva * 100 : null;
+    const margen = calcMargin(venta, nuevoConIva);
     const ventaAntes = x.venta_anterior ?? null;
-    // Si el costo sube y la viñeta no se movió: la que mantendría el margen que
-    // tenía antes, para preguntar si la caja trae precio nuevo.
-    const mAntes = ventaAntes > 0 && antes > 0 ? (ventaAntes - antes) / ventaAntes : null;
-    const sugerida = cambio != null && cambio >= 0.5 && mAntes > 0 && mAntes < 0.9
-        && Math.abs(venta - ventaAntes) < 0.005 ? subirA5(nuevo / (1 - mAntes)) : null;
+    const mAntes = calcMargin(ventaAntes, antesConIva);
+    // El costo sube y el Regular no se movió. Se informa y nada más: el Regular
+    // es el precio impreso en la caja y nunca se propone subirlo (usuario,
+    // 2026-12-29: «no me puede sugerir subir el precio de viñeta»).
+    const sube = cambio != null && cambio >= 0.5 && mAntes != null && Math.abs(venta - ventaAntes) < 0.005;
     return {
-        nuevo, antes, venta, cambio, margen, alerta: marginLabel(margen), ventaAntes,
-        margenAntes: mAntes != null ? mAntes * 100 : null,
-        sugerida: sugerida > ventaAntes ? sugerida : null,
+        nuevo, antes, nuevoConIva, antesConIva, venta, cambio, margen, alerta: marginLabel(margen, MARGEN_BAJO), ventaAntes,
+        margenAntes: mAntes,
+        sube,
+    };
+}
+
+/** Lo que dice el aviso cuando sube el costo y el Regular sigue igual, en tres
+ *  partes: la del margen lleva color sólo si queda bajo (`alerta`). */
+export function textoDeCostoQueSube(c) {
+    if (!c?.sube) return null;
+    const pct = (n) => `${Math.round(n)} %`;
+    return {
+        costo: `El costo con IVA sube ${c.cambio.toFixed(1)} %, de ${formatMoney(c.antesConIva)} a ${formatMoney(c.nuevoConIva)}.`,
+        margen: `El margen pasa de ${pct(c.margenAntes)} a ${pct(c.margen)}.`,
+        cierre: 'Si la caja trae otro precio impreso, escríbelo en Regular.',
+        alerta: c.alerta,
     };
 }
 

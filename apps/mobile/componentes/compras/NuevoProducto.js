@@ -1,7 +1,7 @@
 // Producto nuevo desde un renglón de la factura, NATIVO — el `NuevoProducto`
 // del portal. Copia de un producto PARECIDO categoría, laboratorio, marca, las
-// casillas y un precio con su mismo margen, y sólo pide lo que el modelo no
-// puede saber. «Revisar» arma el alta sin crearla (`simularProductoNuevo`);
+// casillas y los % de cada lista, y sólo pide lo que el modelo no puede saber.
+// El Regular se escribe siempre: es el precio impreso en la caja. «Revisar» arma el alta sin crearla (`simularProductoNuevo`);
 // «Crear producto» la da de alta con lo MISMO que se revisó.
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
@@ -53,7 +53,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres }); }, [clave, f, modelo, niveles, pres]);
+  useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres, escrito: true }); }, [clave, f, modelo, niveles, pres]);
   const regular = Number(f.precio) || 0;
   const { precios, descuentos } = preciosDelAlta({ regular, niveles, propuesta, descuentosModelo: propuesta?.descuentos });
 
@@ -72,9 +72,8 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
     if (e) { setError(e); return; }
     if (resultado.catalogos) setCat(resultado.catalogos);
     const r = resultado.revision;
-    // Lo que la persona no tocó toma lo sugerido.
-    setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(VACIO).map((k) => [k, x[k] ?? r.valores[k]])),
-      precio: x.precio !== '' ? x.precio : (r.precio_sugerido != null ? String(r.precio_sugerido) : '') }));
+    // Lo que la persona no tocó toma lo del parecido. El Regular no: se escribe.
+    setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(VACIO).map((k) => [k, x[k] ?? r.valores[k]])) }));
     if (Array.isArray(r.precios) && r.precios.length) {
       setProp(Object.assign([...r.precios], { descuentos: r.descuentos_modelo ?? r.descuentos ?? null }));
       // Los niveles quedan como % del Regular: si cambia el Regular, bajan con él.
@@ -127,7 +126,6 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const rotuloDe = (k) => opciones(k).find((o) => o.id === String(f[k] ?? ''))?.label;
   const malNombre = problemaDelNombre(f.nombre, { laboratorio: rotuloDe('laboratorio'), proveedor: rotuloDe('proveedor') });
   const mismo = modelo && !eligiendo && pareceElMismoProducto(f.nombre, modelo.nombre);
-  const margenSugerido = res?.precio_sugerido > 0 ? Math.round((1 - costo / res.precio_sugerido) * 100) : null;
   const otros = [...(res?.existentes ?? []), ...(res?.parecidos ?? [])].filter((x) => x.activo);
 
   return (
@@ -175,13 +173,14 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
                 onSubmitEditing={agregarCodigo} onBlur={agregarCodigo} />
               {errCodigo ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{errCodigo}</Text> : null}
             </Seccion>
-            <Seccion titulo="Precios" pie={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
-              {modelo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Los % salen de ${modelo.nombre} (el parecido).${margenSugerido != null ? ` El Regular sugerido es el costo con su margen (${margenSugerido} %).` : ''}`}</Text> : null}
+            <Seccion titulo="Precios" pie={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}`}>
+              {modelo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Los % salen de ${modelo.nombre} (el parecido).`}</Text> : null}
               {NIVELES_DEL_ALTA.map((n, k) => {
                 if (k === 0) return (
                   <View key={n.key} style={{ gap: 4 }}>
                     <Rotulo>{`${n.label} ($)`}</Rotulo>
                     <Campo multiline={false} keyboardType="decimal-pad" value={f.precio} onChangeText={(v) => poner('precio', String(v).replace(/[^\d.]/g, ''))} />
+                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Escribe el precio impreso en la caja.</Text>
                   </View>
                 );
                 const nv = niveles?.[k];

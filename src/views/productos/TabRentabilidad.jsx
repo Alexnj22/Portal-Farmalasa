@@ -11,16 +11,14 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 
 // Los productos a los que la viñeta ya no les deja margen: los que quedaron
 // bajo 15 % (la misma regla del catálogo) y los que perdieron 5 puntos o más
-// en el período. El «antes» es el historial de precios; la sugerida recupera
-// ese margen (o 25 % si no hay historial), al múltiplo de 5 centavos de arriba.
-// Sólo informa: el precio se cambia en la carga de la compra o en el sistema.
+// en el período. El «antes» es el historial de precios.
+// Sólo informa y no propone subir el Regular: es el precio impreso en la caja.
 const COLS = [
     { key: 'producto', label: 'Producto',  align: 'left'  },
     { key: 'costo',    label: 'Costo',     align: 'right' },
     { key: 'vineta',   label: 'Regular',   align: 'right' },
     { key: 'margen',   label: 'Margen',    align: 'right' },
     { key: 'antes',    label: 'Antes',     align: 'right', hideBelow: 'md' },
-    { key: 'sugerida', label: 'Sugerida',  align: 'right' },
 ];
 const FILTROS = [
     { value: 'todos',   label: 'Todos' },
@@ -68,8 +66,8 @@ export default function TabRentabilidad({ searchTerm = '' }) {
         <div className="p-5 md:p-6 space-y-4">
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
             <Notice variant="info" icon={TrendingDown}>
-                Productos con una viñeta que deja menos de 15 % sobre el costo. También los que bajaron 5 puntos o más de margen en el período.
-                «Sugerida» es la viñeta que recupera el margen de antes. El historial de costos empieza el 13-ago-2026.
+                Productos con un precio Regular que deja menos de 15 % sobre el costo. También los que bajaron 5 puntos o más de margen en el período.
+                El Regular es el precio impreso en la caja: aquí no se propone subirlo. El historial de costos empieza el 13-ago-2026.
                 {filas && <> Hoy: <b>{cuenta.perdida}</b> en pérdida · <b>{cuenta.bajo}</b> con margen bajo · <b>{cuenta.bajo5}</b> que bajaron.</>}
             </Notice>
             <div className="flex flex-wrap items-end gap-3">
@@ -81,7 +79,6 @@ export default function TabRentabilidad({ searchTerm = '' }) {
                 movil={{ identidad: 'producto', ancla: 'margen' }}>
                 {vista.map((x, i) => {
                     const cayo = x.margen_antes != null ? x.margen_antes - x.margen : null;
-                    const sube = x.sugerida > x.vineta + 0.004;
                     return (
                         <DataRow key={`${x.product_id}-${x.id_presentacion}`} index={i}>
                             <DataCell>
@@ -108,9 +105,6 @@ export default function TabRentabilidad({ searchTerm = '' }) {
                                         <p className="text-micro text-content-3">{formatMoney(x.costo_antes)} · {formatMoney(x.vineta_antes)} · {fechaNumerica(String(x.desde).slice(0, 10))}</p>
                                     </>
                                 ) : '—'}
-                            </DataCell>
-                            <DataCell align="right" className="tabular-nums font-bold">
-                                {sube ? formatMoney(x.sugerida) : '—'}
                             </DataCell>
                         </DataRow>
                     );

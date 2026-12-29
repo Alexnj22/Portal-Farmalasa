@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import { AREAS, EJES, TOPE_SIN_SELLO } from '../auditoria/areas.mjs';
+import { CLASES, RUTA_RESERVADAS, areaReservada, huellaDe, leerReservadas } from '../auditoria/reservadas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRO = path.join(RAIZ, 'auditoria', 'registro.json');
@@ -197,6 +198,13 @@ case 'sincronizar': {
         catch (e) { morir(`No se pudo leer producción: ${e.message}\n    Alternativa: npm run auditoria:sincronizar -- <archivo.json>`); }
     }
     if (!datos?.tablas || !datos?.crons) morir('El archivo tiene que traer `tablas` y `crons`.');
+    // La foto se commitea: las reservadas no se escriben, sólo se dice cuántas son.
+    const reservadas = leerReservadas();
+    const antes = datos.tablas.length + datos.crons.length;
+    datos.tablas = datos.tablas.filter(t => !areaReservada(reservadas, 'tablas', t));
+    datos.crons = datos.crons.filter(c => !areaReservada(reservadas, 'crons', c));
+    const fuera = antes - datos.tablas.length - datos.crons.length;
+    if (fuera) console.log(`\n  ${fuera} pieza(s) reservada(s) quedaron fuera de la foto.`);
     escribir(SNAPSHOT, {
         generado: new Date().toISOString(),
         tablas: datos.tablas.sort(),
@@ -211,6 +219,20 @@ case 'sincronizar': {
     break;
 }
 
+// ── reservar ────────────────────────────────────────────────────────────────
+case 'reservar': {
+    const [area, clase, ...piezas] = resto;
+    if (!AREAS.some(a => a.id === area)) morir(`No existe el área «${area}».`);
+    if (!CLASES.includes(clase) || !piezas.length) morir(`Uso: npm run auditoria:reservar -- <area> <${CLASES.join('|')}> <nombre> […]`);
+    const r = leer(RUTA_RESERVADAS, {});
+    r[clase] = { ...r[clase], ...Object.fromEntries(piezas.map(n => [huellaDe(n), area])) };
+    // Ordenadas por huella: el orden de carga no dice nada.
+    r[clase] = Object.fromEntries(Object.entries(r[clase]).sort(([a], [b]) => a.localeCompare(b)));
+    escribir(RUTA_RESERVADAS, r);
+    console.log(`\n  ✓ ${piezas.length} huella(s) de ${clase} en ${area}.\n`);
+    break;
+}
+
 default:
     console.log(`
   Registro de auditoría del portal
@@ -219,6 +241,7 @@ default:
     npm run auditoria:desbloquear -- <area> "..."  abrir un área congelada
     npm run auditoria:sellar -- <area> "..."       volver a cerrarla tras verificar
     npm run auditoria:recalcular                   derivar pct y estado de los ejes
+    npm run auditoria:reservar -- <area> <clase> <nombre> […]  declarar por huella
     npm run auditoria:sincronizar                  refrescar el snapshot leyendo producción
 
   Áreas: ${AREAS.map(a => a.id).join(', ')}

@@ -1,0 +1,51 @@
+{
+  "nota": "sha256(nombre) recortado a 16 → área. Se declara por huella mientras su migración no se archive; al archivarla pasa a funciones.json o a areas.mjs. Se escribe con `npm run auditoria:reservar`.",
+  "funciones": {
+    "0569b5f3ce908470": "pedidos",
+    "0adf91bbfa1d0d32": "sucursales",
+    "0c60899c14bcf1bb": "inventario",
+    "0c66a5fe9e0a131e": "sucursales",
+    "126f75dd27ce5d72": "inventario",
+    "1406851cf2a88b3a": "inventario",
+    "2859b8e50a79a424": "pedidos",
+    "38c9209646f54537": "sucursales",
+    "453dd7667a79951c": "sucursales",
+    "494b07a554ce029c": "minmax",
+    "4ac447f9458e994f": "sucursales",
+    "50ddd0fe43037146": "sucursales",
+    "587f2995b6ba4235": "minmax",
+    "5c9f390eb88ba365": "inventario",
+    "619ea84bd1d3ac24": "inventario",
+    "6491d79e246c102b": "inventario",
+    "66f9d3e4d4fe1fd0": "sucursales",
+    "687aaa44ff9548df": "ventas",
+    "7043c11af7dc0d15": "inventario",
+    "78e3f8c4cdfd0562": "sucursales",
+    "819632da9429ee0d": "sucursales",
+    "86624fe86ee1caf4": "inventario",
+    "95603ce2863d5a08": "inventario",
+    "9ecae647cf0bb605": "sucursales",
+    "a4bcbcf089192df5": "pedidos",
+    "adeec10015891bf4": "inventario",
+    "b4b5967ed8c601be": "minmax",
+    "b74612dfb28135de": "inventario",
+    "bb1a3e8d2452005a": "minmax",
+    "c703961011dc68c5": "inventario",
+    "d1f635e8e5f4c640": "inventario",
+    "d46e3f6a45df3f78": "sucursales",
+    "d4e3d132d0254d51": "inventario",
+    "d4fd09475c2a6a05": "sucursales",
+    "df6a2eba55c9822e": "pedidos",
+    "e5b40de9e2ab1f0f": "sucursales",
+    "edd2eef2d0525137": "sucursales",
+    "f622040964e1e4cc": "sucursales",
+    "fa5fa2564953fbd5": "sucursales",
+    "fdd9632f6329f88e": "metas"
+  },
+  "tablas": {
+    "89da0ad747b4d862": "sucursales"
+  },
+  "crons": {
+    "3621ea5904382c52": "sucursales"
+  }
+}

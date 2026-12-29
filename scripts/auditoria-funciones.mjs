@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AREAS, areaDeArchivo } from '../auditoria/areas.mjs';
+import { areaReservada, leerReservadas } from '../auditoria/reservadas.mjs';
 import { abrirCanal } from './lib/canal-supabase.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,7 +57,12 @@ SELECT json_build_object(
 const canal = abrirCanal('auditoria-funciones');
 let prod;
 try { prod = canal.consultar(SQL)[0].r; } finally { canal.cerrar(); }
+// Las reservadas no entran a `funciones.json`: ese archivo se commitea.
+const reservadas = leerReservadas();
+const deReserva = prod.funciones.filter(f => areaReservada(reservadas, 'funciones', f.n)).length;
+prod.funciones = prod.funciones.filter(f => !areaReservada(reservadas, 'funciones', f.n));
 const nombres = new Set(prod.funciones.map(f => f.n));
+if (deReserva) console.log(`\n  ${deReserva} función(es) reservada(s) quedaron fuera.`);
 
 // ── dueños conocidos ────────────────────────────────────────────────────────
 const areaDeTabla = new Map(), areaDeCron = new Map(), areaDeEdge = new Map();

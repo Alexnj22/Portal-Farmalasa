@@ -42,6 +42,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import { AREAS, EJES, TOPE_SIN_SELLO, areaDeArchivo } from '../auditoria/areas.mjs';
+import { CLASES, areaReservada, huellaDe, leerReservadas } from '../auditoria/reservadas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -79,6 +80,17 @@ if (!MODO_HOOK && !args.includes('--sin-red') && !process.env.AUDITORIA_DIR) {
         vivo = { generado: new Date().toISOString(), ...(await leerCatalogoDeProduccion()) };
     } catch (e) { errorVivo = e.message; }
 }
+// Las pruebas pueden traer su propio «en vivo»: hay chequeos que la foto no cubre.
+if (process.env.AUDITORIA_DIR && !MODO_HOOK) vivo = leerJson(path.join(dir, 'vivo.json'), null);
+const reservadas = leerReservadas(path.join(dir, 'reservadas.json'));
+
+// El registro de GitHub Actions es público: ahí se dice CUÁNTAS faltan y de qué
+// clase, no cuáles. Los nombres salen corriendo el mismo gate en una máquina.
+const REGISTRO_PUBLICO = process.env.GITHUB_ACTIONS === 'true';
+const detalleDe = (x) => {
+    const d = x.detalle || [];
+    return REGISTRO_PUBLICO && d.length ? ['Cuáles: correr `npm run gate:auditoria -- --mapa -v` en una máquina.'] : d;
+};
 const VERBOSO = args.includes('-v') || args.includes('--verbose');
 
 const c = {
@@ -158,10 +170,12 @@ function verificarMapa() {
         const ids = new Set(AREAS.map(a => a.id));
         const mapa = leerJson(path.join(dir, 'funciones.json'), { funciones: {} }).funciones || {};
         const malas = Object.entries(mapa).filter(([, v]) => v.area && !ids.has(v.area));
+        for (const clase of CLASES) for (const [h, area] of Object.entries(reservadas[clase]))
+            if (!ids.has(area)) malas.push([`${clase} ${h}`, { area }]);
         if (malas.length) fallas.push({
-            titulo: `${malas.length} función(es) asignada(s) a un área que no existe`,
+            titulo: `${malas.length} pieza(s) asignada(s) a un área que no existe`,
             detalle: malas.slice(0, 20).map(([n, v]) => `${n} → ${v.area}`),
-            arreglo: 'Corregir el área en auditoria/funciones.json (los ids están en auditoria/areas.mjs).',
+            arreglo: 'Corregir el área en auditoria/funciones.json o reservadas.json (los ids están en auditoria/areas.mjs).',
         });
     }
 
@@ -178,7 +192,7 @@ function verificarMapa() {
                 if (declaradas.has(v)) declaradas.get(v).push(a.id); else declaradas.set(v, [a.id]);
             }));
             const reales = snapshot[clave] || [];
-            const sinArea = reales.filter(v => !declaradas.has(v));
+            const sinArea = reales.filter(v => !declaradas.has(v) && !areaReservada(reservadas, clave, v));
             if (sinArea.length) fallas.push({
                 titulo: `${sinArea.length} ${etiqueta}(s) de producción sin área`, detalle: sinArea,
                 arreglo: `Agregala a \`${campo}\` del área que la usa.`,
@@ -230,7 +244,7 @@ function verificarMapa() {
         // `npm run auditoria:funciones`). Sólo en vivo: la foto no las trae.
         if (vivo?.funciones) {
             const mapa = leerJson(path.join(dir, 'funciones.json'), { funciones: {} }).funciones || {};
-            const sinArea = vivo.funciones.filter(n => !mapa[n]?.area);
+            const sinArea = vivo.funciones.filter(n => !mapa[n]?.area && !areaReservada(reservadas, 'funciones', n));
             if (sinArea.length) fallas.push({
                 titulo: `${sinArea.length} función(es) de producción sin área`,
                 detalle: sinArea.slice(0, 20),
@@ -242,6 +256,20 @@ function verificarMapa() {
                 titulo: `${muertas.length} función(es) en auditoria/funciones.json que ya no existen`,
                 detalle: muertas.slice(0, 20),
                 arreglo: 'Correr `npm run auditoria:funciones -- --escribir`.',
+            });
+        }
+
+        // -- reservas que ya no hacen falta: la pieza ya está declarada por su nombre --
+        {
+            const mapa = leerJson(path.join(dir, 'funciones.json'), { funciones: {} }).funciones || {};
+            const porNombre = {
+                funciones: Object.keys(mapa),
+                tablas: AREAS.flatMap(a => a.tablas), crons: AREAS.flatMap(a => a.crons),
+            };
+            const dobles = CLASES.flatMap(c => porNombre[c].filter(n => reservadas[c][huellaDe(n)]));
+            if (dobles.length) avisos.push({
+                titulo: `${dobles.length} pieza(s) reservada(s) que ya están declaradas por su nombre`,
+                detalle: dobles, arreglo: 'Quitar su huella de auditoria/reservadas.json.',
             });
         }
 
@@ -511,7 +539,7 @@ if (fallas.length) {
     console.error(`\n  ${c.rojo('✗')} ${c.ne(etiqueta)} — ${fallas.length} hallazgo(s) bloqueante(s)\n`);
     for (const f of fallas) {
         console.error(`  ${c.rojo('•')} ${c.ne(f.titulo)}`);
-        (f.detalle || []).forEach(d => console.error(`      ${c.gris(d)}`));
+        detalleDe(f).forEach(d => console.error(`      ${c.gris(d)}`));
         if (f.arreglo) console.error(`      ${f.arreglo}\n`);
         else console.error('');
     }
@@ -524,7 +552,7 @@ if (avisos.length && (!MODO_HOOK || VERBOSO)) {
     for (const a of avisos) {
         console.log(`    ${c.ama('·')} ${a.titulo}`);
         if (VERBOSO) {
-            (a.detalle || []).forEach(d => console.log(`        ${c.gris(d)}`));
+            detalleDe(a).forEach(d => console.log(`        ${c.gris(d)}`));
             if (a.arreglo) console.log(`        ${c.gris(a.arreglo)}`);
         }
     }

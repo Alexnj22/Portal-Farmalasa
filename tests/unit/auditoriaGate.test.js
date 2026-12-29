@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AREAS, EJES, TOPE_SIN_SELLO, areaDeArchivo } from '../../auditoria/areas.mjs';
+import { huellaDe } from '../../auditoria/reservadas.mjs';
 
 const RAIZ = path.resolve(import.meta.dirname, '../..');
 const GATE = path.join(RAIZ, 'scripts', 'auditoria-gate.mjs');
@@ -27,7 +28,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // Corre el gate contra un directorio de registro fabricado. Devuelve
 // { ok, salida } en vez de lanzar, porque lo que se prueba es justamente el
 // código de salida.
-function correr({ registro, desbloqueos = { abiertos: [] }, preparados = [], hook = true, extra = null }) {
+function correr({ registro, desbloqueos = { abiertos: [] }, preparados = [], hook = true, extra = null, publico = false }) {
     fs.writeFileSync(path.join(tmp, 'registro.json'), JSON.stringify(registro));
     fs.writeFileSync(path.join(tmp, 'desbloqueos.json'), JSON.stringify(desbloqueos));
     // El snapshot se copia del real: estas pruebas son sobre el CANDADO, y sin
@@ -44,10 +45,11 @@ function correr({ registro, desbloqueos = { abiertos: [] }, preparados = [], hoo
     }
     const anon = path.join(RAIZ, 'auditoria', 'superficie-anon.json');
     if (fs.existsSync(anon)) fs.copyFileSync(anon, path.join(tmp, 'superficie-anon.json'));
+    for (const f of ['vivo.json', 'funciones.json', 'reservadas.json']) fs.rmSync(path.join(tmp, f), { force: true });
     if (extra) for (const [nombre, valor] of Object.entries(extra))
         fs.writeFileSync(path.join(tmp, nombre), JSON.stringify(valor));
 
-    const env = { ...process.env, AUDITORIA_DIR: tmp, AUDITORIA_PREPARADOS: preparados.join(',') };
+    const env = { ...process.env, AUDITORIA_DIR: tmp, AUDITORIA_PREPARADOS: preparados.join(','), GITHUB_ACTIONS: publico ? 'true' : '' };
     try {
         const salida = execFileSync('node', [GATE, ...(hook ? ['--hook'] : [])], { env, encoding: 'utf8' });
         return { ok: true, salida };
@@ -199,5 +201,52 @@ describe('la superficie que se toca SIN credenciales está vigilada', () => {
         expect(r.ok).toBe(false);
         expect(r.salida).toContain('borrar_todo_sin_permiso');
         expect(r.salida).toContain('sin declarar');
+    });
+});
+
+describe('el registro público dice cuántas faltan, no cuáles', () => {
+    const nada = { funciones: {}, tablas: {}, crons: {} };
+    const vivo = (mas = {}) => ({
+        generado: new Date().toISOString(), tablas: ['tabla_inventada_x'], crons: ['tarea-inventada-x'],
+        funciones: ['funcion_inventada_x'], anon: { funciones: ['abierta_inventada_x'], tablas: ['tabla_abierta_x'] },
+        sin_created_at: ['tabla_sin_fecha_x'], ...mas,
+    });
+    const INVENTADO = /[a-z_-]+_x\b|tarea-inventada-x/;
+
+    it('en una máquina los nombra; en GitHub sólo da la cantidad y la clase', () => {
+        const caso = { registro: { areas: {} }, hook: false, extra: { 'vivo.json': vivo(), 'reservadas.json': nada } };
+        const aqui = correr(caso);
+        expect(aqui.ok).toBe(false);
+        for (const n of ['funcion_inventada_x', 'tabla_inventada_x', 'tarea-inventada-x', 'abierta_inventada_x', 'tabla_abierta_x', 'tabla_sin_fecha_x'])
+            expect(aqui.salida).toContain(n);
+        const alla = correr({ ...caso, publico: true });
+        expect(alla.ok).toBe(false);
+        expect(alla.salida).toContain('1 función(es) de producción sin área');
+        expect(alla.salida).toContain('1 tabla(s) de producción sin área');
+        expect(alla.salida).toContain('1 cron(s) de producción sin área');
+        expect(alla.salida).not.toMatch(INVENTADO);
+    });
+
+    it('una pieza reservada por huella no falla, y la que falta sigue fallando', () => {
+        const extra = {
+            'vivo.json': vivo({ anon: null, sin_created_at: [] }),
+            'reservadas.json': {
+                funciones: { [huellaDe('funcion_inventada_x')]: 'inventario' },
+                tablas: { [huellaDe('tabla_inventada_x')]: 'inventario' },
+                crons: { [huellaDe('tarea-inventada-x')]: 'inventario' },
+            },
+        };
+        expect(correr({ registro: { areas: {} }, hook: false, extra }).ok).toBe(true);
+        extra['vivo.json'].funciones.push('otra_inventada_x');
+        const r = correr({ registro: { areas: {} }, hook: false, extra });
+        expect(r.ok).toBe(false);
+        expect(r.salida).toContain('otra_inventada_x');
+        expect(r.salida).not.toContain('funcion_inventada_x');
+    });
+
+    it('una reserva en un área que no existe falla', () => {
+        const r = correr({ registro: { areas: {} }, hook: false, extra: { 'reservadas.json': { ...nada, funciones: { abc: 'no-existe' } } } });
+        expect(r.ok).toBe(false);
+        expect(r.salida).toContain('área que no existe');
     });
 });

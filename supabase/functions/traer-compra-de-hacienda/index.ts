@@ -3,6 +3,7 @@ import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_
 import { extractProveedorFromDte } from "../_shared/proveedorFromDte.ts";
 import { extractRelatedDocRef, resolveRelatedDocId } from "../_shared/dteRelatedDoc.ts";
 import { selloValido } from "../_shared/selloDeCompra.ts";
+import { esReceptorPropio } from "../_shared/receptorDeCompra.ts";
 import { BUCKET_COMPRAS, extractItemsText, extractTotalIva, urlDeCompra } from "../_shared/dteCompraCampos.ts";
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -165,15 +166,15 @@ async function consultar(s: Sesion, codigo: string): Promise<any[]> {
 }
 
 /** Una consulta, con UN reintento de sesión si Hacienda la rechaza. */
-async function consultarConSesion(admin: any, codigo: string): Promise<{ filas: any[]; nit: string }> {
+async function consultarConSesion(admin: any, codigo: string): Promise<{ filas: any[]; nit: string; usuario: string }> {
   let s = await sesionGuardada(admin) ?? await iniciarSesion(admin);
   try {
-    return { filas: await consultar(s, codigo), nit: s.nit };
+    return { filas: await consultar(s, codigo), nit: s.nit, usuario: s.usuario };
   } catch (e) {
     if (!(e instanceof ErrorHacienda) || (e.http !== 401 && e.http !== 403)) throw e;
     s = await iniciarSesion(admin);
     try {
-      return { filas: await consultar(s, codigo), nit: s.nit };
+      return { filas: await consultar(s, codigo), nit: s.nit, usuario: s.usuario };
     } catch (e2) {
       if (e2 instanceof ErrorHacienda && (e2.http === 401 || e2.http === 403)) {
         throw new ErrorHacienda("El Ministerio de Hacienda rechazó la consulta. Avísale a Soporte.", e2.http);
@@ -242,13 +243,15 @@ Deno.serve(async (req) => {
       return json({ estado: "ya_estaba", document_id: previo.id, proveedor: previo.emisor_nombre, total: previo.monto_total });
     }
 
-    const { filas, nit } = await consultarConSesion(admin, codigo);
+    const { filas, nit, usuario } = await consultarConSesion(admin, codigo);
     const item = filas.find((f) => String(f?.codigoGeneracion ?? "").toUpperCase() === codigo);
     if (!item?.documento?.identificacion) return json({ estado: "no_esta" });
 
     const doc = item.documento;
     const receptor = String(doc.receptor?.nit ?? doc.receptor?.numDocumento ?? item.numeIdenRec ?? "").replace(/\D/g, "");
-    if (receptor && receptor !== nit.replace(/\D/g, "")) {
+    if (receptor && !esReceptorPropio(receptor, { nit, usuario })) {
+      // Sólo el largo: dice si vino un NIT o un DUI sin anotar el número.
+      console.warn(`traer-compra-de-hacienda ${codigo}: otro receptor (${receptor.length} dígitos)`);
       return json({ estado: "otro_receptor", proveedor: doc.emisor?.nombre ?? null });
     }
     // Hacienda tiene varios estados VIGENTES (VALIDADO, TRANSMITIDO, PROCESADO…)

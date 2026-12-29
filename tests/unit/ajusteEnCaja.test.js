@@ -93,6 +93,15 @@ describe('inventario inicial: primero un producto', () => {
         for (const estado of ['EN_COLA', 'CON_PROBLEMA']) expect(primeroDelInicial({ estado, movimiento_id: 'm2' }, movs)).toMatchObject({ accion: null });
         expect(primeroDelInicial({ estado: 'CONFIRMADO', movimiento_id: 'm2' }, movs)).toBe(null);
     });
+    it('la carga sola: mientras compara no pide nada; detenida, dice en qué y deja comparar otra vez', () => {
+        const base = { estado: 'POR_CONFIRMAR', movimiento_id: 'm2', automatico: true };
+        expect(primeroDelInicial(base, movs)).toMatchObject({ accion: null, mirando: true });
+        const d = primeroDelInicial({ ...base, detenido: { motivo: 'NO_COINCIDE', distintos: [{ lote: 'L1', vence: '2028-08-31', contado: 20, caja: 10 }, { lote: '', contado: 3, caja: 0 }] } }, movs);
+        expect(d).toMatchObject({ accion: 'comparar', mov: movs[1], detalles: ['Lote L1, vence 08/28: contado 20 · en la caja 10', 'Contado 3 · en la caja 0'] });
+        expect(d.mirando).toBeFalsy();
+        expect(primeroDelInicial({ ...base, detenido: { motivo: 'OTRO' } }, movs)).toMatchObject({ accion: 'comparar', detalles: [] });
+        expect(primeroDelInicial({ ...base, estado: 'CON_PROBLEMA', detenido: { motivo: 'PRIMERO_CON_PROBLEMA' } }, movs)).toMatchObject({ accion: null });
+    });
     it('sólo el primero no espera el cierre de la sucursal', () => {
         const r = { abierta_ahora: true, inicial: { estado: 'CON_PROBLEMA', movimiento_id: 'm2' } };
         expect(esperaElCierre(r, movs[1])).toBe(false); expect(esperaElCierre(r, movs[0])).toBe(true); expect(esperaElCierre(r)).toBe(true);

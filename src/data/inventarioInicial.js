@@ -46,7 +46,7 @@ const ERRORES = {
 };
 // Cada teléfono lo dice a su manera: iOS «Network request failed», Android
 // «fetch failed: …UnknownHostException: Unable to resolve host».
-const DE_RED = /fetch failed|unable to resolve|unknownhost|socket|timed? ?out|connection|internet|offline/i;
+const DE_RED = /fetch failed|unable to resolve|unknownhost|econn|etimedout|socket|timed? ?out|connection|internet|offline/i;
 // El portal contestó, pero no pudo atender: la base reiniciando u ocupada, un
 // 502, 503 o 504 (que llegan como una página, sin código) o la sesión por
 // renovarse. No es culpa de lo escrito: se reintenta igual que sin señal.
@@ -67,7 +67,10 @@ export function mensajeDeInventarioInicial(error) {
     if (esFallaDeRed(error)) return 'Sin señal. Revisa la conexión e intenta de nuevo.';
     const m = String(error?.message ?? error ?? '');
     const clave = Object.keys(ERRORES).find((k) => m.includes(k));
-    return clave ? ERRORES[clave] : (m || 'No se pudo guardar.');
+    if (clave) return ERRORES[clave];
+    // Lo que nadie escribió para la pantalla (un error en inglés) va al registro, no a la persona.
+    if (m) console.error('[inventario inicial]', m);
+    return m ? 'Algo falló. Intenta de nuevo o avisa a Soporte.' : 'No se pudo guardar.';
 }
 const PLAZO_DE_BUSQUEDA = 7000;
 // Lo que se ve y lo que pide el conteo de cada producto.
@@ -268,6 +271,44 @@ export async function anotarEnInventarioInicial(inventarioId, l) {
     });
     // `deRed`: no llegó al servidor (sin señal). Lo distingue la cola del teléfono.
     return { id: data ?? null, error: fallo(error), deRed: esFallaDeRed(error), contesto: esFallaDePaso(error) };
+}
+
+/**
+ * Varias líneas seguidas, sin cola (la página). `{ guardadas, rechazadas, sinSenal, avisos }`.
+ * `intentos` (Map por clave) recuerda lo que se mandó y no se supo si entró: si
+ * después se cambió, primero se aclara aquélla y la nueva la reemplaza. Sin eso
+ * la base devolvería la de antes y el cambio se perdería. Una rechazada vuelve
+ * con `mandada`: la clave con que salió, por si sí quedó en la base.
+ */
+export async function anotarVarias(inventarioId, lineas, intentos, nuevaClave) {
+    const out = { guardadas: [], rechazadas: [], sinSenal: false, avisos: [] };
+    const igual = (a, b) => ['presentacion', 'factor', 'lote', 'vence', 'cantidad', 'vineta'].every((k) => (a[k] ?? null) === (b[k] ?? null));
+    for (const l of lineas) {
+        const antes = intentos.get(l.clave);
+        let va = antes ?? l;
+        if (antes && !igual(antes, l)) {
+            const r0 = await anotarEnInventarioInicial(inventarioId, antes);
+            if (r0.deRed) { out.rechazadas.push({ ...l, error: r0.error, mandada: antes.clave }); continue; }
+            va = { ...l, clave: nuevaClave(), reemplaza: [...new Set([...antes.reemplaza, ...l.reemplaza, ...(r0.id ? [r0.id] : [])])] };
+        }
+        const r = await anotarEnInventarioInicial(inventarioId, va);
+        if (r.error) {
+            // Si hubo una de antes, también se recuerda al rechazarla: `va` lleva a cuál reemplaza.
+            if (r.deRed || antes) intentos.set(l.clave, va); else intentos.delete(l.clave);
+            out.rechazadas.push({ ...l, error: r.error, mandada: va.clave }); continue;
+        }
+        intentos.delete(l.clave);
+        for (const id of va.reemplaza) {
+            const a = await anularEnInventarioInicial(id);
+            if (a.error && !a.yaNoEsta) out.avisos.push(`Quedó también lo de antes: ${a.error}`);
+        }
+        if (l.productId && (l.costo > 0 || l.costoNuestro > 0)) {
+            const c = await ponerCostoDeInventarioInicial(inventarioId, l.productId, l.costo, l.costoNuestro || null);
+            if (c.error) out.avisos.push(`El costo no se guardó: ${c.error}`);
+        }
+        out.guardadas.push(l);
+    }
+    return out;
 }
 
 /** Quitar un producto mal contado (queda quién y cuándo). */

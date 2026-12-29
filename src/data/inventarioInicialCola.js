@@ -96,8 +96,8 @@ async function mandar(entrada) {
     // Lo que va con el conteo: su costo y, al corregir, anular lo de antes. Si se
     // corta aquí, todo se reintenta: la clave evita contarlo dos veces.
     let aviso = null;
-    if (entrada.reemplaza) {
-        const a = await anularEnInventarioInicial(entrada.reemplaza);
+    for (const id of [entrada.reemplaza ?? []].flat()) {
+        const a = await anularEnInventarioInicial(id);
         if (a.deRed) return { sinSenal: true, ...(a.contesto ? { contesto: true } : null) };
         if (a.error && !a.yaNoEsta) aviso = `Quedó también lo de antes: ${a.error}`;
     }
@@ -129,7 +129,7 @@ async function mandarConPlazo(entrada, plazo) {
  * todavía tiene los datos en la pantalla para corregirlos).
  * `linea`: lo de `anotarEnInventarioInicial` más `nombre` y `presentacionTexto`
  * para mostrarla mientras espera; `costo` y `costoNuestro` por unidad, y
- * `reemplaza`, la línea que se anula al corregir.
+ * `reemplaza`, la línea (o las líneas) que se anulan al corregir.
  */
 export async function anotarConCola(inventarioId, linea) {
     const entrada = { ...linea, inventarioId, clave: linea.clave || uuidV4(), creado: new Date().toISOString(), error: null };
@@ -167,7 +167,7 @@ export async function anotarVariasConCola(inventarioId, lineas) {
 let enviando = null;
 // Lo que quedó como rechazado por un tropiezo del servidor.
 const fueDePaso = (texto) => texto === 'No se pudo guardar.' || esFallaDePaso({ message: texto });
-/** Manda lo que quedó. `{ enviadas, sinSenal, errores }`. */
+/** Manda lo que quedó. `{ enviadas, sinSenal, contesto, errores }`; `contesto`: hay señal, pero el portal no pudo. */
 export function enviarColaDeInventarioInicial() {
     if (enviando) return enviando;
     enviando = (async () => {
@@ -180,6 +180,7 @@ export function enviarColaDeInventarioInicial() {
             const r = await mandarConPlazo(e, ESPERA_AL_REENVIAR);
             if (r.sinSenal) {
                 out.sinSenal = true;
+                out.contesto = !!r.contesto;
                 if (!r.contesto) break;
                 escribir(leer().map((x) => (x.clave === e.clave ? { ...x, tropiezos: (x.tropiezos ?? 0) + 1 } : x)));
                 if (++seguidas >= SEGUIDAS_PARA_PARAR) break;

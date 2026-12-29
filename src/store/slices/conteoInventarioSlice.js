@@ -78,6 +78,10 @@ const ERRORES = {
     FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
     RECUENTO_A_MEDIAS: 'Recontaste un lote y faltan otros del mismo producto. Recuéntalos o cierra el producto.',
     CONTEO_NO_VA_A_LA_CAJA: 'Este conteo no corrige la caja o todavía no está aprobado.',
+    NO_COINCIDE: 'El primer producto sigue distinto en la caja.',
+    SIN_LECTURA: 'No se pudo leer el producto en la caja. Intenta en un minuto.',
+    PRIMERO_CON_PROBLEMA: 'El primer producto tuvo un problema. Revísalo en la lista.',
+    NO_TOCA: 'La carga ya siguió o todavía no termina el primer producto.',
     SUCURSAL_CON_PRODUCTO_EN_CAJA: 'Esta sucursal ya tiene producto en la caja. Avisa a Soporte.',
     NO_SE_PUDO_LEER_LA_CAJA: 'No se pudo leer la existencia en la caja. No se cargó nada. Intenta otra vez.',
     SUCURSAL_SIN_PREPARAR: 'No se encontró la ubicación de la sucursal en la caja. Avisa a Soporte.',
@@ -717,6 +721,19 @@ export const createConteoInventarioSlice = (set, get) => ({
         const { data, error } = await supabase.rpc('conteo_caja_confirmar_primero', { p_conteo_id: conteoId, p_movimiento_id: movimientoId });
         if (error) throw traducirError(error);
         return data;
+    },
+    // El primero quedó detenido: se vuelve a leer en la caja y, si quedó igual,
+    // la base autoriza el resto.
+    seguirInicialConCaja: async (conteoId) => {
+        const r = await leyendoLaCaja({ conteo_id: conteoId, seguir: true });
+        // La base anota a quien aprobó; aquí queda quién lo pidió.
+        await get().appendAuditLog('CONTEO_CAJA_COMPARAR_OTRA_VEZ', conteoId, {
+            timeline_title: 'Comparó otra vez el primer producto con la caja',
+            dimension: 'OPERATIVE',
+            new_value: r?.ok ? 'Quedó igual. La carga sigue con los demás.' : 'La carga sigue detenida.',
+        });
+        if (!r?.ok) throw traducirError(new Error(r?.motivo ?? 'NO_TOCA'));
+        return r;
     },
     // Lee la caja y anota qué no coincide con lo contado. No corrige nada.
     compararInicialConCaja: (conteoId) => leyendoLaCaja({ conteo_id: conteoId, comparar: true }),

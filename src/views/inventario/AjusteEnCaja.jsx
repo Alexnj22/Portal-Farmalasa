@@ -59,6 +59,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     const autorizarPrimero = useStaffStore((s) => s.autorizarPrimeroDelInicial);
     const confirmarPrimero = useStaffStore((s) => s.confirmarPrimeroDelInicial);
     const comparar = useStaffStore((s) => s.compararInicialConCaja);
+    const seguir = useStaffStore((s) => s.seguirInicialConCaja);
     const descartar = useStaffStore((s) => s.descartarConteoCaja);
     const reintentar = useStaffStore((s) => s.reintentarConteoCaja);
     const revertir = useStaffStore((s) => s.revertirConteoCaja);
@@ -92,7 +93,8 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     const movs = datos?.movs ?? [];
     const resumen = datos?.resumen;
     const a = avanceEnCaja(movs);
-    const enCola = a.cola;
+    // Comparando el primero no queda nada en cola, pero el resto está por seguir.
+    const enCola = a.cola || primeroDelInicial(resumen?.inicial, movs)?.mirando;
     // Esperando el cierre no hay nada que mirar cada 15 s.
     const espera = esperaElCierre(resumen, movs.find((m) => m.estado === 'PENDIENTE'));
     const pausa = espera && !movs.some((m) => m.estado === 'APLICANDO') ? 60_000 : 15_000;
@@ -189,6 +191,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
             {resumen.inicial && (
                 <PasosDelInicial inicial={resumen.inicial} primero={primero} puede={puede} ocupado={ocupado}
                     onAutorizar={() => abrir({ tipo: 'primero', mov: primero.mov })} onConfirmar={() => abrir({ tipo: 'confirmar', mov: primero.mov })}
+                    onSeguir={() => hacer(() => seguir(conteoId), 'Quedó igual en la caja', 'La carga sigue con los demás')}
                     onComparar={() => hacer(() => comparar(conteoId), 'Se comparó con la caja', 'No se corrigió nada')} />
             )}
             {medidos.length > 0 && (
@@ -309,7 +312,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
                     onConfirmar={(id) => hacer(() => autorizarPrimero(conteoId, id), 'Primer producto autorizado')} />
             )}
             {dialogo?.tipo === 'confirmar' && (
-                <ConfirmarPrimero mov={dialogo.mov} ocupado={ocupado} onCerrar={cerrar}
+                <ConfirmarPrimero mov={dialogo.mov} diferencias={primero?.detalles} ocupado={ocupado} onCerrar={cerrar}
                     onConfirmar={(id) => hacer(() => confirmarPrimero(conteoId, id), 'Primer producto confirmado', 'Ya puedes autorizar el resto')} />
             )}
             {dialogo?.tipo === 'reintentar' && elegido && (

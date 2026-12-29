@@ -9,11 +9,12 @@
 //
 // `primero`: el producto que se carga solo y se revisa antes que el resto.
 // `comparar`: no autoriza nada; lee la caja y anota qué no coincide.
+// `seguir`: la carga se detuvo en el primero; se relee y la base decide si sigue.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/security.ts";
 import { login } from "../_shared/erp-dte.ts";
 import { sesionEn } from "../_shared/erp-traslado.ts";
-import { type Existencia, leerExistencia, paraComparar, totalDe } from "../_shared/existencia-en-caja.ts";
+import { type Existencia, leerExistencia, leerLineas, paraComparar, totalDe } from "../_shared/existencia-en-caja.ts";
 import { conReporte } from "../_shared/errores.ts";
 
 Deno.serve(conReporte("autorizar-conteo-inicial", async (req) => {
@@ -26,12 +27,26 @@ Deno.serve(conReporte("autorizar-conteo-inicial", async (req) => {
   const comoEl = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
-  const { conteo_id, productos, entran, salen, aunque_abierta, primero, comparar } = await req.json().catch(() => ({}));
+  const { conteo_id, productos, entran, salen, aunque_abierta, primero, comparar, seguir } = await req.json().catch(() => ({}));
   if (!conteo_id) return json({ ok: false, error: "CONTEO_NO_ENCONTRADO" }, 400);
 
   const { data: u, error: eU } = await comoEl.rpc("conteo_caja_ubicacion_inicial", { p_conteo_id: conteo_id });
   if (eU) return json({ ok: false, error: eU.message }, 403);
   if (!u?.erp_sucursal_id || !u?.ubicacion) return json({ ok: false, error: "SUCURSAL_SIN_PREPARAR" }, 409);
+
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+  if (seguir === true) {
+    const { data: z, error: eZ } = await admin.from("conteo_caja_ubicacion_en_cero").select("primero_id").eq("conteo_id", conteo_id).maybeSingle();
+    if (eZ) throw eZ;
+    if (!z?.primero_id) return json({ ok: false, motivo: "NO_TOCA" });
+    const { data: m, error: eM } = await admin.from("conteo_caja_movimiento").select("erp_product_id").eq("id", z.primero_id).single();
+    if (eM) throw eM;
+    // Sin lectura va nulo: la base lo anota y no sigue.
+    const caja = await sesionEn(Number(u.erp_sucursal_id), login)
+      .then((c) => leerLineas(c, Number(u.erp_sucursal_id), Number(u.ubicacion), Number(m.erp_product_id))).catch(() => null);
+    const { data: r, error: eS } = await admin.rpc("conteo_caja_seguir_inicial", { p_conteo_id: conteo_id, p_caja: caja });
+    return eS ? json({ ok: false, error: eS.message }, 409) : json(r);
+  }
 
   let hay: Existencia;
   try {
@@ -43,7 +58,6 @@ Deno.serve(conReporte("autorizar-conteo-inicial", async (req) => {
     return json({ ok: false, error: "NO_SE_PUDO_LEER_LA_CAJA" }, 502);
   }
 
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
   if (comparar === true) {
     const { data: distintos, error: eC } = await admin.rpc("conteo_caja_comparar_inicial", { p_conteo_id: conteo_id, p_caja: paraComparar(hay) });
     return eC ? json({ ok: false, error: eC.message }, 409) : json({ ok: true, distintos });

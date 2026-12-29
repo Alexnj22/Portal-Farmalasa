@@ -199,8 +199,8 @@ export default function InventarioInicial() {
     setSucursales((x) => ({ de: idDeSucursal, lista: r.error ? (x?.de === idDeSucursal ? x.lista : null) : r.sucursales, error: r.error }));
   }, [idDeSucursal, eligeSucursal, enRevisar]);
   useEffect(() => { cargarSucursales(); }, [cargarSucursales, inventario?.branch_id]);
-  // Lo contado, cuando ya se sabe qué guarda la base.
-  useEffect(() => { if (permisos) cargarLineas(); }, [!permisos, cargarLineas]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lo contado, cuando ya se sabe qué guarda la base, y otra vez al volver la señal.
+  useEffect(() => { if (permisos) cargarLineas(); }, [!permisos, recordados, cargarLineas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La cola: se lee al cambiar, y se manda al volver a la app, al entrar y cada rato.
   const leerCola = useCallback(() => setCola(id ? colaDeInventarioInicial(id) : []), [id]);
@@ -209,7 +209,8 @@ export default function InventarioInicial() {
     const r = await enviarColaDeInventarioInicial();
     if (r.enviadas) cargarLineas();
     if (manual) {
-      if (r.sinSenal) fallo('Sin señal', 'Lo contado sigue en el teléfono. Sale solo cuando haya señal.');
+      if (r.sinSenal && r.contesto) fallo('El portal no responde', 'Lo contado sigue en el teléfono y sale solo.');
+      else if (r.sinSenal) fallo('Sin señal', 'Lo contado sigue en el teléfono. Sale solo cuando haya señal.');
       else if (r.enviadas) listo('Enviado', `${r.enviadas} ${r.enviadas === 1 ? 'producto' : 'productos'}`);
     }
   }, [cargarLineas]);
@@ -562,7 +563,7 @@ export default function InventarioInicial() {
         onCodigo={leido} onCerrar={() => setEscaneando(false)} />
       {hoja ? (
         <HojaDeConteo inventarioId={id} producto={hoja.producto} codigo={hoja.codigo} descripcion={hoja.descripcion} srs={hoja.srs} recontar={hoja.recontar} aMano={!!hoja.aMano}
-          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onSinPresentacion={sinPresentacion} />
+          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onQuitado={() => { setVuelta((v) => v + 1); cargarLineas(); }} onSinPresentacion={sinPresentacion} />
       ) : null}
       {cerrando && id ? (
         <AntesDeCerrar inventarioId={id} permisos={permisos} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />

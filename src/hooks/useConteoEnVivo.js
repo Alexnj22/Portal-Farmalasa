@@ -65,6 +65,8 @@ export function useProductoEnVivo(vivo, productoId) {
     const empleados = useStaffStore((s) => s.employees);
     const { tipo, id, yo, contado, abrir, soltar } = vivo ?? {};
     const vuelta = contado?.producto === Number(productoId) ? contado.n : 0;
+    const [otraVez, setOtraVez] = useState(0);
+    const releer = useCallback(() => setOtraVez((n) => n + 1), []);
     useEffect(() => {
         if (!productoId || !abrir) return undefined;
         abrir(productoId);
@@ -77,14 +79,14 @@ export function useProductoEnVivo(vivo, productoId) {
         (tipo === 'i' ? yaContadoEnInicial : yaContadoEnConteo)(id, productoId)
             .then((r) => { if (vivo2 && !r.error) setLeido({ de: Number(productoId), lineas: r.lineas }); }).catch(() => {});
         return () => { vivo2 = false; };
-    }, [tipo, id, productoId, vuelta]);
+    }, [tipo, id, productoId, vuelta, otraVez]);
     return useMemo(() => {
         const nombreDe = (q) => { const e = (empleados ?? []).find((x) => x.id === q); return e ? shortEmployeeName(e) : null; };
         const lineas = (leido.de === Number(productoId) ? leido.lineas : []).map((l) => ({ ...l, nombre: l.nombre ?? nombreDe(l.quien) }));
         const ajenas = lineas.filter((l) => l.quien !== yo);
         const abiertos = vivo ? loTienenAbierto(vivo.gente, productoId, yo) : [];
-        return { lineas, ajenas, abierto: textoDeAbierto(abiertos.map((q) => nombreDe(q) ?? 'Otra persona')), textos: textosDeYaContado(ajenas) };
-    }, [leido, productoId, yo, vivo, empleados]);
+        return { lineas, ajenas, abierto: textoDeAbierto(abiertos.map((q) => nombreDe(q) ?? 'Otra persona')), textos: textosDeYaContado(ajenas), releer };
+    }, [leido, productoId, yo, vivo, empleados, releer]);
 }
 
 /** Lo que se dice junto a un producto en una lista: «Carlos lo está contando ahora.» o «Ana lo acaba de contar.» */

@@ -1,12 +1,21 @@
 // Contar un producto en varias presentaciones a la vez (2026-12-28): «2 cajas y
 // 3 blísteres del mismo lote» son dos líneas, cada una con su clave.
 import { normalizar } from './busqueda';
+import { pluralDePresentacion } from './conteoDeInventario';
+import { formatQty } from './formatNumber';
 
 const igual = (a, b) => normalizar(String(a ?? '').trim()) === normalizar(String(b ?? '').trim());
 
 export const nombreDePresentacion = ({ presentacion, label, factor }) => {
     const n = String(presentacion ?? label ?? 'unidad').toLowerCase();
     return Number(factor) > 1 ? `${n} × ${factor}` : n;
+};
+
+/** «2 cajas × 100», «1 unidad». */
+export const cantidadDePresentacion = (cantidad, p) => {
+    if (Number(cantidad) === 1) return `1 ${nombreDePresentacion(p)}`;
+    const n = pluralDePresentacion(p.presentacion ?? p.label);
+    return `${formatQty(cantidad)} ${n}${Number(p.factor) > 1 ? ` × ${p.factor}` : ''}`;
 };
 
 /** «2 caja × 100 y 3 blíster × 10». */

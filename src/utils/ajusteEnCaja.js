@@ -192,8 +192,30 @@ const PRIMERO = {
     CON_PROBLEMA: { accion: null, texto: 'El primer producto tuvo un problema. Revísalo en la lista. El resto sigue bloqueado.' },
     POR_CONFIRMAR: { accion: 'confirmar', texto: 'Ya se cargó el primer producto. Míralo en la caja: existencia, lote y vencimiento. El resto sigue bloqueado hasta que lo confirmes.' },
 };
+/** Por qué no siguió sola la carga (`inicial.detenido.motivo`). */
+const DETENIDO = {
+    NO_COINCIDE: 'No quedó igual en la caja. El resto no se cargó.',
+    SIN_LECTURA: 'No se pudo leer en la caja. El resto no se cargó.',
+    HAY_UN_CONTEO_MAS_NUEVO: 'Un conteo más nuevo ya midió productos de éste. Ciérralos sin aplicar y compara otra vez.',
+};
+/** «Lote L1, vence 08/28: contado 20 · en la caja 10», una por lote distinto. */
+const diferencias = (detenido) => (detenido?.distintos ?? []).map((d) => {
+    const vence = d.vence ? `vence ${d.vence.slice(5, 7)}/${d.vence.slice(2, 4)}` : '';
+    const cual = [d.lote && `Lote ${d.lote}`, vence].filter(Boolean).join(', ');
+    return `${cual ? `${cual}: contado` : 'Contado'} ${formatQty(d.contado)} · en la caja ${formatQty(d.caja)}`;
+});
+/**
+ * `automatico`: el portal compara el primero y sigue solo. `accion: 'comparar'`:
+ * se detuvo; se compara otra vez o se confirma a mano. `mirando`: todavía compara.
+ */
 export function primeroDelInicial(inicial, movs = []) {
-    const p = PRIMERO[inicial?.estado];
+    let p = PRIMERO[inicial?.estado];
+    if (p && inicial.automatico && inicial.estado === 'POR_CONFIRMAR') {
+        const d = inicial.detenido;
+        p = d
+            ? { accion: 'comparar', texto: DETENIDO[d.motivo] ?? 'La carga se detuvo en el primer producto. El resto no se cargó.', detalles: diferencias(d) }
+            : { accion: null, mirando: true, texto: 'Ya se cargó el primer producto. Se está comparando con la caja. Si quedó igual, sigue sola.' };
+    }
     if (!p) return null;
     const mov = movs.find((m) => m.id === inicial.movimiento_id) ?? null;
     // Sin nada por cargar ni cargándose no hay primero que pedir.

@@ -95,7 +95,7 @@ export const CONTEO_INVENTARIO = {
     'sincronizarConteoEnVivo', 'fetchConteoProductItems', 'fetchConteoItemsForProducts', 'fetchConteoPendientesAlFinalizar', 'cerrarProductoConteo', 'conteoRecuentoLotesNuevos', 'reabrirProductoRecuento', 'cerrarProductoRecuento',
     'editarLoteConteoItem', 'guardarConteoItem', 'recontarConteoItem', 'fetchConteoItemHistory',
     'agregarProductoManualConteo', 'finalizarConteoInventario', 'aprobarConteoInventario', 'fetchConteoCaja',
-    'fetchConteoCajaPlan', 'fetchConteoCajaResumen', 'autorizarConteoCaja', 'autorizarPrimeroDelInicial', 'confirmarPrimeroDelInicial', 'compararInicialConCaja', 'descartarConteoCaja', 'revertirConteoCaja', 'fetchReguladosSinLote', 'reintentarConteoCaja', 'marcarAjusteErp',
+    'fetchConteoCajaPlan', 'fetchConteoCajaResumen', 'autorizarConteoCaja', 'autorizarPrimeroDelInicial', 'confirmarPrimeroDelInicial', 'compararInicialConCaja', 'seguirInicialConCaja', 'descartarConteoCaja', 'revertirConteoCaja', 'fetchReguladosSinLote', 'reintentarConteoCaja', 'marcarAjusteErp',
     'fetchTodosLosItemsConteo', 'anotarLotesRealesConteo', 'anotarLoteEnLineaConteo',
     'fetchConteoPagina', 'fetchLotesConocidosDelProducto',
   ],

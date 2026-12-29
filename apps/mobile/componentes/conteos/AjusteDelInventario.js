@@ -38,6 +38,7 @@ export default function AjusteDelInventario({ conteoId }) {
   const autorizarPrimero = useStaffStore((s) => s.autorizarPrimeroDelInicial);
   const confirmarPrimero = useStaffStore((s) => s.confirmarPrimeroDelInicial);
   const comparar = useStaffStore((s) => s.compararInicialConCaja);
+  const seguir = useStaffStore((s) => s.seguirInicialConCaja);
   const descartar = useStaffStore((s) => s.descartarConteoCaja);
   const reintentar = useStaffStore((s) => s.reintentarConteoCaja);
   const revertir = useStaffStore((s) => s.revertirConteoCaja);
@@ -65,12 +66,14 @@ export default function AjusteDelInventario({ conteoId }) {
   const a = avanceEnCaja(movs);
   const espera = esperaElCierre(resumen, movs.find((m) => m.estado === 'PENDIENTE'));
   const pausa = espera && !movs.some((m) => m.estado === 'APLICANDO') ? 60000 : 15000;
+  // Comparando el primero no queda nada en cola, pero el resto está por seguir.
+  const enCola = a.cola || primeroDelInicial(resumen?.inicial, movs)?.mirando;
   useEffect(() => {
-    if (!a.cola) return undefined;
+    if (!enCola) return undefined;
     // Sólo con la app a la vista (2026-12-21).
     const t = setInterval(() => { if (AppState.currentState === 'active') cargar(); }, pausa);
     return () => clearInterval(t);
-  }, [a.cola, pausa, cargar]);
+  }, [enCola, pausa, cargar]);
 
   if (!datos) {
     return error ? (
@@ -128,7 +131,7 @@ export default function AjusteDelInventario({ conteoId }) {
       { text: 'Cargar este producto', onPress: () => hacer('Autorizando…', () => autorizarPrimero(conteoId, primero.mov.id), 'Primer producto autorizado') },
     ]);
   const preguntarConfirmar = () => Alert.alert('¿Lo viste en la caja y está bien?',
-    `${nombreDe(primero.mov)}\n${lineasDe(primero.mov).join('\n')}\n\nLa existencia, el lote y el vencimiento son éstos. Si algo no es igual, no confirmes: revierte ese producto y avisa a Soporte.\n\nQueda guardado quién lo confirmó.`, [
+    `${nombreDe(primero.mov)}\n${lineasDe(primero.mov).join('\n')}${primero.detalles?.length ? `\n\nAl comparar no quedó igual:\n${primero.detalles.join('\n')}` : ''}\n\nLa existencia, el lote y el vencimiento son éstos. Si algo no es igual, no confirmes: revierte ese producto y avisa a Soporte.\n\nQueda guardado quién lo confirmó.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Lo vi y está bien', onPress: () => hacer('Confirmando…', () => confirmarPrimero(conteoId, primero.mov.id), 'Primer producto confirmado', 'Ya puedes autorizar el resto.') },
     ]);
@@ -227,8 +230,15 @@ export default function AjusteDelInventario({ conteoId }) {
         {error ? <Aviso tono="cuidado" texto="No se pudo actualizar. Esto puede estar atrasado." /> : null}
         {medidos.length ? <Aviso tono="cuidado" texto={`Otro conteo más nuevo ya midió ${productos(medidos.length)}. ${medidos.length === 1 ? 'Ciérralo' : 'Ciérralos'} sin aplicar${a.falta ? ' para poder autorizar el resto' : ''}.`} /> : null}
         {puede && medidos.length ? <BotonGrande texto={`Cerrar ${productos(medidos.length)}`} borde color={MARCA.ambar} deshabilitado={ocupado} onPress={() => preguntarCerrar(medidos, 'Cerrar los que ya se contaron de nuevo')} /> : null}
-        {primero ? <Aviso tono={primero.estado === 'CON_PROBLEMA' ? 'cuidado' : 'nota'} texto={`${primero.mov ? `${nombreDe(primero.mov)}. ` : ''}${primero.texto}`} /> : null}
-        {puede && primero?.accion && primero.mov ? (
+        {primero ? <Aviso tono={primero.estado === 'CON_PROBLEMA' || primero.accion === 'comparar' ? 'cuidado' : 'nota'} texto={[`${primero.mov ? `${nombreDe(primero.mov)}. ` : ''}${primero.texto}`, ...(primero.detalles ?? [])].join('\n')} /> : null}
+        {puede && primero?.accion === 'comparar' && primero.mov ? (
+          <>
+            <BotonGrande texto="Comparar otra vez" deshabilitado={ocupado}
+              onPress={() => hacer('Comparando…', () => seguir(conteoId), 'Quedó igual en la caja', 'La carga sigue con los demás.')} />
+            <BotonGrande texto="Ya lo vi en la caja" borde color={MARCA.azulClaro} deshabilitado={ocupado} onPress={preguntarConfirmar} />
+          </>
+        ) : null}
+        {puede && primero?.accion && primero.accion !== 'comparar' && primero.mov ? (
           <BotonGrande texto={primero.accion === 'autorizar' ? 'Cargar el primero' : 'Ya lo vi en la caja'} deshabilitado={ocupado}
             onPress={primero.accion === 'autorizar' ? preguntarPrimero : preguntarConfirmar} />
         ) : null}

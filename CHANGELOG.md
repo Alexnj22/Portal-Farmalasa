@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.18 — Inventario inicial: varios lotes en la misma hoja
+
+- «Otro lote» agrega un renglón en la misma hoja. Los anteriores quedan a la vista, cada uno con «Editar».
+- En la página, con una pregunta abierta, un código escaneado no la contesta ni suma nada. Sale un aviso para escanearlo de nuevo.
+- Lo que le falta a un lote se dice junto a su campo, y lo que no se ha guardado se ve en ámbar.
+- «Guardar 2 lotes · 35 unidades» guarda todo junto. Si uno falla, los demás no se repiten.
+- Si ese lote ya lo contaste tú, la hoja pregunta si se suma o se corrige y dice cuánto queda. Si lo contó otra persona, pregunta si es otro estante.
+- Lo escrito sigue ahí si se cierra la app o la página.
+- Al volver la señal, la app actualiza sola lo contado y lo que falta arreglar.
+- Si el portal no responde, el aviso ya no dice «Sin señal».
+- Un cambio que se rechaza y se corrige ya no devuelve la cantidad de antes.
+- La misma línea no se cuenta dos veces al preguntar si se suma.
+- Si la presentación cambió, la cantidad queda vacía para escribirla.
+- Si la carga se detiene en el primer producto, Conteos dice en qué lote no coincide y deja comparar otra vez. Queda guardado quién lo pidió.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: inventario_inicial — la página va compilada en este mismo cambio
+
 ## v2.1672.17 — App: quien recibe un cambio de turno lo encuentra en Solicitudes
 
 - El inicio avisaba «Solicitudes por decidir», pero al tocarlo la lista no traía el cambio de turno que un compañero pidió. Ahora sale con «Te toca decidir», también para quien no ve las solicitudes de los demás.

@@ -16,21 +16,27 @@ const TANDA = 12;
  * producto, alguien lo confirma y, al terminar, se compara la caja con lo
  * contado. Comparar no corrige nada.
  */
-export default function PasosDelInicial({ inicial, primero, puede, ocupado, onAutorizar, onConfirmar, onComparar }) {
+export default function PasosDelInicial({ inicial, primero, puede, ocupado, onAutorizar, onConfirmar, onComparar, onSeguir }) {
     const [visibles, setVisibles] = useState(TANDA);
     const c = comparacionDelInicial(inicial);
     const quien = inicial.confirmado_por;
     return (
         <>
             {primero && (
-                <Notice variant={primero.estado === 'CON_PROBLEMA' ? 'warning' : 'info'} icon={PackageCheck}
-                    action={puede && primero.accion && primero.mov && (
+                <Notice variant={primero.estado === 'CON_PROBLEMA' || primero.accion === 'comparar' ? 'warning' : 'info'} icon={PackageCheck}
+                    action={puede && primero.accion && primero.mov && (primero.accion === 'comparar' ? (
+                        <span className="flex flex-wrap gap-2">
+                            <Button size="sm" variant="secondary" disabled={ocupado} onClick={onConfirmar}>Ya lo vi en la caja</Button>
+                            <Button size="sm" loading={ocupado} disabled={ocupado} onClick={onSeguir}>Comparar otra vez</Button>
+                        </span>
+                    ) : (
                         <Button size="sm" tone="success" disabled={ocupado} onClick={primero.accion === 'autorizar' ? onAutorizar : onConfirmar}>
                             {primero.accion === 'autorizar' ? 'Cargar el primero' : 'Ya lo vi en la caja'}
                         </Button>
-                    )}>
+                    ))}>
                     {primero.mov && <span className="block font-bold">{primero.mov.producto ?? `Producto ${primero.mov.erp_product_id}`}</span>}
                     <span className="block">{primero.texto}</span>
+                    {primero.detalles?.map((d) => <span key={d} className="block tabular-nums">{d}</span>)}
                 </Notice>
             )}
             {inicial.confirmado_at && (

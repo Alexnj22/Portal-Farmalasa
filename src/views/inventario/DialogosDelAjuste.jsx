@@ -127,7 +127,7 @@ export function AutorizarPrimero({ mov, ocupado, onCerrar, onConfirmar }) {
 }
 
 /** Alguien lo vio en la caja. Queda quién lo confirmó. */
-export function ConfirmarPrimero({ mov, ocupado, onCerrar, onConfirmar }) {
+export function ConfirmarPrimero({ mov, diferencias = [], ocupado, onCerrar, onConfirmar }) {
     const [m] = useState(mov);
     const [visto, setVisto] = useState(false);
     return (
@@ -135,6 +135,12 @@ export function ConfirmarPrimero({ mov, ocupado, onCerrar, onConfirmar }) {
             icono={PackageCheck} tono="brand" ocupado={ocupado} onCerrar={onCerrar} onEnviar={() => { if (visto) onConfirmar(m.id); }}
             pie={<Button type="submit" tone="success" icon={PackageCheck} loading={ocupado} disabled={ocupado || !visto}>Confirmar</Button>}>
             <ListaCorta lista={[m]} />
+            {diferencias.length > 0 && (
+                <Notice variant="warning">
+                    <span className="block font-bold">Al comparar no quedó igual</span>
+                    {diferencias.map((d) => <span key={d} className="block tabular-nums">{d}</span>)}
+                </Notice>
+            )}
             <Checkbox className={CASILLA} checked={visto} onChange={setVisto} label="Lo vi en la caja y está bien"
                 description="La existencia, el lote y el vencimiento son éstos." />
             <p className="text-body-sm text-content-2">Si algo no es igual, no confirmes. Revierte ese producto y avisa a Soporte.</p>

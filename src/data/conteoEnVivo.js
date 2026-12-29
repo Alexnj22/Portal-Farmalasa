@@ -85,10 +85,10 @@ export async function yaContadoEnConteo(conteoId, productoId) {
 /** Lo mismo en un inventario inicial, donde las cantidades de los demás ya se ven. */
 export async function yaContadoEnInicial(inventarioId, productoId) {
     const { data, error } = await /** @type {any} */ (supabase).from('inventario_inicial_lineas')
-        .select('id, confirmado, contado_por, cantidad, presentacion, lote, vence, created_at').eq('product_id', productoId).eq('inventario_id', inventarioId)
+        .select('id, clave, confirmado, contado_por, cantidad, presentacion, factor, lote, vence, vineta, created_at').eq('product_id', productoId).eq('inventario_id', inventarioId)
         .is('anulada_at', null).order('created_at', { ascending: false }).limit(30);
     if (error) return { lineas: [], error: error.message };
-    return { lineas: (data ?? []).map((l) => ({ id: l.id, confirmado: l.confirmado, quien: l.contado_por, cantidad: l.cantidad, presentacion: l.presentacion, lote: l.lote, vence: l.vence, cuando: l.created_at })), error: null };
+    return { lineas: (data ?? []).map((l) => ({ id: l.id, clave: l.clave, confirmado: l.confirmado, quien: l.contado_por, cantidad: l.cantidad, presentacion: l.presentacion, factor: l.factor, lote: l.lote, vence: l.vence, vineta: l.vineta, cuando: l.created_at })), error: null };
 }
 
 const nombres = new Map();

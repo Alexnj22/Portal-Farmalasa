@@ -45594,6 +45594,7 @@ export type Database = {
       }
       erp_sin_pedidos: { Args: Record<PropertyKey, never>; Returns: number[] }
       error_en_claro: { Args: { p_mensaje: string }; Returns: string }
+      error_es_aviso_de_regla: { Args: { p_mensaje: string }; Returns: boolean }
       error_es_de_accion: { Args: { p_mensaje: string }; Returns: boolean }
       error_es_de_pantalla: { Args: { p_mensaje: string }; Returns: boolean }
       error_es_de_red: { Args: { p_mensaje: string }; Returns: boolean }

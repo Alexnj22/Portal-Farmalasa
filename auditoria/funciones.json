@@ -3941,6 +3941,11 @@
    "por": "manual",
    "manual": true
   },
+  "error_es_aviso_de_regla": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
   "error_es_de_accion": {
    "area": "sistema",
    "por": "manual",

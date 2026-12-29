@@ -366,7 +366,9 @@ export async function calcularMinMaxDeTodasLasSalas(salas, alAvanzar) {
         try {
             const { data: res, error } = await calcularMinMaxDeSala({ p_erp_sucursal_id: id });
             if (error) throw error;
-            const r = /** @type {{ skipped?: boolean, rows?: number } | null} */ (res);
+            const r = /** @type {{ skipped?: boolean, reason?: string, rows?: number } | null} */ (res);
+            // Sin ventas para calcular: no es una falla ni tiene nada que revisar.
+            if (r?.reason === 'sin_ventas_propias') continue;
             if (r?.skipped) { saltadas.push(id); continue; }
             filas += r?.rows ?? 0;
         } catch {

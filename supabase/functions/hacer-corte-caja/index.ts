@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  getCorsHeaders, getErpBranchMap, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito } from "../_shared/security.ts";
+  getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { hora12 } from "../_shared/hora.ts";
 import { leerReferencias, leerReferenciasDePagina } from "../_shared/preventaCaja.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
@@ -647,7 +648,7 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
       }
     }
 
-    const entrada = getErpBranchMap().find((e) => e.branchId === sala);
+    const entrada = (await sucursalesConCaja(supabase, sala)).find((e) => e.branchId === sala);
     if (!entrada) return json({ ok: false, error: "Esa sucursal no está configurada." }, 400);
 
     const { username, password } = getCortesCreds();

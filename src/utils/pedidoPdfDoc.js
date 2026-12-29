@@ -371,7 +371,9 @@ export function buildDocDefinition(sections, title, meta, logo, addrMap) {
 // primera vez cada fila. Quien tenga pdfmake lo maqueta (`getBuffer`) y después
 // llama a `grupos()`: los grupos coinciden 100% con el PDF impreso.
 // Devuelve null si la sala no tiene nada que vaya en la tabla.
-export function prepararHojasExactas(sucId, rawItems, logo, addrMap) {
+// `nombre`: el que llevará el papel. La imprenta del teléfono corre aparte y sólo
+// conoce las sucursales escritas en el código; con otro nombre, el corte cambia.
+export function prepararHojasExactas(sucId, rawItems, logo, addrMap, nombre = null) {
     const printRows = rawItems.filter(r => !r.sin_stock && !isAdicional(r)).map(r => {
         const erpFactor  = r.factor ?? 1;
         const dispFactor = r.dispatch_factor ?? erpFactor;
@@ -399,7 +401,7 @@ export function prepararHojasExactas(sucId, rawItems, logo, addrMap) {
 
     const section = {
         sucId,
-        nombre:   ERP_NAMES_DEFAULT[sucId] ?? `Sucursal ${sucId}`,
+        nombre:   nombre ?? ERP_NAMES_DEFAULT[sucId] ?? `Sucursal ${sucId}`,
         codigo:   null,
         rows:     printRows,
         sinCount: 0,

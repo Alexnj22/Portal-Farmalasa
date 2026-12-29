@@ -12,7 +12,8 @@
 // Cron `espejo-descuentos` (x-cron-secret), deploy con --no-verify-jwt.
 // Sólo LEE del sistema de ventas.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkCronSecret, getErpBranchMap } from "../_shared/security.ts";
+import { checkCronSecret } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import {
   ayerSV, filaDeLaCopia, getPromosCreds, getSessionCookie, hayQueReleer, listarDescuentos,
   productosDelDescuento, salasDelOrigen,
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
     }
     const ayer = ayerSV();
 
-    const mapa = getErpBranchMap();
+    const mapa = await sucursalesConCaja(admin);
     const filas = await Promise.all(lista.map(async (d) => {
       // `null` = no se releyó (o falló): la base conserva los que tenía.
       const productos = hayQueReleer(d, conocidas, ayer)

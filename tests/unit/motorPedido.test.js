@@ -5,11 +5,12 @@
 //   1. el archivo empaquetado está al día con el código (`pedidoPdfDoc.js`);
 //   2. corriendo el archivo TAL CUAL se envía, las hojas de un pedido largo
 //      son idénticas a las del camino del portal (misma definición + pdfmake).
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { armarMotor, SALIDA } from '../../scripts/motor-pedido.mjs';
+import { ERP_NAMES, registrarSucursales } from '@nucleo/constants/erp';
 import { prepararHojasExactas } from '@nucleo/utils/pedidoPdfDoc';
 
 const require = createRequire(import.meta.url);
@@ -40,6 +41,19 @@ function pedidoDeEjemplo() {
     return items;
 }
 
+// Las hojas del portal: la misma definición y pdfmake, sin el archivo del teléfono.
+async function hojasDelPortal(sucId, items, addrMap) {
+    const pm = require('pdfmake/build/pdfmake.js');
+    const pdfMake = pm.default || pm;
+    const vfs = require('pdfmake/build/vfs_fonts.js');
+    pdfMake.addVirtualFileSystem(vfs.default || vfs);
+    const captura = prepararHojasExactas(sucId, items, LOGO, addrMap);
+    await pdfMake.createPdf(captura.docDef).getBuffer();
+    return captura.grupos();
+}
+
+afterEach(() => { registrarSucursales([]); });
+
 let motor;
 beforeAll(() => {
     // El archivo que se envía, ejecutado como lo haría el WebView.
@@ -65,13 +79,7 @@ describe('imprenta del pedido en el teléfono', () => {
 
         const delTelefono = await motor.hojas({ sucId: 1, items, addrMap });
 
-        const pm = require('pdfmake/build/pdfmake.js');
-        const pdfMake = pm.default || pm;
-        const vfs = require('pdfmake/build/vfs_fonts.js');
-        pdfMake.addVirtualFileSystem(vfs.default || vfs);
-        const captura = prepararHojasExactas(1, items, LOGO, addrMap);
-        await pdfMake.createPdf(captura.docDef).getBuffer();
-        const delPortal = captura.grupos();
+        const delPortal = await hojasDelPortal(1, items, addrMap);
 
         expect(delPortal.length).toBeGreaterThan(3);          // de verdad son varias hojas
         expect(delTelefono).toEqual(delPortal);
@@ -79,6 +87,19 @@ describe('imprenta del pedido en el teléfono', () => {
         const ids = delTelefono.flatMap(g => g.ids);
         expect(new Set(ids).size).toBe(ids.length);
         expect(ids.length).toBe(items.filter(i => !i.sin_stock).length);
+    }, 60_000);
+
+    // El teléfono sólo conoce las sucursales escritas en el código: una de la base
+    // necesita que le manden el nombre, o mide el renglón con otro texto.
+    it('una sucursal que viene de la base da las mismas hojas que el portal', async () => {
+        registrarSucursales([{ branch_id: 99, erp: 9, nombre: 'Sucursal de prueba con un nombre largo' }]);
+        const items = pedidoDeEjemplo();
+        const addrMap = { 9: 'Calle Principal y Segunda Avenida Norte, local 4, '.repeat(3) };
+        const delPortal = await hojasDelPortal(9, items, addrMap);
+
+        expect(await motor.hojas({ sucId: 9, nombre: ERP_NAMES[9], items, addrMap })).toEqual(delPortal);
+        // Sin el nombre, el corte es otro: por eso se manda.
+        expect(await motor.hojas({ sucId: 9, items, addrMap })).not.toEqual(delPortal);
     }, 60_000);
 
     it('arma el PDF en base64', async () => {

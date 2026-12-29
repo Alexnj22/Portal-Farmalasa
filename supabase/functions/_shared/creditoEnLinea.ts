@@ -17,7 +17,7 @@
 //    los abonos del crédito EN LA CAJA y, si ya está, no se abona: cubre el
 //    caso de un proceso que abonó y se cayó antes de anotarlo.
 // 3. `creditos_abonos_portal.app_pago_id` es único: un pago, una anotación.
-import { getErpBranchMap } from "./security.ts";
+import { sucursalesConCaja } from "./mapaDeSucursales.ts";
 import { abonarEnOrigen, abonosDelCredito, creditosDeLaSala, getCortesCreds, getSessionCookie } from "./creditos.ts";
 
 const FORMA = "Transferencia";
@@ -44,7 +44,7 @@ export async function aplicarPagoDeCredito(admin: Admin, pagoId: number): Promis
   };
 
   try {
-    const entrada = getErpBranchMap().find((e) => e.branchId === Number(p.credito_branch_id));
+    const entrada = (await sucursalesConCaja(admin, Number(p.credito_branch_id))).find((e) => e.branchId === Number(p.credito_branch_id));
     if (!entrada) throw new Error(`la sala ${p.credito_branch_id} no está configurada`);
     const credito = String(p.credito_erp);
     const doc = documentoDelPago(String(p.id_transaccion));

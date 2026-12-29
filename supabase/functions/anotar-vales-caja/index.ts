@@ -1,8 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  getCorsHeaders, requireInvokeSecret, getErpBranchMap,
+  getCorsHeaders, requireInvokeSecret,
   permisoDeModulo, requireActiveEmployeeUser,
 } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 import { conReporte } from "../_shared/errores.ts";
 
@@ -239,7 +240,7 @@ Deno.serve(conReporte("anotar-vales-caja", async (req) => {
       g.monto += Number(p.monto);
     }
 
-    const mapa = getErpBranchMap();
+    const mapa = await sucursalesConCaja(supabase);
     const resultados: Record<string, unknown>[] = [];
     let cookie: string | null = null;
 

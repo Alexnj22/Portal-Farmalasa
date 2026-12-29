@@ -454,7 +454,7 @@ export const AREAS = [
         modulos: ['branches', 'branches_descargar'],
         rutas: ['/sucursales', '/sucursales/:id'],
         archivos: [
-            'src/views/BranchesView.jsx', 'src/views/BranchDetailView.jsx', 'src/views/branch-tabs/',
+            'src/views/BranchesView.jsx', 'src/views/BranchDetailView.jsx', 'src/views/branch-tabs/', 'src/hooks/useAjustesDeSucursal.js', 'src/data/ajustesDeSucursal.js',
             'src/data/branches.js', 'src/data/resumenSala.js', 'src/utils/regencia.js',
             'src/store/slices/branchSlice.js', 'src/store/slices/branchArranque.js',
             // Los formularios de `components/forms/` los abre UnifiedModal por

@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -376,7 +377,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
-    const objetivo = getErpBranchMap()
+    const objetivo = (await sucursalesConCaja(supabase, onlyBranch))
       .map((b) => ({ branchId: b.branchId, erpId: b.erpId }))
       .filter((b) => b.erpId !== ERP_BODEGA)
       .filter((b) => !onlyBranch || b.branchId === onlyBranch);

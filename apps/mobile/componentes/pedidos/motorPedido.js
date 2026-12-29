@@ -13,6 +13,7 @@ import { WebView } from 'react-native-webview';
 import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
 import { leerDireccionesDeSalas } from '@nucleo/data/pedidos';
+import { ERP_NAMES } from '@nucleo/constants/erp';
 // Un ARCHIVO (asset), no código: Metro lo copia aparte y no pesa en el arranque.
 import ARCHIVO_DEL_MOTOR from '../../motor/motor-pedido.html';
 
@@ -92,7 +93,7 @@ async function addrMap() {
 
 /** Las hojas EXACTAS de una sala (las mismas del portal). `null` = sin anotar. */
 export async function hojasExactas(sucId, items) {
-  return pedir('hojas', { sucId: Number(sucId), items: (items ?? []).map(renglonParaElPapel), addrMap: await addrMap() });
+  return pedir('hojas', { sucId: Number(sucId), nombre: ERP_NAMES[sucId], items: (items ?? []).map(renglonParaElPapel), addrMap: await addrMap() });
 }
 
 /**

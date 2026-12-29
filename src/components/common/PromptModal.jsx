@@ -28,6 +28,7 @@ const PromptModal = ({
     cancelText = 'Cancelar',
     isProcessing = false,
     required = false,
+    destructive = false,
 }) => {
     const [text, setText] = useState('');
 
@@ -72,7 +73,7 @@ const PromptModal = ({
                     icono={MessageSquarePlus}
                     tono="brand"
                     pie={<>
-                        <Button variant="primary" loading={isProcessing} disabled={!canConfirm}
+                        <Button variant={destructive ? 'destructive' : 'primary'} loading={isProcessing} disabled={!canConfirm}
                             onClick={() => onConfirm(text.trim())}>
                             {confirmText}
                         </Button>
@@ -129,7 +130,7 @@ const PromptModal = ({
                     <Button variant="secondary" disabled={isProcessing} onClick={onClose}>{cancelText}</Button>
 
                     <Button
-                        variant="primary"
+                        variant={destructive ? 'destructive' : 'primary'}
                         className="flex-1"
                         loading={isProcessing}
                         disabled={!canConfirm}

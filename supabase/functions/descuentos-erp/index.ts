@@ -1,6 +1,7 @@
 import {
-  getCorsHeaders, getErpBranchMap, permisoDeModulo, requireActiveEmployeeUser,
+  getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser,
 } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import {
   ayerSV, borrarDescuento, contextoDelFormulario, detalleDelDescuento, filaDeLaCopia,
   getPromosCreds, getSessionCookie, guardarDescuento, hayQueReleer, listarDescuentos,
@@ -111,7 +112,7 @@ Deno.serve(async (req) => {
       }, 403);
     }
 
-    const mapa = getErpBranchMap();
+    const mapa = await sucursalesConCaja(admin);
     const miSala = mapa.find((e) => e.branchId === Number(permiso.emp?.branch_id)) ?? null;
     if (!permiso.alcanceTodo && !miSala) {
       return responder({

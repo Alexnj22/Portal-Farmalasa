@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCorsHeaders, getErpBranchMap, getErpInvMap, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
+import { sucursalesConCaja, sucursalesConInventario } from "../_shared/mapaDeSucursales.ts";
 import { selectAllByIn } from "../_shared/db.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
@@ -896,9 +897,6 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const BRANCH_MAP = getErpBranchMap();
-    const INV_BRANCH_MAP = getErpInvMap();
-
     const body = await req.json().catch(() => ({}));
     const { fini, ffin, branchId: onlyBranch, forceItems = false, syncInventory = false, skipDte = false, onlyInvErpId = null, refreshMvOnly = false } = body;
 
@@ -928,6 +926,7 @@ Deno.serve(async (req) => {
     const cookieCache = new Map<string, string>();
 
     if (!skipDte) {
+      const BRANCH_MAP = await sucursalesConCaja(supabase, onlyBranch);
       const branches = onlyBranch
         ? BRANCH_MAP.filter(b => b.branchId === onlyBranch)
         : BRANCH_MAP;
@@ -987,6 +986,7 @@ Deno.serve(async (req) => {
     // Inventory sync (optional, triggered by syncInventory=true in body)
     const invResults: any[] = [];
     if (syncInventory) {
+      const INV_BRANCH_MAP = await sucursalesConInventario(supabase, onlyInvErpId);
       const INV_MAP_FILTERED = onlyInvErpId != null
         ? INV_BRANCH_MAP.filter((b: any) => Number(b.erpId) === Number(onlyInvErpId))
         : INV_BRANCH_MAP;

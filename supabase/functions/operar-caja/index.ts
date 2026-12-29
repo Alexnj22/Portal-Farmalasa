@@ -1,7 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  getCorsHeaders, getErpBranchMap, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito,
+  getCorsHeaders, type ErpBranchEntry, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito,
 } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { hora12 } from "../_shared/hora.ts";
 import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { enlaceGuardado } from "../_shared/enlaceDeApartado.ts";
@@ -833,7 +834,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     // La caja no contestó y el ingreso se anota «en espera» (ver abajo).
     let cajaEnEspera = false;
     let estado: Awaited<ReturnType<typeof estadoDeLaCaja>>;
-    let entrada = { branchId: sala, erpId: 0, username: "", password: "" } as ReturnType<typeof getErpBranchMap>[number];
+    let entrada = { branchId: sala, erpId: 0, username: "", password: "" } as ErpBranchEntry;
     if (cajaSimulada) {
       estado = {
         abierta: true, turnoCorriendo: true, idCaja: "PRUEBAS", idDetalle: null,
@@ -841,7 +842,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         registrado: null, apertura: 0, desde: null, abiertaEl: null,
       };
     } else {
-      const deLaSala = getErpBranchMap().find((e) => e.branchId === sala);
+      const deLaSala = (await sucursalesConCaja(supabase, sala)).find((e) => e.branchId === sala);
       if (!deLaSala) return json({ ok: false, error: "Esa sucursal no está configurada." }, 400);
       entrada = deLaSala;
       const { username, password } = getCortesCreds();

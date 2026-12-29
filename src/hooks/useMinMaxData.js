@@ -54,8 +54,10 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
     const nombreDe = useCallback((erp) => nombreDeSala(erp, extras), [extras]);
     const nombreDeRef = useRef(nombreDe);
     useEffect(() => { nombreDeRef.current = nombreDe; }, [nombreDe]);
-    // Una sucursal fuera de pedidos: no se recalcula ni suma a Bodega.
-    const extra = extras.find((e) => e.erp === selectedErp) || null;
+    // `salaDeMas`: la elegida, si es una de más. `extra`: la misma mientras no
+    // se recalcula; después se comporta como cualquier otra.
+    const salaDeMas = extras.find((e) => e.erp === selectedErp) || null;
+    const extra = salaDeMas?.etapa === 'normal' ? null : salaDeMas;
     const porAgregar = useMemo(() => new Set(extra?.por_agregar || []), [extra]);
     const [filterAgregar, setFilterAgregar] = useState(false);
     // Las filas marcadas para quitarlas juntas.
@@ -1101,7 +1103,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
     const pageRows   = sorted.slice((page - 1) * pageSize, page * pageSize);
     useEffect(() => { setPage(1); }, [filterAbc, filterXyz, filterAlert, searchTerm, sortBy, sortDir, selectedErp, filterDraft, filterSparse, filterDispatchRisk, filterAjuste, filterHidden, filterAgregar]);
 
-    const erpOptions = [...ERP_ORDER, ...extras.map(e => e.erp)].map(id => ({ value: String(id), label: nombreDe(id) }));
+    const erpOptions = [...new Set([...ERP_ORDER, ...extras.map(e => e.erp)])].map(id => ({ value: String(id), label: nombreDe(id) }));
 
     // `hideBelow` es la estrategia del portal para pantallas angostas (§32): la
     // tabla no se reflowea a tarjetas, deja caer columnas. Estas seis no
@@ -1171,7 +1173,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
         if (cancelled) return;
         // Un tooltip vacío por error se lee como "no hay nada pendiente".
         if (branchesErr) console.error('[minmax] get_product_branch_summary', branchesErr.message);
-        const pending = (branches || []).filter(b => b.erp_sucursal_id !== 6 && b.draft_status === 'pending' && !extras.some(e => e.erp === b.erp_sucursal_id));
+        const pending = (branches || []).filter(b => b.erp_sucursal_id !== 6 && b.draft_status === 'pending' && !extras.some(e => e.erp === b.erp_sucursal_id && !['sinCalculo', 'normal'].includes(e.etapa)));
         setBodegaTooltip({ productId, pending, rect });
     }, [bodegaTooltip, extras]);
 
@@ -1209,7 +1211,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
         hidingIds, setHidingIds,
         filterChangesOnly, setFilterChangesOnly,
         filterHidden, setFilterHidden,
-        extra, nombreDe, porAgregar, filterAgregar, setFilterAgregar, marcadas, marcar, desmarcar, idsAOcultar,
+        extra, salaDeMas, nombreDe, porAgregar, filterAgregar, setFilterAgregar, marcadas, marcar, desmarcar, idsAOcultar,
         hiddenIds, setHiddenIds,
         skipBlurSave,
         publishConfirm, setPublishConfirm,

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // Cuadre diario de VENTAS contra el origen — el equivalente de
@@ -298,7 +299,7 @@ Deno.serve(async (req) => {
     const hallazgos: any[] = [];
     const revisados: any[] = [];
 
-    for (const b of getErpBranchMap()) {
+    for (const b of await sucursalesConCaja(supabase)) {
       const { branchId, erpId, username, password } = b as any;
       try {
         const cookie = await login(username, password);

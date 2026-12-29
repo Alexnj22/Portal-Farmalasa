@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCorsHeaders, getErpBranchMap, requireInvokeSecret } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { selectAllByIn } from "../_shared/db.ts";
 import { lineasDelLibro, sellosDeLasCompras, motivoParaRechazarElLibro, type CompraParaSellar } from "../_shared/selloDeCompra.ts";
 import { lineasDeMonto, montosDeLasCompras } from "../_shared/montoDeCompra.ts";
@@ -31,8 +32,8 @@ const COMPRAS_BASE = `${ERP_RAIZ}/descargar_compras_json.php`;
 const BODEGA_BRANCH_ID = 30;
 const BODEGA_ERP_ID    = 6;
 
-function getPurchaseBranches(): { branchId: number; erpId: number }[] {
-  const ventas = getErpBranchMap().map(b => ({ branchId: b.branchId, erpId: b.erpId }));
+async function getPurchaseBranches(db: any): Promise<{ branchId: number; erpId: number }[]> {
+  const ventas = (await sucursalesConCaja(db)).map(b => ({ branchId: b.branchId, erpId: b.erpId }));
   const todas  = [{ branchId: BODEGA_BRANCH_ID, erpId: BODEGA_ERP_ID }, ...ventas];
   // Dedup por si algún día Bodega entra al mapa de ventas: repetirla haría dos
   // pasadas sobre la misma sucursal y duplicaría las filas del log.
@@ -710,7 +711,7 @@ async function retryFailed(
   // La cobertura se calcula POR SUCURSAL. Con un solo conjunto de días, un día
   // en que Bodega sincronizó y Salud 3 no quedaba marcado como cubierto: la
   // brecha de la sucursal chica se escondía detrás del éxito de la grande.
-  const todas    = getPurchaseBranches();
+  const todas    = await getPurchaseBranches(supabase);
   const branches = onlyBranch ? todas.filter(b => b.branchId === onlyBranch) : todas;
 
   const yesterday = new Date(Date.now() - 6 * 3600_000);
@@ -838,7 +839,7 @@ Deno.serve(async (req) => {
     // Completa los cuatro campos del libro en filas que YA existen, sin bajar el
     // detalle de líneas. 27× más rápido que el sync normal para ese fin.
     if (doFast) {
-      const objetivo = getPurchaseBranches().filter(b => !onlyBranch || b.branchId === onlyBranch);
+      const objetivo = (await getPurchaseBranches(supabase)).filter(b => !onlyBranch || b.branchId === onlyBranch);
       if (objetivo.length === 0)
         throw new Error(`branchId ${onlyBranch} no está en el mapa de sucursales de compras.`);
 
@@ -862,7 +863,7 @@ Deno.serve(async (req) => {
     // las guardaba como si fueran de la 4.
     // Bodega va AL FINAL: es la que trae casi todos los renglones, y si se
     // come el tiempo, que sea después de que las otras seis ya anotaron.
-    const todas = getPurchaseBranches()
+    const todas = (await getPurchaseBranches(supabase))
       .sort((a, b) => Number(a.branchId === BODEGA_BRANCH_ID) - Number(b.branchId === BODEGA_BRANCH_ID));
     const purchaseBranches = onlyBranch
       ? todas.filter(b => b.branchId === onlyBranch)

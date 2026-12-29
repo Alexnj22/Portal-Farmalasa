@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { leerHistoricos, leerSalasExtraDeMinMax } from '../data/historico';
+import { contarDiasDeVentaPropia, leerHistoricos, leerSalasExtraDeMinMax } from '../data/historico';
+import { leerAjustesDeSucursal } from '../data/ajustesDeSucursal';
+import { etapaDeSala } from '../utils/revisionDeSala';
 
 const NINGUNA = [];
 
@@ -39,6 +41,17 @@ export function useNombreDeSucursal(sucursales, puede) {
     }, [sucursales, opciones]);
 }
 
+// Cada una con su etapa. Si recibe pedidos, además se cuentan sus días de venta.
+async function conSuEtapa(salas) {
+    if (!salas?.length) return NINGUNA;
+    const { data: ajustes, error } = await leerAjustesDeSucursal();
+    return Promise.all(salas.map(async (s) => {
+        const ajuste = ajustes.find((a) => Number(a.branch_id) === Number(s.branch_id)) ?? null;
+        const dias = ajuste?.estado === 'activa' ? await contarDiasDeVentaPropia(s.branch_id) : null;
+        return { ...s, etapa: etapaDeSala({ leido: !error, ajuste, dias }), con_existencia: !!ajuste?.existencia_lista_at };
+    }));
+}
+
 /** Las sucursales de más que se revisan en Mín/Máx. Quién las ve lo decide la base. */
 export function useSalasExtraDeMinMax(puede) {
     const [lista, setLista] = useState(NINGUNA);
@@ -46,9 +59,10 @@ export function useSalasExtraDeMinMax(puede) {
     useEffect(() => {
         if (!puede) return undefined;
         let vivo = true;
-        leerSalasExtraDeMinMax().then(({ data, error }) => {
-            if (error) console.error('No se pudieron leer las otras sucursales:', error.message);
-            else if (vivo) setLista(data || NINGUNA);
+        leerSalasExtraDeMinMax().then(async ({ data, error }) => {
+            if (error) { console.error('No se pudieron leer las otras sucursales:', error.message); return; }
+            const salas = await conSuEtapa(data);
+            if (vivo) setLista(salas);
         });
         return () => { vivo = false; };
     }, [puede]);

@@ -35,6 +35,7 @@ import { csvDeMinMax } from '@nucleo/utils/csvMinMax';
 import { hoySV } from '@nucleo/utils/fecha';
 import { compartirCsv } from '../componentes/fiscal/csv';
 import {
+  avisoDeEtapa, sinAlertasDeSala,
   conteosDeEstadoDeLaSala, cuentaADescartar, estadoAjuste, filaPasaFiltros, filasParaOcultar, esPorAgregar, mensajeDePublicacion, nombreDeSala, nombreParaGuardar,
   motivoDeSaltoDelCalculo, ordenarFilasDeMinMax, ORDENES_DE_MINMAX,
 } from '@nucleo/utils/revisionDeSala';
@@ -136,7 +137,7 @@ export default function MinMaxSala() {
 const HISTORICO = 'historico:';
 const opcionesDeSala = (extras, historicos) => ordenarSucursales([
   ...ERP_ORDEN.map((e) => ({ id: String(e), label: nombreDeSala(e, extras) })),
-  ...extras.map((e) => ({ id: String(e.erp), label: e.nombre })),
+  ...extras.filter((e) => !ERP_ORDEN.includes(e.erp)).map((e) => ({ id: String(e.erp), label: e.nombre })),
   ...historicos.map((o) => ({ id: HISTORICO + o.value, label: extras.some((e) => String(e.branch_id) === o.value) ? `${o.label} · Histórico` : o.label })),
 ], (o) => o.label);
 
@@ -153,8 +154,8 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
   const [sala, setSala] = useState(salaInicial ?? (salaParam ? Number(salaParam) : (miErp ?? ERP_ORDEN[0])));
   const esBodega = Number(sala) === ERP_BODEGA;
   const nombreDe = (erp) => nombreDeSala(erp, extras);
-  // Fuera de pedidos: no se recalcula ni suma a Bodega.
-  const extra = extras.find((e) => e.erp === Number(sala)) || null;
+  // Una de más que no se recalcula.
+  const extra = extras.find((e) => e.erp === Number(sala) && e.etapa !== 'normal') || null;
   const porAgregar = useMemo(() => new Set(extra?.por_agregar || []), [extra]);
   const [filas, setFilas] = useState(null);
   const todoEnBorrador = !!extra && !filas?.some((r) => Number(r.pub_max) > 0);
@@ -564,7 +565,7 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
       <FiltrosActivos grupos={grupos} />
       {todas ? null : <Text style={{ color: colorSistema.texto2, fontSize: 14, marginHorizontal: 20 }}>{nombreDe(sala)}</Text>}
       {candado ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto={`Mín/Máx está en mantenimiento${candado.locked_by_name ? ` (${candado.locked_by_name})` : ''}. Puedes mirar, pero no cambiar.`} /></View> : null}
-      {extra ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto="El Mín/Máx de esta sucursal no suma a Bodega ni se recalcula, y no se le generan pedidos." /></View> : null}
+      {avisoDeEtapa(extra) ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto={avisoDeEtapa(extra)} /></View> : null}
       {esBodega && filas ? (
         <View style={{ marginHorizontal: 16 }}>
           <Aviso tono={conteos.bodegaPendientes ? 'cuidado' : 'nota'} texto={`En Bodega, Mín/Máx = suma de las sucursales publicadas.${conteos.bodegaPendientes ? ` ${conteos.bodegaPendientes} pendiente${conteos.bodegaPendientes !== 1 ? 's' : ''} de que las sucursales publiquen.` : ''}`} />
@@ -618,7 +619,7 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}
           ListEmptyComponent={error ? null : <Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
           renderItem={({ item: r }) => (
-            <Fila r={r} esBodega={esBodega} porAgregar={!!extra && esPorAgregar(r, porAgregar)} sinAlerta={!!extra} todoEnBorrador={todoEnBorrador}
+            <Fila r={r} esBodega={esBodega} porAgregar={!!extra && esPorAgregar(r, porAgregar)} sinAlerta={sinAlertasDeSala(extra)} todoEnBorrador={todoEnBorrador}
               onAbrir={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(r.erp_product_id), nombre: r.product_name } }); }}
               onMantener={() => menuDeFila(r)} />
           )} />

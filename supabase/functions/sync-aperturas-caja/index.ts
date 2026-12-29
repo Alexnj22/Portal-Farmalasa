@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { getCorsHeaders, requireInvokeSecret, getErpBranchMap, getErpCredsByBranch } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { credencialDe, sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -241,7 +242,7 @@ Deno.serve(async (req) => {
     // separa un ingreso común de un cobro de crédito, y ésos NO comparten línea
     // en el tiquete del corte.
     if (body.catalogo) {
-      const creds = getErpCredsByBranch(Number(body.catalogo));
+      const creds = credencialDe(Number(body.catalogo));
       if (!creds) throw new Error(`la sala ${body.catalogo} no está en el mapa`);
       const propia = await getSessionCookie(creds.username, creds.password);
       const salidas: Record<string, unknown> = {};
@@ -347,7 +348,7 @@ Deno.serve(async (req) => {
     const soloEstas = manana
       ? new Set(((estadoManana?.faltan_ids as number[]) ?? []).map(Number))
       : Number.isFinite(unaSala) && unaSala > 0 ? new Set([unaSala]) : null;
-    const objetivo = getErpBranchMap().filter(({ branchId, erpId }) =>
+    const objetivo = (await sucursalesConCaja(supabase, unaSala || null)).filter(({ branchId, erpId }) =>
       erpId !== ERP_BODEGA && (soloEstas === null || soloEstas.has(branchId)));
 
     const ahora = new Date().toISOString();

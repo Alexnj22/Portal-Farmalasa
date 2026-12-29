@@ -272,6 +272,12 @@ export function fetchBranchesBasic() {
     return supabase.from('branches').select('id, name').order('name');
 }
 
+/** Las filas de sucursales para `registrarSucursales` (`constants/erp.js`). */
+export async function leerSucursalesDelPortal() {
+    const { data, error } = await supabase.rpc(/** @type {any} */ ('sucursales_del_portal'));
+    return { data: /** @type {any} */ (data) ?? null, error };
+}
+
 // `fetchBranchesFull` se retiró el 2026-08-31. Tenía un solo llamador —el
 // respaldo de `fetchKioskBoot`— y ése corre SIN sesión: desde que `anon` tiene
 // permiso sólo sobre `id` y `name`, un `select('*')` ahí devuelve *permission

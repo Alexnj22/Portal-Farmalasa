@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCorsHeaders, getErpCredsByBranch, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
+import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 Deno.serve(async (req) => {
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
     }
 
     // Credentials come from Supabase Secrets (ERP_BRANCH_MAP), never from the client
-    const creds = getErpCredsByBranch(Number(branchId));
+    const creds = (await sucursalesConCaja(admin, Number(branchId))).find((e) => e.branchId === Number(branchId));
     if (!creds) throw new Error(`No hay credenciales ERP configuradas para branchId ${branchId}.`);
 
     const { username, password } = creds;

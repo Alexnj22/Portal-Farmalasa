@@ -1,4 +1,5 @@
-import { getCorsHeaders, getErpBranchMap, requireInvokeSecret } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { aplicarPendientes } from "../_shared/creditoEnLinea.ts";
@@ -95,7 +96,7 @@ Deno.serve(async (req) => {
     try { await aplicarPendientes(supabase); }
     catch (e) { console.error("[sync-creditos] pagos en línea:", (e as Error).message); }
 
-    const mapa = getErpBranchMap().filter((e) => e.erpId !== 6);   // Bodega no vende al crédito
+    const mapa = (await sucursalesConCaja(supabase)).filter((e) => e.erpId !== 6);   // Bodega no vende al crédito
     const { username, password } = getCortesCreds();
     const cookie = await getSessionCookie(username, password);
 

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.23 — Sucursales: ver y cambiar si una sucursal recibe pedidos
+
+- En Sucursales, administración ve si una sucursal recibe pedidos y qué le falta, y puede reintentar, apagar o encender. Igual en el portal y en la app.
+- Las pantallas y las funciones del servidor toman la lista de sucursales de un solo sitio.
+- En Mín/Máx, el aviso dice por qué una sucursal no suma a Bodega o no se recalcula.
+- En la app, las hojas de un pedido se calculan con el mismo nombre de sucursal que lleva el papel.
+
+Gemelo: bitacoras — el portal ya no deja confirmar sin motivo; en iPhone ahora lo dice.
+Gemelo: pedidos — el portal calcula las hojas y las imprime en el mismo lado; no le hace falta.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.22 — Volver a enviar una venta no la repite
 
 - Servidor de la venta: antes de volver a enviar una preventa que ya no está en caja, se leen las facturas de nuevo. Si no se sabe si la cobraron, no crea otra.

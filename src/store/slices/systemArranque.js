@@ -13,12 +13,12 @@ import { fetchSalarios, fetchIdentidades } from '../../data/employees';
 import { kioscoMarcajesRecientes } from '../../data/kiosco';
 import { fetchExpedientes } from '../../data/branches';
 import { unirExpediente } from '../../utils/edicionDeSucursal';
-import { marcarAvisoLeido, fetchBranchesBasic } from '../../data/system';
+import { marcarAvisoLeido, fetchBranchesBasic, leerSucursalesDelPortal } from '../../data/system';
 import * as almacen from '@plataforma/almacen';
 import { irA } from '@plataforma/navegacion';
 import { hoySV, lunesDe } from '../../utils/fecha';
 import { persistBranches } from './branchArranque';
-import { ordenarSucursales } from '../../constants/erp';
+import { ordenarSucursales, registrarSucursales } from '../../constants/erp';
 
 export const createSystemArranque = (set, get) => ({
     // 🚨 1. INICIALIZAMOS HOLIDAYS Y EL RESTO (Desde LocalStorage si existe)
@@ -75,6 +75,7 @@ export const createSystemArranque = (set, get) => ({
         // En una computadora compartida, las marcas que podía ver una persona no
         // le quedan a la siguiente. Las del marcador se quedan.
         get().olvidarMarcas?.();
+        registrarSucursales([]);
     },
 
     invalidateBoot: () => set({
@@ -115,6 +116,7 @@ export const createSystemArranque = (set, get) => ({
                             { data: rolesData },
                             { data: shiftsData },
                             { data: annData },
+                            sucursalesDelPortal,
                         ] = await Promise.all([
                             supabase.from('holidays').select('*').order('holiday_date', { ascending: true }),
                             supabase.from('branches').select('*').order('id', { ascending: true }),
@@ -123,7 +125,11 @@ export const createSystemArranque = (set, get) => ({
                             supabase.from('roles').select('*, departamento:departamentos!roles_departamento_id_fkey(nombre)').order('name', { ascending: true }),
                             supabase.from('shifts').select('*'),
                             supabase.from('announcements').select('*').order('created_at', { ascending: false }),
+                            leerSucursalesDelPortal(),
                         ]);
+                        // Antes de publicar `branches`. Si no se pudo leer, las listas quedan como estaban.
+                        if (!sucursalesDelPortal.error) registrarSucursales(sucursalesDelPortal.data);
+                        else if (sucursalesDelPortal.error.code !== 'PGRST202') console.error('No se pudo leer la lista de sucursales:', sucursalesDelPortal.error.message);
                         const expedientes = branchData ? await fetchExpedientes() : null;
 
                         // Holidays

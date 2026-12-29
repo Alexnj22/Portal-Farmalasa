@@ -13,7 +13,7 @@
 //
 // Mensajes: la app llama `window.motorPedido.pedir({ id, tipo, ... })` y la
 // respuesta vuelve por `ReactNativeWebView.postMessage({ id, ok, data })`.
-//   tipo 'hojas' { sucId, items, addrMap }            → grupos exactos (o null)
+//   tipo 'hojas' { sucId, nombre, items, addrMap }    → grupos exactos (o null)
 //   tipo 'pdf'   { sections, title, meta, addrMap }   → el PDF en base64
 import pdfMakeModulo from 'pdfmake/build/pdfmake';
 import vfsModulo from 'pdfmake/build/vfs_fonts';
@@ -26,8 +26,8 @@ pdfMake.addVirtualFileSystem(vfsModulo.default || vfsModulo);
 // eslint-disable-next-line no-undef
 const LOGO = __LOGO_DEL_PORTAL__;
 
-async function hojas({ sucId, items, addrMap }) {
-    const captura = prepararHojasExactas(sucId, items ?? [], LOGO, addrMap ?? {});
+async function hojas({ sucId, nombre, items, addrMap }) {
+    const captura = prepararHojasExactas(sucId, items ?? [], LOGO, addrMap ?? {}, nombre);
     if (!captura) return [];
     await pdfMake.createPdf(captura.docDef).getBuffer();
     return captura.grupos();

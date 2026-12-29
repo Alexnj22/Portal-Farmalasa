@@ -40,7 +40,7 @@ import { aceptoLasCondiciones, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINU
 import { huellaDeConexion } from "../_shared/origen.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
-import { getErpBranchMap } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { mensajePush } from "../_shared/avisoPrivado.ts";
 import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts";
 import { reconocer } from "../_shared/autoRespuesta.ts";
@@ -3539,7 +3539,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
 
       let saldo = Number(c.saldo);
       try {
-        const entrada = getErpBranchMap().find((e) => e.branchId === Number(c.branch_id));
+        const entrada = (await sucursalesConCaja(admin, Number(c.branch_id))).find((e) => e.branchId === Number(c.branch_id));
         if (entrada) {
           const { username, password } = getCortesCreds();
           const vivo = (await creditosDeLaSala(await getSessionCookie(username, password), entrada.erpId, String(c.fecha), String(c.fecha)))
@@ -3610,7 +3610,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         const { username, password } = getCortesCreds();
         const cookie = await getSessionCookie(username, password);
         for (const c of lista as any[]) {
-          const entrada = getErpBranchMap().find((e) => e.branchId === Number(c.branch_id));
+          const entrada = (await sucursalesConCaja(admin, Number(c.branch_id))).find((e) => e.branchId === Number(c.branch_id));
           if (!entrada) continue;
           const vivo = (await creditosDeLaSala(cookie, entrada.erpId, String(c.fecha), String(c.fecha)))
             .find((x) => x.credito === String(c.credito_erp));

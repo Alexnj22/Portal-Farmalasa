@@ -1,7 +1,8 @@
 import { pagadoSinAbonar } from "../_shared/pagadoSinAbonar.ts";
 import {
-  getCorsHeaders, getErpBranchMap, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito,
+  getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito,
 } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import {
   abonosDelCredito, creditosDeLaSala, FORMAS_DEL_PORTAL as FORMAS,
   getCortesCreds, getSessionCookie, quitarAbonoDelOrigen, abonarEnOrigen, abrirSala, type AbonoDelOrigen,
@@ -247,7 +248,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         : "No tienes permiso para ver las cuentas por cobrar." }, 403);
     }
 
-    const mapa = getErpBranchMap().filter((e) => e.erpId !== 6);   // Bodega no vende al crédito
+    const mapa = (await sucursalesConCaja(supabase)).filter((e) => e.erpId !== 6);   // Bodega no vende al crédito
 
     // ── REFRESCAR HOY — la pantalla abierta relee los créditos del día ────
     //

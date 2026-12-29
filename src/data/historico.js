@@ -3,6 +3,7 @@
  * `historico_*` y quién lo puede leer lo decide la base.
  */
 import { supabase } from '../supabaseClient';
+import { mensajeAmigable } from '../utils/errorMessages';
 
 const leer = async (fn, args) => {
     const { data, error } = await supabase.rpc(fn, args);
@@ -29,6 +30,17 @@ export const leerProductosComprados = ({ branchId, texto, limite, salto }) =>
     leer('historico_compras_productos', { p_branch: branchId, p_texto: texto || null, p_limite: limite, p_salto: salto });
 /** Las que se revisan en la tabla de Mín/Máx: `[{ erp, branch_id, nombre, por_agregar }]`. */
 export const leerSalasExtraDeMinMax = () => leer('minmax_salas_extra');
+
+/** Cuántos días con venta propia lleva: los que vienen después de su histórico. `null`: no se pudo leer. */
+export async function contarDiasDeVentaPropia(branchId) {
+    const h = await supabase.from('historico_sucursal').select('ultima_venta').eq('branch_id', branchId).maybeSingle();
+    if (h.error) { mensajeAmigable(h.error); return null; }
+    let q = supabase.from('sales_daily_stats').select('date', { count: 'exact', head: true }).eq('branch_id', branchId).gt('count_valid', 0);
+    if (h.data?.ultima_venta) q = q.gt('date', h.data.ultima_venta);
+    const { count, error } = await q;
+    if (error) { mensajeAmigable(error); return null; }
+    return count ?? null;
+}
 export const leerMinMaxHistorico = () => leer('historico_minmax_lista');
 /** Cada producto del histórico, con su último proveedor y su última compra. */
 export const leerProductosDelHistorico = () => leer('historico_productos_lista');

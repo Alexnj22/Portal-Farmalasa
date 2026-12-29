@@ -119,3 +119,56 @@ export const SALAS_VENTA = ordenarSucursales(Object.keys(BRANCH_A_ERP).map(Numbe
 
 /** Compara dos números del sistema de origen por ese orden; el desconocido, antes de Bodega. */
 export const porOrdenErp = (a, b) => ordenDeSala(ERP_NAMES[a] ?? 'otra') - ordenDeSala(ERP_NAMES[b] ?? 'otra');
+
+// ── La lista de la base ──────────────────────────────────────────────────────
+// `registrarSucursales` pone al día estas mismas listas, en el sitio: nunca se
+// reemplazan. Una lista derivada se calcula al pintar, no al cargar el archivo.
+const FIJAS = new Set(Object.keys(ERP_NAMES).map(Number));
+const BRANCH_FIJAS = new Set(Object.keys(BRANCH_A_ERP).map(Number));
+const bloqueos = new Map();
+let filasPuestas = [];
+
+const quitar = (lista, valor) => { const i = lista.indexOf(valor); if (i >= 0) lista.splice(i, 1); };
+
+const valida = (f) => {
+    const [branchId, erp] = [Number(f?.branch_id), Number(f?.erp)];
+    return Number.isInteger(branchId) && branchId > 0 && Number.isInteger(erp) && erp > 0
+        && !FIJAS.has(erp) && !BRANCH_FIJAS.has(branchId) && branchId !== BRANCH_ADMINISTRACION && !!f?.nombre;
+};
+
+/**
+ * Pone al día las listas con las `filas` de la base. Se puede llamar las veces
+ * que haga falta. Las escritas arriba mandan. Devuelve `true` si algo cambió.
+ *
+ * Cada fila: `{ branch_id, erp, nombre, codigo, ubicacion, en_pedidos, vende,
+ * pedido_bloqueado }`.
+ */
+export const registrarSucursales = (filas) => {
+    const buenas = (filas || []).filter(valida);
+    if (JSON.stringify(buenas) === JSON.stringify(filasPuestas)) return false;
+    for (const f of filasPuestas) {
+        const [branchId, erp] = [Number(f.branch_id), Number(f.erp)];
+        delete ERP_NAMES[erp]; delete ERP_CODIGOS[erp]; delete ERP_UBICACION_POR_SUCURSAL[erp]; delete BRANCH_A_ERP[branchId];
+        [SUCURSALES, ERP_ORDEN].forEach((l) => quitar(l, erp));
+        quitar(SALAS_VENTA, branchId);
+    }
+    bloqueos.clear();
+    for (const f of buenas) {
+        const [branchId, erp] = [Number(f.branch_id), Number(f.erp)];
+        ERP_NAMES[erp] = f.nombre;
+        BRANCH_A_ERP[branchId] = erp;
+        if (f.codigo) ERP_CODIGOS[erp] = f.codigo;
+        if (f.ubicacion) ERP_UBICACION_POR_SUCURSAL[erp] = Number(f.ubicacion);
+        if (f.en_pedidos) SUCURSALES.push(erp);
+        if (f.pedido_bloqueado) bloqueos.set(erp, f.pedido_bloqueado);
+        ERP_ORDEN.push(erp);
+        if (f.vende) SALAS_VENTA.push(branchId);
+    }
+    ERP_ORDEN.splice(0, ERP_ORDEN.length, ...ordenarSucursales(ERP_ORDEN, (id) => ERP_NAMES[id]));
+    SALAS_VENTA.splice(0, SALAS_VENTA.length, ...ordenarSucursales(SALAS_VENTA));
+    filasPuestas = buenas;
+    return true;
+};
+
+/** El motivo por el que no recibe pedidos, en una frase; `null` si los recibe. */
+export const bloqueoDePedido = (erp) => bloqueos.get(Number(erp)) ?? null;

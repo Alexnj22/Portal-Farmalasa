@@ -56,6 +56,10 @@ export function Rotulo({ children }) {
 export function pedirMotivo({ titulo, mensaje, confirmar = 'Aceptar', destructivo = false }) {
   return new Promise((ok) => Alert.prompt(titulo, mensaje, [
     { text: 'Cancelar', style: 'cancel', onPress: () => ok(null) },
-    { text: confirmar, style: destructivo ? 'destructive' : 'default', onPress: (v) => ok(String(v ?? '').trim() || null) },
+    { text: confirmar, style: destructivo ? 'destructive' : 'default', onPress: (v) => {
+      const motivo = String(v ?? '').trim();
+      if (motivo) { ok(motivo); return; }
+      Alert.alert('Escribe el motivo', undefined, [{ text: 'Entendido', onPress: () => ok(pedirMotivo({ titulo, mensaje, confirmar, destructivo })) }]);
+    } },
   ], 'plain-text'));
 }

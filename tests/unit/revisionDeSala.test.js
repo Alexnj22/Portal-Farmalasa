@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cuentaADescartar, esPorAgregar, estadoAjuste, filaPasaFiltros, mensajeDePublicacion, motivoDeSaltoDelCalculo, nombreDeSala, nombreParaGuardar } from '@nucleo/utils/revisionDeSala';
+import { avisoDeEtapa, etapaDeSala, sinAlertasDeSala, cuentaADescartar, esPorAgregar, estadoAjuste, filaPasaFiltros, mensajeDePublicacion, motivoDeSaltoDelCalculo, nombreDeSala, nombreParaGuardar } from '@nucleo/utils/revisionDeSala';
 
 const fila = (x) => ({ erp_product_id: 1, draft_status: 'none', effective_min: 2, effective_max: 4, alert_status: 'ok', abc_class: 'A', demand_variability: 'stable', ...x });
 
@@ -54,7 +54,32 @@ describe('revisionDeSala', () => {
         expect(nombreDeSala(99, [{ erp: 99, nombre: 'Muestra' }])).toBe('Muestra');
         expect(nombreDeSala(99)).toBeUndefined();
         expect(nombreDeSala(6, [{ erp: 6, nombre: 'Otra' }])).toBe('Bodega');
-        expect(motivoDeSaltoDelCalculo({ skipped: true, reason: 'sin_ventas_propias' })).toMatch(/no se recalcula/);
+        expect(motivoDeSaltoDelCalculo({ skipped: true, reason: 'sin_ventas_propias' })).toMatch(/suficientes días de venta/);
+    });
+
+    it('la etapa de una sucursal de más decide el aviso', () => {
+        const activa = { estado: 'activa' };
+        expect(etapaDeSala({ ajuste: null })).toBe('espera');
+        expect(etapaDeSala({ ajuste: { estado: 'esperando' } })).toBe('espera');
+        expect(etapaDeSala({ ajuste: { estado: 'apagada' } })).toBe('apagada');
+        expect(etapaDeSala({ ajuste: { estado: 'pendiente' } })).toBe('apagada');
+        expect(etapaDeSala({ ajuste: activa, dias: 0 })).toBe('sinCalculo');
+        expect(etapaDeSala({ ajuste: activa, dias: 29 })).toBe('sinCalculo');
+        expect(etapaDeSala({ ajuste: activa, dias: 30 })).toBe('normal');
+        expect(avisoDeEtapa({ etapa: 'espera' })).toMatch(/Falta aprobar su inventario inicial/);
+        expect(avisoDeEtapa({ etapa: 'sinCalculo' })).toMatch(/30 días de venta/);
+        for (const e of [null, { etapa: 'normal' }, { etapa: 'sinLeer' }]) expect(avisoDeEtapa(e)).toBeNull();
+    });
+
+    it('si no se pudo leer, no afirma nada', () => {
+        expect(etapaDeSala({ leido: false })).toBe('sinLeer');
+        expect(etapaDeSala({ ajuste: { estado: 'activa' }, dias: null })).toBe('sinLeer');
+    });
+
+    it('las alertas salen cuando ya hay existencia', () => {
+        expect(sinAlertasDeSala(null)).toBe(false);
+        expect(sinAlertasDeSala({ con_existencia: false })).toBe(true);
+        expect(sinAlertasDeSala({ con_existencia: true })).toBe(false);
     });
 
     it('lo que se guarda lleva el nombre conocido o el número', () => {

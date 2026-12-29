@@ -37,11 +37,14 @@ import { MARCA } from '../componentes/inicio/marca';
 import { Vacio } from '../componentes/formulario/Piezas';
 import { MAYUSCULAS } from '../tema/mayusculas';
 import { LineaDeSaly } from '../componentes/sucursal/ResumenDeSala';
+import AjustesDeSucursal from '../componentes/sucursal/AjustesDeSucursal';
 
 export default function Sucursales() {
   const sucursales = useStaffStore((s) => s.branches);
   const empleados = useStaffStore((s) => s.employees);
-  const puedeEditar = useAuth().hasPermission('branches', 'can_edit');
+  const { hasPermission } = useAuth();
+  const puedeEditar = hasPermission('branches', 'can_edit');
+  const puedeAprobar = hasPermission('conteo_inventario', 'can_approve');
   const [texto, setTexto] = useState('');
   const [filtro, setFiltro] = useState('ALL');
   const [kioscos, setKioscos] = useState({});
@@ -102,6 +105,7 @@ export default function Sucursales() {
       <MenuDeFiltros grupos={grupos} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 10, paddingBottom: 48 }} contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag">
         <FiltrosActivos grupos={grupos} />
+        <AjustesDeSucursal puede={puedeAprobar} />
         {porTipo.map(([tipo, lista]) => (
           <View key={tipo} style={{ gap: 8 }}>
             <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginHorizontal: 20, marginTop: 4 }}>

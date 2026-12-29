@@ -50,7 +50,7 @@ import LabsPanel from './tabminmax/LabsPanel';
 import BorradoresRanura from './tabminmax/BorradoresRanura';
 import { fetchProveedorPrincipal, fetchStockNetoPorSala, ocultarProductoMinMax } from '@nucleo/data/stockParams';
 import { useMinMaxData, estadoAjuste } from '@nucleo/hooks/useMinMaxData';
-import { esPorAgregar, nombreParaGuardar } from '@nucleo/utils/revisionDeSala';
+import { avisoDeEtapa, esPorAgregar, nombreParaGuardar, sinAlertasDeSala } from '@nucleo/utils/revisionDeSala';
 import Checkbox from '../../components/common/Checkbox';
 import PortalInput from '../../components/common/PortalInput';
 import { clickable } from '@nucleo/utils/clickable';
@@ -293,7 +293,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
         hidingIds, setHidingIds,
         filterChangesOnly, setFilterChangesOnly,
         filterHidden, setFilterHidden,
-        extra, nombreDe, porAgregar, filterAgregar, setFilterAgregar, marcadas, marcar, desmarcar, idsAOcultar,
+        extra, salaDeMas, nombreDe, porAgregar, filterAgregar, setFilterAgregar, marcadas, marcar, desmarcar, idsAOcultar,
         hiddenIds, setHiddenIds,
         skipBlurSave,
         publishConfirm, setPublishConfirm,
@@ -469,9 +469,9 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                             };
 
     const accionesMinMax = [
-        ...(extra && historicos.some(h => h.value === String(extra.branch_id)) ? [{
+        ...(salaDeMas && historicos.some(h => h.value === String(salaDeMas.branch_id)) ? [{
             key: 'historico', icon: History, label: 'Ver el histórico', rotulo: 'Histórico', soloIcono: true,
-            onClick: () => onHistorico(String(extra.branch_id)),
+            onClick: () => onHistorico(String(salaDeMas.branch_id)),
         }] : []),
         ...(isBodega || extra ? [] : [{
             key: 'calcular', icon: RefreshCw, variant: 'primary',
@@ -689,8 +689,8 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                 </div>
             </div>
 
-            {extra && !loading && (
-                <Notice variant="info">El Mín/Máx de esta sucursal no suma a Bodega ni se recalcula, y no se le generan pedidos.</Notice>
+            {avisoDeEtapa(extra) && !loading && (
+                <Notice variant="info">{avisoDeEtapa(extra)}</Notice>
             )}
 
             {/* Se queda a la vista al bajar: se marca más abajo de donde se quita. */}
@@ -827,7 +827,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                     {pageRows.map((row, rowIdx) => {
                         const isExpanded = expandedId === row.erp_product_id;
                         // Sin inventario cargado todas estarían en rojo: ahí el color no dice nada.
-                        const alert      = (extra ? null : ALERT[row.alert_status]) ?? ALERT.ok;
+                        const alert      = (sinAlertasDeSala(extra) ? null : ALERT[row.alert_status]) ?? ALERT.ok;
                         const pres       = row.presentations || [];
                         const dead       = row.is_dead_stock;
                         const noHistory  = row.alert_status === 'no_data';
@@ -894,7 +894,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                                 {row.foto_url
                                                     ? <FotoMiniatura src={row.foto_url} lado={28} className="w-full h-full object-contain rounded-md" />
                                                     : <Package size={13} className="text-content-3" />}
-                                                {!extra && row.alert_status && row.alert_status !== 'ok' && (
+                                                {!sinAlertasDeSala(extra) && row.alert_status && row.alert_status !== 'ok' && (
                                                     <span className={`absolute -top-1 -right-1 w-2 h-2 rounded-full border border-border-card shadow-sm shrink-0 ${alert.dot}`} />
                                                 )}
                                             </div>

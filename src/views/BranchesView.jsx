@@ -37,6 +37,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../components/common/PuntoDeEstado';
+import AjustesDeSucursal from './branch-tabs/AjustesDeSucursal';
 const FILTER_OPTIONS = [
     { value: "ALL", label: "Todas" },
     { value: "ALERTS", label: "Con alertas" },
@@ -313,6 +314,7 @@ const BranchesView = ({ openModal }) => {
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
     const canEdit = hasPermission('branches', 'can_edit');
+    const puedeAprobar = hasPermission('conteo_inventario', 'can_approve');
     const branches = useStaff(state => state.branches);
     const conHorarioDeHoy = useHorarioDeHoy(branches);
     const employees = useStaff(state => state.employees);
@@ -559,6 +561,7 @@ const BranchesView = ({ openModal }) => {
                 <div className="w-full flex-1 pb-12">
                     {/* Barra de filtros: cuerpo, a la derecha (§17) */}
                     <div className="flex justify-end px-2 pt-4">{filtrosCuerpo}</div>
+                    <AjustesDeSucursal puede={puedeAprobar} />
                     {kioskError && (
                         <div className="px-2 pt-4">
                             <Notice variant="danger" icon={AlertTriangle}>{kioskError}</Notice>

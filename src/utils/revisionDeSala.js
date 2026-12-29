@@ -90,6 +90,35 @@ export function filaPasaFiltros(r, f = {}) {
 /** El nombre de la sucursal: las de siempre o una de las de más. */
 export const nombreDeSala = (erp, extras = []) => ERP_NAMES[erp] ?? extras.find((e) => e.erp === erp)?.nombre;
 
+const DIAS_PARA_CALCULAR = 30; // el mismo número que usa la base
+
+/**
+ * En qué va una sucursal de más. `ajuste`: su fila de `sucursales_ajustes`;
+ * `dias`: cuántos días con venta propia lleva; `null` en cualquiera, no se leyó.
+ *   espera     no recibe pedidos ni suma a Bodega
+ *   apagada    igual, pero no depende de su inventario
+ *   sinCalculo recibe y suma; no se recalcula
+ *   normal     como cualquier otra
+ *   sinLeer    no se pudo saber: no se recalcula y no se dice nada
+ */
+export function etapaDeSala({ leido = true, ajuste = null, dias = null } = {}) {
+    if (!leido) return 'sinLeer';
+    if (ajuste && ['apagada', 'pendiente'].includes(ajuste.estado)) return 'apagada';
+    if (ajuste?.estado !== 'activa') return 'espera';
+    if (dias == null) return 'sinLeer';
+    return dias < DIAS_PARA_CALCULAR ? 'sinCalculo' : 'normal';
+}
+
+const AVISO_DE_ETAPA = {
+    espera: 'No suma a Bodega ni se le generan pedidos. Falta aprobar su inventario inicial.',
+    apagada: 'El Mín/Máx de esta sucursal no suma a Bodega y no se le generan pedidos.',
+    sinCalculo: `Su Mín/Máx no se recalcula solo hasta que tenga ${DIAS_PARA_CALCULAR} días de venta.`,
+};
+export const avisoDeEtapa = (extra) => AVISO_DE_ETAPA[extra?.etapa] ?? null;
+
+/** Sin existencia cargada todas las alertas saldrían en rojo. */
+export const sinAlertasDeSala = (extra) => !!extra && !extra.con_existencia;
+
 /** El que se guarda en la bitácora y sale en los archivos. */
 export const nombreParaGuardar = (erp) => ERP_NAMES[erp] ?? `Sucursal ${erp}`;
 
@@ -113,7 +142,7 @@ export function motivoDeSaltoDelCalculo(res) {
     if (!res?.skipped) return null;
     if (res.reason === 'branch_has_pending_drafts') return 'Tiene borradores sin revisar. Publícalos o descártalos antes de recalcular.';
     if (res.reason === 'module_locked') return `Mín/Máx está en mantenimiento${res.locked_by ? ` por ${res.locked_by}` : ''}.`;
-    if (res.reason === 'sin_ventas_propias') return 'Esta sucursal no se recalcula. Revisa y publica sus borradores.';
+    if (res.reason === 'sin_ventas_propias') return 'No tiene suficientes días de venta para recalcular. Revisa y publica sus borradores.';
     return 'No se recalculó.';
 }
 

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkCronSecret, getCorsHeaders, getErpBranchMap, secretoDeCircuito } from "../_shared/security.ts";
+import { checkCronSecret, getCorsHeaders, secretoDeCircuito } from "../_shared/security.ts";
+import { sucursalesConCaja } from "../_shared/mapaDeSucursales.ts";
 import { selectAllPaged } from "../_shared/db.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
@@ -65,8 +66,8 @@ function getPurchaseCreds(): { username: string; password: string } {
   return JSON.parse(raw);
 }
 
-function getPurchaseBranches(): { branchId: number; erpId: number }[] {
-  const ventas = getErpBranchMap().map(b => ({ branchId: b.branchId, erpId: b.erpId }));
+async function getPurchaseBranches(db: any): Promise<{ branchId: number; erpId: number }[]> {
+  const ventas = (await sucursalesConCaja(db)).map(b => ({ branchId: b.branchId, erpId: b.erpId }));
   const vistas = new Set<number>();
   return [{ branchId: BODEGA_BRANCH_ID, erpId: BODEGA_ERP_ID }, ...ventas]
     .filter(b => !vistas.has(b.branchId) && vistas.add(b.branchId));
@@ -151,7 +152,7 @@ Deno.serve(async (req) => {
   try {
     const { username, password } = getPurchaseCreds();
     const cookie   = await getSessionCookie(username, password);
-    const branches = getPurchaseBranches();
+    const branches = await getPurchaseBranches(supabase);
     const meses = [rangoMes(0), rangoMes(1)]
       .filter((r): r is { desde: string; hasta: string; etiqueta: string } => r !== null);
     if (meses.length === 0) {

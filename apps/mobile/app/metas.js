@@ -23,7 +23,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchBonoActivo, fetchMesEnCurso, fetchMetasConfig, fetchMetasDashboard, fetchMetasRows } from '@nucleo/data/metas';
-import { useNombreDeSucursal } from '@nucleo/hooks/useHistoricos';
+import { useSucursalesDeMetas } from '@nucleo/hooks/useHistoricos';
 import { SALAS_VENTA, YM_INICIO_HISTORIA, resumenDeMetas, tramoLabel, ymHoySV, ymLabel, ymSumar } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
@@ -184,8 +184,8 @@ export default function Metas() {
     setLlave((k) => k + 1);
   }, []));
 
-  const salaNombre = useNombreDeSucursal(sucursales, todas);
-  const opcionesSala = useMemo(() => SALAS_VENTA.map((id) => ({ id: String(id), label: salaNombre(id) })), [salaNombre]);
+  const { nombre: salaNombre, opciones: salasDeMetas } = useSucursalesDeMetas(sucursales, todas);
+  const opcionesSala = useMemo(() => salasDeMetas.map((o) => ({ id: o.value, label: o.label })), [salasDeMetas]);
   const salasVisibles = useMemo(() => (todas ? null : new Set([String(user?.branchId)])), [todas, user?.branchId]);
 
   const grupoSala = { id: 'sala', titulo: 'Sucursal', opciones: [{ id: 'todas', label: 'Todas' }, ...opcionesSala], activa: sala, porDefecto: 'todas', onCambiar: setSala };

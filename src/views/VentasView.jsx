@@ -48,7 +48,7 @@ import { filaDeProductoVendido as mapAggRow, totalesDeProductos, CODIGOS_ESPECIA
 
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import BotonReimprimir from './ventas/BotonReimprimir';
-import { useHistoricos } from '@nucleo/hooks/useHistoricos';
+import { useHistoricosDeVentas } from '@nucleo/hooks/useHistoricos';
 import StatCard from '../components/common/StatCard';
 import { SALAS_VENTA } from '@nucleo/constants/erp';
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -2795,7 +2795,9 @@ export default function VentasView() {
 
     // El histórico de sólo consulta cambia la lectura completa: nunca llega a las
     // consultas de siempre.
-    const { opciones: opcionesHistoricas, historica } = useHistoricos(filterBranch, getScope('ventas') === 'ALL');
+    const [fini, ffin] = monthRange.split('|');
+    const { opciones: opcionesHistoricas, historica, corte } = useHistoricosDeVentas({
+        elegida: filterBranch, puede: getScope('ventas') === 'ALL', sucursales: salesBranches, fini, ffin });
     const branchOptions = useMemo(() => [
         ...salesBranches.map(b => ({ value: String(b.id), label: b.name })),
         ...opcionesHistoricas,
@@ -2828,6 +2830,7 @@ export default function VentasView() {
                         monthRange={monthRange} setMonthRange={setMonthRange} privacyMode={privacyMode} setPrivacyMode={setPrivacyMode} />
                 </Suspense>
             )}
+            {corte && <Notice variant="info" className="mb-4">{`Las ventas anteriores al ${fechaTexto(corte, { day: 'numeric', month: 'long' })} se ven aparte: elige fechas que terminen antes.`}</Notice>}
             {!historica && (<>
             {/* Ventas: always mounted — it owns the PeriodPicker and stats cards */}
             <div className={activeTab === 'ventas' ? '' : 'hidden'}>

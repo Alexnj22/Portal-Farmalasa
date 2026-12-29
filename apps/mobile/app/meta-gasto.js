@@ -12,10 +12,12 @@ import { ActionSheetIOS, Alert, KeyboardAvoidingView, ScrollView, Text, View } f
 import Indicador from '../componentes/Indicador';
 import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useAuth } from '@nucleo/context/AuthContext';
+import { useSucursalesDeMetas } from '@nucleo/hooks/useHistoricos';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { crearMetaGasto, fetchMetasRows, previewMetaGasto } from '@nucleo/data/metas';
 import {
-  MESES_PARA_RECUPERAR, SALAS_VENTA, mesesParaArrancarGasto, metasQueReabreElGasto, salasDelGasto,
+  MESES_PARA_RECUPERAR, mesesParaArrancarGasto, metasQueReabreElGasto, salasDelGasto,
   ymHoySV, ymLabel, ymLabelCorto, ymSumar,
 } from '@nucleo/utils/metasUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -56,10 +58,7 @@ export default function MetaGasto() {
   const branches = useStaffStore((s) => s.branches);
   const ymActual = ymHoySV();
   const mesOpciones = useMemo(() => mesesParaArrancarGasto(ymActual), [ymActual]);
-  const salaOpciones = useMemo(() => {
-    const ids = new Set(SALAS_VENTA);
-    return (branches || []).filter((b) => ids.has(b.id)).map((b) => ({ value: String(b.id), label: b.name }));
-  }, [branches]);
+  const { opciones: salaOpciones } = useSucursalesDeMetas(branches, useAuth().getScope?.('metas') === 'ALL');
 
   const [b] = useState(() => loadDraft(BORRADOR));
   const [concepto, setConcepto] = useState(b?.concepto ?? '');

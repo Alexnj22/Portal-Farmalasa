@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.24 — Metas y Ventas toman sus sucursales de una sola lista
+
+- Metas: el tablero, el histórico, el bono y los formularios usan la misma lista de sucursales, en el portal y en la app.
+- Ventas: cada sucursal sale una sola vez en el filtro. Las fechas deciden qué ventas se ven, y avisa cuando el rango abarca dos períodos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.23 — Sucursales: ver y cambiar si una sucursal recibe pedidos
 
 - En Sucursales, administración ve si una sucursal recibe pedidos y qué le falta, y puede reintentar, apagar o encender. Igual en el portal y en la app.

@@ -43,7 +43,7 @@ import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ordenDeSala } from '@nucleo/constants/erp';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
-import { useHistoricos } from '@nucleo/hooks/useHistoricos';
+import { useHistoricosDeVentas } from '@nucleo/hooks/useHistoricos';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
@@ -155,18 +155,18 @@ export default function Ventas() {
   const rangoTexto = fini === ffin ? fechaTexto(fini, { weekday: 'long', day: 'numeric', month: 'long' })
     : `${fechaTexto(fini, { day: 'numeric', month: 'short' })} – ${fechaTexto(ffin, { day: 'numeric', month: 'short' })}`;
 
-  const { opciones: historicos, historica } = useHistoricos(salaElegida, todas);
+  const { opciones: historicos, historica, corte } = useHistoricosDeVentas({ elegida: salaElegida, puede: todas, sucursales, fini, ffin });
   const salas = useMemo(() => [...(sucursales || [])].sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id)), [sucursales]);
   const gruposComunes = [
     { id: 'periodo', titulo: 'Período', activa: periodo, porDefecto: 'mes', onCambiar: setPeriodo, opciones: PERIODOS },
     ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: salaElegida, porDefecto: 'todas', onCambiar: setSala,
       opciones: [{ id: 'todas', label: 'Todas' }, ...salas.map((b) => ({ id: String(b.id), label: b.name })), ...historicos.map((h) => ({ id: h.value, label: h.label }))] }] : []),
   ];
-  const comun = { vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado, texto, setTexto };
+  const comun = { vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, corte, verCifras, privado, setPrivado, texto, setTexto };
   return historica ? <Historico key={historica.id} historico={historica} {...comun} /> : <VentasDeSucursales salaElegida={salaElegida} {...comun} />;
 }
 
-function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado, texto, setTexto }) {
+function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, corte, verCifras, privado, setPrivado, texto, setTexto }) {
   const { user, getScope } = useAuth();
   const sucursales = useStaffStore((s) => s.branches);
   const empleados = useStaffStore((s) => s.employees);
@@ -351,6 +351,7 @@ function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComune
         <FiltrosActivos grupos={grupos} />
         {periodo === 'rango' ? <RangoDeFechas desde={rango.desde} hasta={rango.hasta} onCambiar={setRango} /> : null}
         <Text style={{ color: colorSistema.texto2, fontSize: 14, marginHorizontal: 20, textTransform: fini === ffin ? 'capitalize' : 'none' }}>{rangoTexto}</Text>
+        {corte ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`Las ventas anteriores al ${fechaTexto(corte, { day: 'numeric', month: 'long' })} se ven aparte: elige fechas que terminen antes.`}</Text> : null}
         {vista === 'productos' ? <Productos key={`${fini}|${ffin}|${sala}`} fini={fini} ffin={ffin} sala={sala} busqueda={busqueda} verCifras={verCifras} orden={ordenProductos}
             verOcultos={verOcultos === 'si'} laboratorio={laboratorio} onLaboratorios={setLabs} privado={privado} />
           : vista === 'vendedores' ? <Vendedores key={`${fini}|${ffin}|${sala}`} fini={fini} ffin={ffin} sala={sala} busqueda={busqueda} verCifras={verCifras} privado={privado} /> : (<>

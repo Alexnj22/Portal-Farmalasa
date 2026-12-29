@@ -11,9 +11,11 @@ import { ActionSheetIOS, KeyboardAvoidingView, ScrollView, Text, View } from 're
 import { Presionable as Pressable } from '../componentes/Tocable';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useAuth } from '@nucleo/context/AuthContext';
+import { useSucursalesDeMetas } from '@nucleo/hooks/useHistoricos';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchMetasRows, guardarMetaManual } from '@nucleo/data/metas';
-import { SALAS_VENTA, YM_INICIO_HISTORIA, situacionDeMetaManual, ymHoySV, ymLabel, ymSumar } from '@nucleo/utils/metasUtils';
+import { YM_INICIO_HISTORIA, situacionDeMetaManual, ymHoySV, ymLabel, ymSumar } from '@nucleo/utils/metasUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
@@ -55,9 +57,7 @@ export default function MetaNueva() {
     for (let c = ymSumar(ymActual, 1); c >= YM_INICIO_HISTORIA; c = ymSumar(c, -1)) out.push({ value: c, label: ymLabel(c) });
     return out;
   }, [ymActual]);
-  const salas = useMemo(() => SALAS_VENTA.map((id) => ({
-    value: String(id), label: (sucursales || []).find((b) => String(b.id) === String(id))?.name ?? `Sucursal ${id}`,
-  })), [sucursales]);
+  const { opciones: salas } = useSucursalesDeMetas(sucursales, useAuth().getScope?.('metas') === 'ALL');
 
   // El estado de cada meta existente, una vez: pocas filas.
   useEffect(() => {

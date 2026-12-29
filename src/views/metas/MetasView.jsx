@@ -15,7 +15,7 @@ import TabGastos from './TabGastos';
 import MetaModal from './MetaModal';
 import GastoModal from './GastoModal';
 import { SALAS_VENTA, ymHoySV, ymSumar } from '@nucleo/utils/metasUtils';
-import { useNombreDeSucursal } from '@nucleo/hooks/useHistoricos';
+import { useSucursalesDeMetas } from '@nucleo/hooks/useHistoricos';
 
 // Metas por sala — docs/planes-cerrados/PLAN-METAS-2026-08-03.md. Tablero e Histórico (Fase 1)
 // + el flujo de confirmación supervisor→gerente (Fase 2). Este módulo es de
@@ -105,15 +105,7 @@ export default function MetasView() {
         return () => { alive = false; };
     }, [canEdit, reloadKey]);
 
-    const salaNombre = useNombreDeSucursal(branches, alcanceTodas);
-
-    // Solo salas de venta: las mismas 6 que devuelven los RPC del módulo.
-    const salaOptions = useMemo(() => {
-        const idsVenta = new Set(SALAS_VENTA);
-        return (branches || [])
-            .filter((b) => idsVenta.has(b.id))
-            .map((b) => ({ value: String(b.id), label: b.name }));
-    }, [branches]);
+    const { nombre: salaNombre, opciones: salaOptions } = useSucursalesDeMetas(branches, alcanceTodas);
 
     const abrirModal = useCallback((ym, branchId) => setModal({ ym, branchId }), []);
 

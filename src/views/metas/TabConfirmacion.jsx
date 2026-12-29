@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
+import { COLORES_DE_META, colorDeReparto } from '@nucleo/utils/coloresDeReparto';
 import { CheckCircle2, Undo2, Sparkles, CalendarCheck, AlertTriangle, RefreshCw, Search, Minus, Plus, ShieldCheck, TrendingUp, TrendingDown, Store, Target, RotateCcw } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -53,13 +54,6 @@ const baseDe = baseDeMeta;
 // El relleno de la barra de la meta anterior, del color de cómo le fue — el
 // mismo reparto que `TRAMO_CFG` y que el alfiler de `BarraAvance`.
 const RELLENO_TRAMO = { completo: 'bg-success', medio: 'bg-warning', nada: 'bg-danger' };
-
-// Un color por sala en la barra de la meta general, en orden fijo. Son los
-// cinco categóricos con color propio (2, 5 y 7 están retirados, DESIGN.md §6)
-// más un gris claro para la sexta. NO `chart-8`: es un alias de `content-3` y
-// la clase no se pintaba — Salud 4 salió como un hueco en la barra y sin
-// punto en la leyenda (reporte del usuario, 2026-09-28).
-const COLORES_SALA = ['bg-chart-1', 'bg-chart-3', 'bg-chart-4', 'bg-chart-6', 'bg-chart-9', 'bg-content-2'];
 
 const ESTADO_CFG = ESTADO_DE_META;
 const NINGUNA = [];
@@ -389,7 +383,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
     // del filtro: si el buscador deja tres, cada una conserva el suyo.
     const colorSala = useMemo(() => {
         const ids = [...new Set(rows.map((r) => r.branch_id))].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
-        return new Map(ids.map((id, i) => [id, COLORES_SALA[i % COLORES_SALA.length]]));
+        return new Map(ids.map((id, i) => [id, colorDeReparto(i, COLORES_DE_META)]));
     }, [rows]);
 
     // La meta general del mes, arriba del grupo: la suma de las salas, contra
@@ -432,6 +426,9 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
         const propuestoTotal = confirmadas.reduce((s, r) => s + Number(r.monto_propuesto), 0);
         const ajusteTotal = confirmadas.length
             ? Math.round((confirmadas.reduce((s, r) => s + baseDe(r), 0) - propuestoTotal) * 100) / 100 : null;
+        // Si la cuenta no es de todas, se dice: una puede no tener propuesta
+        // del sistema o seguir sin confirmar.
+        const enCuantas = confirmadas.length < filas.length ? `, en ${confirmadas.length} de ${filas.length}` : '';
 
         return (
             <div ref={sitio(mes)} tabIndex={-1} role="group" aria-label={`Meta general de ${ymLabel(mes).toLowerCase()}`}
@@ -456,13 +453,13 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                             {ajusteTotal != null && (
                                 <>
                                     {' · '}
-                                    {ajusteTotal === 0 ? 'confirmadas igual a la propuesta del sistema' : (
+                                    {ajusteTotal === 0 ? `confirmadas igual a la propuesta del sistema${enCuantas}` : (
                                         <>
                                             confirmadas{' '}
                                             <span className="font-black tabular-nums text-content-1">
                                                 {ajusteTotal > 0 ? '+' : '−'}{formatMoney(Math.abs(ajusteTotal))}
                                             </span>
-                                            {` (${formatPct(Math.abs(ajusteTotal / propuestoTotal) * 100)} ${ajusteTotal > 0 ? 'más' : 'menos'}) contra la propuesta del sistema de ${formatMoney(propuestoTotal)}`}
+                                            {` (${formatPct(Math.abs(ajusteTotal / propuestoTotal) * 100)} ${ajusteTotal > 0 ? 'más' : 'menos'}) contra la propuesta del sistema de ${formatMoney(propuestoTotal)}${enCuantas}`}
                                         </>
                                     )}
                                 </>

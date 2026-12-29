@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.19 — Metas y Ventas: cada sucursal con su color
+
+- En las barras de Metas y Ventas, cada sucursal con su color, sin repetir.
+- Si la suma no es de todas, la meta general lo dice: «en 4 de 6».
+
+Gemelo: metas — la app no tiene la barra por sucursal ni esa frase
+Gemelo: ventas — la app no pinta un color por sucursal
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.18 — Inventario inicial: varios lotes en la misma hoja
 
 - «Otro lote» agrega un renglón en la misma hoja. Los anteriores quedan a la vista, cada uno con «Editar».

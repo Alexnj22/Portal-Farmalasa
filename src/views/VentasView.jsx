@@ -50,16 +50,11 @@ import IconoEnCaja from '../components/common/IconoEnCaja';
 import BotonReimprimir from './ventas/BotonReimprimir';
 import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import StatCard from '../components/common/StatCard';
+import { SIN_COLOR_PROPIO, colorDeReparto } from '@nucleo/utils/coloresDeReparto';
 import { SALAS_VENTA } from '@nucleo/constants/erp';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const PAGE_SIZE = 50;
 // Los códigos que no son personas: `CODIGOS_ESPECIALES` del núcleo.
-
-// Un color por posición en un reparto (sucursales, vendedores). Sale de la
-// paleta categórica del tema —§7 de DESIGN.md— y no de colores crudos, así que
-// sigue al tema activo. Escrito UNA vez: vivía dentro del render del reparto
-// por sucursal, y la tarjeta de vendedores necesitaba exactamente el mismo.
-const COLORES_DE_REPARTO = ['bg-chart-1', 'bg-success', 'bg-chart-3', 'bg-chart-4', 'bg-chart-9', 'bg-chart-6'];
 
 const fmt    = (n) => formatMoney(n || 0);
 const fmtNum = (n) => formatQty(parseInt(n || 0));
@@ -1639,10 +1634,10 @@ function VentasPorVendedor({ porVendedor, porSucursal, branches, employees, filt
     // El color de cada sala es su POSICIÓN en «Ventas por sucursal», que viene
     // ordenada por venta. Así la barra de un vendedor de Salud 1 es del mismo
     // color que la barra de Salud 1 de arriba. Una sala que no esté en ese
-    // reparto —no puede pasar, salen del mismo cálculo— cae al último color en
-    // vez de quedar sin ninguno.
+    // reparto —no puede pasar, salen del mismo cálculo— queda en gris, no con el
+    // color de otra.
     const colorDeSala = new Map(
-        (porSucursal || []).map((s, i) => [String(s.branch_id), COLORES_DE_REPARTO[i % COLORES_DE_REPARTO.length]])
+        (porSucursal || []).map((s, i) => [String(s.branch_id), colorDeReparto(i)])
     );
     const nombreDeSala = (id) => branches?.find(b => b.id === Number(id))?.name || `Suc. ${id}`;
 
@@ -1663,7 +1658,7 @@ function VentasPorVendedor({ porVendedor, porSucursal, branches, employees, filt
                     const cant  = parseFloat(v.cantidad_base || 0);
                     const pct   = total > 0 ? (neto / total) * 100 : 0;
                     const color = colorDeSala.get(String(v.branch_id))
-                        ?? COLORES_DE_REPARTO[COLORES_DE_REPARTO.length - 1];
+                        ?? SIN_COLOR_PROPIO;
                     return (
                         <div key={v.cod_vendedor ?? `sin-codigo-${ci}`}>
                             <div className="flex justify-between items-center mb-1 gap-2">
@@ -2194,7 +2189,7 @@ function TabProductos({ filterBranch, setFilterBranch, searchTerm, monthRange, s
                                                 {branchAgg.entries.map(([bid, neto], ci) => {
                                                     const pct   = branchAgg.total > 0 ? (neto / branchAgg.total) * 100 : 0;
                                                     const name  = branches.find(b => b.id === Number(bid))?.name || `Suc. ${bid}`;
-                                                    const color = COLORES_DE_REPARTO[ci % COLORES_DE_REPARTO.length];
+                                                    const color = colorDeReparto(ci);
                                                     const cant  = branchAgg.cantMap[bid] || 0;
                                                     return (
                                                         <div key={bid}>

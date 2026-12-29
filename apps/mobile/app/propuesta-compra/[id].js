@@ -574,7 +574,7 @@ export default function PropuestaDeCompra() {
         );
       })() : null}
       {creando != null && p ? (
-        <NuevoProducto renglon={p.renglones[creando]} factor={ajustes[creando]?.factor} documentId={doc.document_id} manualId={doc.manual_id} pausada={pausada}
+        <NuevoProducto renglon={p.renglones[creando]} factor={ajustes[creando]?.factor} documentId={doc.document_id} manualId={doc.manual_id} tipoDte={p.documento?.tipo_dte ?? null} pausada={pausada}
           onCerrar={() => setCreando(null)}
           onUsar={async (producto) => { const i = creando; setCreando(null); await confirmar(p.renglones[i], i, producto); }}
           onCreado={async (producto, notas) => {

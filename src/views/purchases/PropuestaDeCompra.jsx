@@ -28,7 +28,7 @@ import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
     preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES, huellaDe, claveDe, MOTIVOS_VENCIDOS,
-    decisionDeRenglon, conEleccion, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
+    decisionDeRenglon, conEleccion, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, textoDeCostoQueSube, borradorDelAlta, margenDelAlta, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
@@ -70,7 +70,8 @@ const NIVELES_DEL_ALTA = NIVELES_DE_PRECIO.slice(0, 5);
 /* El alta de un producto que la factura trae y Bodega no tiene. Pide lo
  * mismo que el formulario de productos del sistema, pero llega prellenado:
  * proveedor de la factura, y del producto parecido (si lo hay) la categoría,
- * el laboratorio, la marca, las casillas y los precios con su mismo margen.
+ * el laboratorio, la marca, las casillas y los % de cada lista. El Regular
+ * se escribe siempre: es el precio impreso en la caja (2026-12-29).
  * La persona sólo corrige lo que no calce.
  * 2026-12-19 (usuario): varios códigos de barras, los precios y su % de
  * descuento editables, y el formulario en secciones (Datos, Códigos, Precios,
@@ -90,17 +91,13 @@ function SeccionDelAlta({ titulo, nota, children }) {
     );
 }
 
-function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar, onCreado, onUsar }) {
+function NuevoProducto({ renglon, factor, documentId, manualId = null, tipoDte = null, onCerrar, onCreado, onUsar }) {
     const costo = Number(renglon.costo) / (Number(factor) > 0 ? Number(factor) : 1);
     const clave = `producto-nuevo:${documentId ?? `m${manualId}`}:${renglon.codigo_proveedor ?? renglon.descripcion}`;
     const borrador = useMemo(() => loadDraft(clave), [clave]);
-    const [f, setF] = useState(() => {
-        const base = borrador?.f ?? {
-            nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO,
-        };
-        // Un borrador de antes trae un solo código: pasa a la lista.
-        return { ...base, barras: base.barras ?? (base.barcode ? [base.barcode] : []) };
-    });
+    const [f, setF] = useState(() => borradorDelAlta(borrador, {
+        nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO,
+    }));
     // {índice de nivel: { valor, por: 'precio' | 'pct' }}; null = todavía no llegó la propuesta.
     const [niveles, setNiveles] = useState(() => borrador?.niveles ?? null);
     // Otras presentaciones (blíster, caja…): { id, idPp, unidades, barcode, regular, niveles, abierto }.
@@ -118,7 +115,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const [error, setError]     = useState('');
     const detalle = useMemo(() => detalleDelRenglon(renglon.descripcion), [renglon.descripcion]);
 
-    useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres }); }, [clave, f, modelo, niveles, pres]);
+    useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres, escrito: true }); }, [clave, f, modelo, niveles, pres]);
 
     const regular = Number(f.precio) || 0;
     // Los 7 precios que se mandan: Regular, los editados y el resto como se propuso.
@@ -147,19 +144,17 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         if (e) { setError(e); return; }
         if (resultado.catalogos) setCat(resultado.catalogos);
         const r = resultado.revision;
-        // Lo que la persona no tocó toma lo sugerido.
-        const reg = campos.precio !== '' ? Number(campos.precio) : Number(r.precio_sugerido);
+        // Lo que la persona no tocó toma lo del parecido. El Regular no: se escribe.
         setF(x => ({
             ...x,
             ...Object.fromEntries(Object.keys(VACIO).map(k => [k, x[k] ?? r.valores[k]])),
-            precio: x.precio !== '' ? x.precio : (r.precio_sugerido != null ? String(r.precio_sugerido) : ''),
         }));
         if (Array.isArray(r.precios) && r.precios.length) {
             setProp(Object.assign([...r.precios], { descuentos: r.descuentos_modelo ?? r.descuentos ?? null }));
             // Los niveles quedan como % del Regular: si cambia el Regular, bajan con él.
             setNiveles(n => n ?? Object.fromEntries(NIVELES_DEL_ALTA.slice(1).map((_, i) => {
                 const k = i + 1;
-                return [k, { valor: String(pctContraRegular(r.precios[k], r.precios[0] || reg) ?? ''), por: 'pct' }];
+                return [k, { valor: String(pctContraRegular(r.precios[k], r.precios[0]) ?? ''), por: 'pct' }];
             })));
         }
         setRes(r);
@@ -192,7 +187,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const quitarPres = (id) => { setPres(l => l.filter(p => p.id !== id)); setRes(null); };
     const elegirModelo = (prod) => {
         setElig(false);
-        setF(x => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
+        setF(x => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null }));
         setNiveles(null); setProp(null);
         setModelo(prod);
     };
@@ -208,7 +203,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         onCreado(resultado.producto, resultado.notas ?? []);
     };
 
-    const margen = regular > 0 ? Math.round((1 - costo / regular) * 100) : null;
+    const margen = margenDelAlta(costo, regular, { exento: !!f.exento, tipoDte });
     const opciones = (k) => catalogos?.[k] ?? [];
     const problemasDePrecio = niveles ? NIVELES_DEL_ALTA.slice(1).map((_, i) => problemaDelNivel(niveles[i + 1], regular)) : [];
     const preciosMal = problemasDePrecio.some(Boolean);
@@ -217,7 +212,6 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const nombreDePres = (id) => opciones('presentaciones').find(o => String(o.value) === String(id))?.label ?? 'Presentación';
     const malNombre = problemaDelNombre(f.nombre, { laboratorio: etiquetaDe('laboratorios', f.laboratorio), proveedor: etiquetaDe('proveedores', f.proveedor) });
     const mismo = modelo && !eligiendo && pareceElMismoProducto(f.nombre, modelo.nombre);
-    const margenSugerido = res?.precio_sugerido > 0 ? Math.round((1 - costo / res.precio_sugerido) * 100) : null;
     const puedeCrear = res?.listo && !preciosMal && !presMal && !malNombre && !creando;
     // Enter revisa; crear pide el botón (un Enter de más no da de alta un producto).
     const enviar = (e) => {
@@ -262,7 +256,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <Badge variant="info" size="sm">{modelo.nombre}</Badge>
                                     <Button size="xs" variant="ghost" onClick={() => setElig(true)}>Cambiar</Button>
-                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio y los precios.</span>
+                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio y los % de cada lista.</span>
                                 </div>
                             ) : (
                                 <BuscadorProducto onElegir={elegirModelo} onCancelar={() => setElig(false)} />
@@ -304,19 +298,19 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                         {errCodigo && <p id="pn-err-codigo" role="alert" className="text-label font-bold text-danger-text">{errCodigo}</p>}
                     </SeccionDelAlta>
 
-                    <SeccionDelAlta titulo="Precios" nota={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
+                    <SeccionDelAlta titulo="Precios" nota={`Costo ${formatMoney(costo)}${margen != null ? ` · con IVA, margen ${margen} %` : ''}`}>
                         {modelo && (
                             <p className="text-micro text-content-2 -mt-1">
                                 Los % salen de <b>{modelo.nombre}</b> (el parecido).
-                                {margenSugerido != null && ` El Regular sugerido es el costo con su margen (${margenSugerido} %).`}
                             </p>
                         )}
-                        <p className="text-micro text-content-3 -mt-1">Escribe el precio o el %: abajo va cuánto menos que el Regular. Vacío, esa lista no se usa.</p>
+                        <p className="text-label font-bold text-content -mt-1">Regular: escribe el precio impreso en la caja.</p>
+                        <p className="text-micro text-content-3 -mt-1">En las otras listas, escribe el precio o el %: abajo va cuánto menos que el Regular. Vacío, esa lista no se usa.</p>
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                             {NIVELES_DEL_ALTA.map((n, k) => {
                                 if (k === 0) return (
                                     <div key={n.key} className="min-w-0">
-                                        <PortalInput label={n.label} inputMode="decimal" maskType="DECIMAL" prefix="$" compact
+                                        <PortalInput label={n.label} inputMode="decimal" maskType="DECIMAL" prefix="$" compact required
                                             value={f.precio} onChange={e => poner('precio', e.target.value)} />
                                     </div>
                                 );
@@ -1300,19 +1294,8 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                     {!aj.servicio && !aj.erroneo && <EntraEn sim={sim} puedeEditar={puedeEditar}
                                         onElegir={x => elegirEntrada(i, conEleccion(aj, productoDe(r, i), x))} />}
                                     {sim?.linea && !aj.servicio && <ComoEntra sim={sim} costo={costos.get(i)} />}
-                                    {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costos.get(i)?.sugerida && !cantidadSospechosa(sim, costos.get(i)) && (
-                                        <Notice variant="warning" icon={HelpCircle} className="mt-2">
-                                            <span className="flex items-center gap-2 flex-wrap">
-                                                <span className="flex-1 min-w-[14rem]">
-                                                    El costo sube {costos.get(i).cambio.toFixed(1)} % y la viñeta sigue en {formatMoney(costos.get(i).ventaAntes)}.
-                                                    ¿La caja trae precio nuevo? Con el mismo margen de antes ({Math.round(costos.get(i).margenAntes)} %)
-                                                    sería <b>{formatMoney(costos.get(i).sugerida)}</b>.
-                                                </span>
-                                                <Button size="xs" onClick={() => ajustar(i, 'venta', costos.get(i).sugerida.toFixed(2))}>
-                                                    Usar {formatMoney(costos.get(i).sugerida)}
-                                                </Button>
-                                            </span>
-                                        </Notice>
+                                    {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costos.get(i)?.sube && !cantidadSospechosa(sim, costos.get(i)) && (
+                                        <Notice variant={costos.get(i).alerta?.variante ?? 'info'} icon={costos.get(i).alerta ? AlertTriangle : undefined} className="mt-2"><CostoQueSube costo={costos.get(i)} /></Notice>
                                     )}
                                     {uso === 'venta' && puedeEditar && conProducto && !aj.servicio && !aj.erroneo && (() => {
                                         // Saldo de recargas: el papel no dice cuántos dólares trae.
@@ -1446,7 +1429,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                 })()}
                 {creando != null && p && (
                     <NuevoProducto renglon={p.renglones[creando]} factor={ajustes[creando]?.factor}
-                        documentId={doc.document_id ?? null} manualId={doc.manual_id ?? null}
+                        documentId={doc.document_id ?? null} manualId={doc.manual_id ?? null} tipoDte={p.documento?.tipo_dte ?? null}
                         onCerrar={() => setCreando(null)}
                         onUsar={async (producto) => {
                             const i = creando;
@@ -1954,12 +1937,18 @@ function PresentacionComparada({ tam, presentaciones, nombre, juicio }) {
     );
 }
 
+function CostoQueSube({ costo }) {
+    const t = textoDeCostoQueSube(costo);
+    const tono = t.alerta ? (t.alerta.variante === 'danger' ? 'font-bold text-danger-text' : 'font-bold text-warning-text') : '';
+    return <>{t.costo} <span className={tono}>{t.margen}</span> {t.cierre}</>;
+}
+
 function ComoEntra({ sim, costo }) {
     const cambio = costo?.cambio;
     const parejo = cambio == null || Math.abs(cambio) < 0.5;
     const notaCosto = costo?.antes == null ? 'sin costo anterior'
         : parejo ? 'igual que antes'
-        : `${cambio > 0 ? 'sube' : 'baja'} ${Math.abs(cambio).toFixed(1)} % · antes ${formatMoney(costo.antes, { decimales: 4 })}`;
+        : `${cambio > 0 ? 'sube' : 'baja'} ${Math.abs(cambio).toFixed(1)} % · antes ${formatMoney(costo.antesIgual, { decimales: 4 })}`;
     // Sin «Se carga como»: ya lo dice el campo de arriba. Acá va lo que resulta
     // de cargar: cuánto entra, a qué costo y con qué margen.
     return (
@@ -1969,7 +1958,8 @@ function ComoEntra({ sim, costo }) {
             {costo && (
                 <div className="min-w-0">
                     <p className="text-caption font-black text-content-3 uppercase tracking-widest">Costo por unidad</p>
-                    <p className="text-body font-bold text-content tabular-nums">{formatMoney(costo.nuevo, { decimales: 4 })}</p>
+                    <p className="text-body font-bold text-content tabular-nums">{formatMoney(costo.nuevo, { decimales: 4 })}
+                        {costo.nuevoConIva > costo.nuevo && <span className="ml-1 text-caption font-normal text-content-3">con IVA {formatMoney(costo.nuevoConIva)}</span>}</p>
                     <p className={`text-caption tabular-nums truncate ${parejo ? 'text-content-3' : cambio > 0 ? 'text-warning-text' : 'text-success-text'}`}>
                         {notaCosto}
                     </p>

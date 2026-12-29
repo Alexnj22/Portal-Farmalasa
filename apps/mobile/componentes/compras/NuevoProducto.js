@@ -1,12 +1,12 @@
 // Producto nuevo desde un renglón de la factura, NATIVO — el `NuevoProducto`
 // del portal. Copia de un producto PARECIDO categoría, laboratorio, marca, las
-// casillas y un precio con su mismo margen, y sólo pide lo que el modelo no
-// puede saber. «Revisar» arma el alta sin crearla (`simularProductoNuevo`);
+// casillas y los % de cada lista, y sólo pide lo que el modelo no puede saber.
+// El Regular se escribe siempre: es el precio impreso en la caja. «Revisar» arma el alta sin crearla (`simularProductoNuevo`);
 // «Crear producto» la da de alta con lo MISMO que se revisó.
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { crearProductoNuevo, simularProductoNuevo } from '@nucleo/data/cargarCompra';
-import { barrasDelRenglon, nombreDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
+import { borradorDelAlta, margenDelAlta, barrasDelRenglon, nombreDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
   preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES } from '@nucleo/utils/cargaDeCompra';
 import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
@@ -28,13 +28,12 @@ const NIVELES_DEL_ALTA = NIVELES_DE_PRECIO.slice(0, 5);
 const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null };
 const LISTAS = { proveedor: ['proveedores', 'Proveedor'], laboratorio: ['laboratorios', 'Laboratorio'], categoria: ['categorias', 'Categoría'] };
 
-export default function NuevoProducto({ renglon, factor, documentId, manualId = null, pausada, onCerrar, onCreado, onUsar }) {
+export default function NuevoProducto({ renglon, factor, documentId, manualId = null, tipoDte = null, pausada, onCerrar, onCreado, onUsar }) {
   const costo = Number(renglon.costo) / (Number(factor) > 0 ? Number(factor) : 1);
   const clave = `producto-nuevo:${documentId ?? `m${manualId}`}:${renglon.codigo_proveedor ?? renglon.descripcion}`;
-  const [f, setF] = useState(() => {
-    const base = loadDraft(clave)?.f ?? { nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO };
-    return { ...base, barras: base.barras ?? (base.barcode ? [base.barcode] : []) };
-  });
+  const [f, setF] = useState(() => borradorDelAlta(loadDraft(clave), {
+    nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO,
+  }));
   // {índice de nivel: { valor, por: 'precio' | 'pct' }}; null = todavía no llegó la propuesta.
   const [niveles, setNiveles] = useState(() => loadDraft(clave)?.niveles ?? null);
   const [propuesta, setProp] = useState(null);
@@ -53,7 +52,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres }); }, [clave, f, modelo, niveles, pres]);
+  useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres, escrito: true }); }, [clave, f, modelo, niveles, pres]);
   const regular = Number(f.precio) || 0;
   const { precios, descuentos } = preciosDelAlta({ regular, niveles, propuesta, descuentosModelo: propuesta?.descuentos });
 
@@ -72,9 +71,8 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
     if (e) { setError(e); return; }
     if (resultado.catalogos) setCat(resultado.catalogos);
     const r = resultado.revision;
-    // Lo que la persona no tocó toma lo sugerido.
-    setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(VACIO).map((k) => [k, x[k] ?? r.valores[k]])),
-      precio: x.precio !== '' ? x.precio : (r.precio_sugerido != null ? String(r.precio_sugerido) : '') }));
+    // Lo que la persona no tocó toma lo del parecido. El Regular no: se escribe.
+    setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(VACIO).map((k) => [k, x[k] ?? r.valores[k]])) }));
     if (Array.isArray(r.precios) && r.precios.length) {
       setProp(Object.assign([...r.precios], { descuentos: r.descuentos_modelo ?? r.descuentos ?? null }));
       // Los niveles quedan como % del Regular: si cambia el Regular, bajan con él.
@@ -102,7 +100,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const quitarPres = (id) => { setPres((l) => l.filter((p) => p.id !== id)); setRes(null); };
   const elegirModelo = (prod) => {
     setElig(false);
-    setF((x) => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
+    setF((x) => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null }));
     setNiveles(null); setProp(null);
     setModelo({ id: prod.id, nombre: prod.nombre });
   };
@@ -115,7 +113,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
     clearDraft(clave);
     onCreado(resultado.producto, resultado.notas ?? []);
   };
-  const margen = regular > 0 ? Math.round((1 - costo / regular) * 100) : null;
+  const margen = margenDelAlta(costo, regular, { exento: !!f.exento, tipoDte });
   const problemasDePrecio = niveles ? NIVELES_DEL_ALTA.slice(1).map((_, i) => problemaDelNivel(niveles[i + 1], regular)) : [];
   const preciosMal = problemasDePrecio.some(Boolean);
   const problemasDePres = pres.map((p) => problemaDePresentacion(p, pres, f.barras));
@@ -127,7 +125,6 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const rotuloDe = (k) => opciones(k).find((o) => o.id === String(f[k] ?? ''))?.label;
   const malNombre = problemaDelNombre(f.nombre, { laboratorio: rotuloDe('laboratorio'), proveedor: rotuloDe('proveedor') });
   const mismo = modelo && !eligiendo && pareceElMismoProducto(f.nombre, modelo.nombre);
-  const margenSugerido = res?.precio_sugerido > 0 ? Math.round((1 - costo / res.precio_sugerido) * 100) : null;
   const otros = [...(res?.existentes ?? []), ...(res?.parecidos ?? [])].filter((x) => x.activo);
 
   return (
@@ -144,7 +141,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
                 <Accion texto="Sí, usar este" onPress={() => usarExistente(modelo)} />
               </Seccion>
             ) : null}
-            <Seccion titulo="Parecido a…" pie="De él se copian la categoría, el laboratorio y los precios.">
+            <Seccion titulo="Parecido a…" pie="De él se copian la categoría, el laboratorio y los % de cada lista.">
               {modelo && !eligiendo ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <Pildora texto={modelo.nombre} color={MARCA.azulClaro} />
@@ -175,13 +172,14 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
                 onSubmitEditing={agregarCodigo} onBlur={agregarCodigo} />
               {errCodigo ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{errCodigo}</Text> : null}
             </Seccion>
-            <Seccion titulo="Precios" pie={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
-              {modelo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Los % salen de ${modelo.nombre} (el parecido).${margenSugerido != null ? ` El Regular sugerido es el costo con su margen (${margenSugerido} %).` : ''}`}</Text> : null}
+            <Seccion titulo="Precios" pie={`Costo ${formatMoney(costo)}${margen != null ? ` · con IVA, margen ${margen} %` : ''}`}>
+              {modelo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Los % salen de ${modelo.nombre} (el parecido).`}</Text> : null}
               {NIVELES_DEL_ALTA.map((n, k) => {
                 if (k === 0) return (
                   <View key={n.key} style={{ gap: 4 }}>
                     <Rotulo>{`${n.label} ($)`}</Rotulo>
                     <Campo multiline={false} keyboardType="decimal-pad" value={f.precio} onChangeText={(v) => poner('precio', String(v).replace(/[^\d.]/g, ''))} />
+                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Escribe el precio impreso en la caja.</Text>
                   </View>
                 );
                 const nv = niveles?.[k];

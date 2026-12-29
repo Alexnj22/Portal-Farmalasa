@@ -499,8 +499,9 @@ export async function fetchIdsModificadosDesde(inicioIso, ocultos = new Set(['la
 /**
  * Rentabilidad: los productos (unidad) cuya viñeta deja menos de 15 % sobre el
  * costo, o cuyo margen bajó 5 puntos o más en `dias`. Cada fila trae el antes
- * (del historial de precios, que guarda el costo desde el 2026-08-13) y la
- * viñeta sugerida para recuperarlo. Sólo con `productos_ver_costos`.
+ * (del historial de precios, que guarda el costo desde el 2026-08-13). También
+ * trae `sugerida`, que no se muestra: el Regular es el precio impreso en la
+ * caja y no se propone subirlo. Sólo con `productos_ver_costos`.
  */
 export async function fetchRentabilidad(dias = 60) {
     const { data, error } = await supabase.rpc('get_rentabilidad_json', { p_dias: dias });

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.12 — Compras: cuando sube un costo, el portal avisa y no propone subir el Regular
+
+- Al cargar una compra, si el costo sube y el Regular sigue igual, el aviso dice cuánto sube y cómo queda el margen. Ya no propone un precio: el Regular es el precio impreso en la caja.
+- Ese aviso cuenta el IVA. Antes comparaba el costo sin IVA con el precio con IVA y el margen salía más alto de lo real.
+- Rentabilidad ya no tiene la columna «Sugerida».
+- Al crear un producto desde una compra, el Regular se escribe siempre. Los descuentos de las otras listas se siguen copiando del producto parecido.
+- El aviso de margen bajo de una compra pide revisar los descuentos, cuenta el IVA y sale con menos de 10 %.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.11 — Inventario inicial: detalles de la página y de la app
 
 - En la app, la sucursal, cerrar y aprobar van arriba en «Revisar», y al abrir otro el título lo dice.

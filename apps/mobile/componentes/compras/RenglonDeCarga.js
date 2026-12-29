@@ -9,7 +9,7 @@ import { Text, View } from 'react-native';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import {
-  MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
+  MOTIVOS_VENCIDOS, cantidadSospechosa, textoDeCostoQueSube, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
   unidadesQueEntran, unidadesQueLlegaron, vinetaActual, avisoDeVinetas, entraEn,
   LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote, preguntaDePack,
   servicioDudoso, textoDelRenglon,
@@ -246,12 +246,23 @@ function EntraEn({ sim, puedeEditar, onElegir }) {
   );
 }
 
+/** El costo subió y el Regular sigue igual: informa, no propone un precio. */
+function CostoQueSube({ costo }) {
+  const t = textoDeCostoQueSube(costo);
+  const color = !t.alerta ? undefined : t.alerta.variante === 'danger' ? MARCA.rojo : MARCA.ambar;
+  return (
+    <Nota fuerte={false} color={colorSistema.texto}>
+      {`${t.costo} `}<Text style={color ? { color, fontWeight: '700' } : undefined}>{t.margen}</Text>{` ${t.cierre}`}
+    </Nota>
+  );
+}
+
 /** Cómo entra después de revisar: unidades, costo contra el anterior y margen. */
 function ComoEntra({ sim, costo }) {
   const cambio = costo?.cambio;
   const parejo = cambio == null || Math.abs(cambio) < 0.5;
   const notaCosto = costo?.antes == null ? 'sin costo anterior' : parejo ? 'igual que antes'
-    : `${cambio > 0 ? 'sube' : 'baja'} ${Math.abs(cambio).toFixed(1)} % · antes ${formatMoney(costo.antes, { decimales: 4 })}`;
+    : `${cambio > 0 ? 'sube' : 'baja'} ${Math.abs(cambio).toFixed(1)} % · antes ${formatMoney(costo.antesIgual, { decimales: 4 })}`;
   return (
     <View style={{ gap: 4, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
       <Nota color={colorSistema.texto}>{`Entran al inventario: ${sim.existencias} unidades`}</Nota>
@@ -259,13 +270,13 @@ function ComoEntra({ sim, costo }) {
       {costo ? (
         <>
           <Text style={{ color: colorSistema.texto, fontSize: 13, fontVariant: ['tabular-nums'] }}>
-            {`Costo por unidad ${formatMoney(costo.nuevo, { decimales: 4 })} · `}
+            {`Costo por unidad ${formatMoney(costo.nuevo, { decimales: 4 })}${costo.nuevoConIva > costo.nuevo ? ` (con IVA ${formatMoney(costo.nuevoConIva)})` : ''} · `}
             <Text style={{ color: parejo ? colorSistema.texto2 : cambio > 0 ? MARCA.ambar : MARCA.verde }}>{notaCosto}</Text>
           </Text>
           <Text style={{ color: colorSistema.texto, fontSize: 13, fontVariant: ['tabular-nums'] }}>
             {`Precio regular ${formatMoney(costo.venta)}`}
             {costo.ventaAntes > 0 && Math.abs(costo.venta - costo.ventaAntes) >= 0.005 ? <Text style={{ color: MARCA.ambar, fontWeight: '700' }}>{` antes ${formatMoney(costo.ventaAntes)}`}</Text> : null}
-            <Text style={{ color: costo.alerta ? MARCA.rojo : colorSistema.texto2 }}>{` · ${costo.margen != null ? `margen ${Math.round(costo.margen)} %` : 'sin margen'}${costo.alerta ? ` · ${costo.alerta.label}` : ''}`}</Text>
+            <Text style={{ color: !costo.alerta ? colorSistema.texto2 : costo.alerta.variante === 'danger' ? MARCA.rojo : MARCA.ambar }}>{` · ${costo.margen != null ? `margen ${Math.round(costo.margen)} %` : 'sin margen'}${costo.alerta ? ` · ${costo.alerta.label}` : ''}`}</Text>
           </Text>
         </>
       ) : null}
@@ -374,10 +385,7 @@ export default function RenglonDeCarga(props) {
         {venta && conProducto && !aj.erroneo && !aj.servicio ? <RepartoASalas salas={salas} puedeEditar={puedeEditar} total={llegan} presentaciones={vinetas} valor={aj.reparto} onChange={(v) => props.onAjustar('reparto', v)} /> : null}
         {!aj.servicio && !aj.erroneo ? <EntraEn sim={sim} puedeEditar={puedeEditar} onElegir={props.onPresentacion} /> : null}
         {sim?.linea && !aj.servicio ? <ComoEntra sim={sim} costo={costo} /> : null}
-        {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costo?.sugerida && !sospecha ? (
-          <Sugerencia color={MARCA.ambar} accion={`Usar ${formatMoney(costo.sugerida)}`} onPress={() => props.onAjustar('venta', costo.sugerida.toFixed(2))}
-            texto={`El costo sube ${costo.cambio.toFixed(1)} % y la viñeta sigue en ${formatMoney(costo.ventaAntes)}. ¿La caja trae precio nuevo? Con el mismo margen de antes (${Math.round(costo.margenAntes)} %) sería ${formatMoney(costo.sugerida)}.`} />
-        ) : null}
+        {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costo?.sube && !sospecha ? <CostoQueSube costo={costo} /> : null}
         {venta && puedeEditar && conProducto && !aj.servicio && !aj.erroneo && saldo && String(aj.cargar ?? '') !== String(saldo.unidades) ? (
           <Sugerencia accion={`Usar ${saldo.unidades}`} onPress={() => props.onCargar(String(saldo.unidades))}
             texto={`Sugerencia. Revisa que cuadre con la factura. El saldo se carga en unidades de $1 y la factura no dice cuántos dólares trae. Con lo pagado (${formatMoney(saldo.pagado)}) y el costo de la última compra${saldo.de?.mismo_proveedor ? ' a este proveedor' : ` (${saldo.de?.proveedor ?? 'otro proveedor'})`} (${formatMoney(saldo.costo_referencia, { decimales: 4 })} por cada $1, ${fmtFecha(saldo.de?.fecha)}), serían ${saldo.unidades}${saldo.exacto ? '' : ' aproximadamente'}.`} />

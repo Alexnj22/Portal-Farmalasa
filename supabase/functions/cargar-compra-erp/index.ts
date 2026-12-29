@@ -38,11 +38,12 @@ import {
 } from "../_shared/erp-traslado.ts";
 import { vencesDeBonificacion,
   type Decision, type LineaSobre, type Problema, type ProductoDelSistema, type RenglonDoc,
-  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, subirA5, problemasDePrecios, problemasDeLaLista, problemasDePresentaciones, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
+  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, problemasDePrecios, problemasDeLaLista, problemasDePresentaciones, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
 } from "../_shared/compraSobre.ts";
 import { coincideConControl, fechaCercana } from "../_shared/numeroDeControl.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
 import { selloValido, selloEnTextoDelPdf } from "../_shared/selloDeCompra.ts";
+import { costoConIva, documentoConIvaIncluido, MARGEN_BAJO } from "../../../src/utils/costoConIva.js";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import {
   devolverFichasHuerfanas, filasDeRecibir, MARGEN_DESTRABE_MS, recibirConDestrabe, trabasEnDetalle,
@@ -976,32 +977,32 @@ function opcionesDe(html: string, id: string): { value: string; label: string }[
  * presentación de 1 unidad con su costo y precio— pero llega prellenado:
  * - el proveedor es el de la factura;
  * - si el renglón se parece a un producto que ya existe, se copian de él la
- *   categoría, el laboratorio, la marca y las casillas, y el precio sugerido
- *   guarda su mismo margen;
+ *   categoría, el laboratorio, la marca, las casillas y los % de cada lista. El
+ *   Regular lo escribe la persona: es el precio impreso en la caja;
  * - nombre y código de barras salen del renglón.
  * Todo se puede cambiar. Con `crear` lo da de alta; sin él sólo revisa.
  * Un antibiótico no se da de alta desde acá (un regulado sí: ver abajo).
  */
-/** Margen bajo: la MISMA regla del catálogo (`marginLabel`): menos de 15 %. */
-const MARGEN_MINIMO = 15;
-
 /**
  * Los renglones de la compra recién cargada cuyo costo SUBIÓ y cuyo precio de
- * venta actual deja menos de 15 % de margen (o pérdida). Se avisa a quien
+ * venta actual deja menos de `MARGEN_BAJO` % de margen (o pérdida), con IVA. Se avisa a quien
  * tiene el permiso de ver costos —que es quien puede decidir un precio—, con
  * la lista: producto, costo de antes y de ahora, precio y margen.
  */
 async function avisarMargenBajo(admin: any, revision: any, proveedor: string | null, compra: number | null) {
-  const malos: { producto: string; antes: number; ahora: number; venta: number; margen: number }[] = [];
+  const malos: { id: number; producto: string; antes: number; ahora: number; venta: number; margen: number }[] = [];
   for (const x of revision?.renglones ?? []) {
     const l = x?.linea;
     if (!l || l.bandera !== "PRODUCTO" || Number(l.id_producto) === PRODUCTO_ERRONEO) continue;
-    const ahora = Number(l.compra), venta = Number(l.venta), antes = Number(x.costo_anterior);
+    // Los precios llevan IVA: los costos se comparan también con IVA.
+    const exento = Number(l.exento) === 1, venta = Number(l.venta);
+    const ahora = costoConIva(l.compra, { exento, ivaIncluido: x.iva_incluido === true }) ?? 0;
+    const antes = costoConIva(x.costo_anterior, { exento }) ?? 0;
     if (!(ahora > 0) || !(venta > 0) || !(antes > 0)) continue;
     if ((ahora - antes) / antes * 100 < 0.5) continue;
     const margen = (venta - ahora) / venta * 100;
-    if (margen >= MARGEN_MINIMO) continue;
-    malos.push({ producto: String(x.descripcion ?? l.id_producto), antes, ahora, venta, margen: Math.round(margen * 10) / 10 });
+    if (margen >= MARGEN_BAJO) continue;
+    malos.push({ id: Number(l.id_producto), producto: String(x.descripcion ?? l.id_producto), antes, ahora, venta, margen: Math.round(margen * 10) / 10 });
   }
   if (!malos.length) return;
 
@@ -1018,14 +1019,21 @@ async function avisarMargenBajo(admin: any, revision: any, proveedor: string | n
   if (eG) throw eG;
   if (!gente?.length) return;
 
+  // Lo que se puede hacer es bajar el descuento, nunca subir el Regular. Si ya
+  // ninguna lista tiene descuento, el aviso sólo informa.
+  const { data: pre, error: ePre } = await admin.from("product_precios").select("vineta, descuento_1, vip, clinica, mayoreo")
+    .in("product_id", [...new Set(malos.map((x) => x.id))]).eq("activo", true).limit(900);
+  if (ePre) console.error("[cargar-compra-erp] descuentos del aviso de margen:", ePre.message);
+  const conDescuento = (pre ?? []).some((p: any) => LISTAS_DE_VENTA.some((l) => Number(p[l]) > 0 && Number(p[l]) < Number(p.vineta) - 0.004));
+
   const m = (n: number) => `$${n.toFixed(2)}`;
   const lista = malos.slice(0, 8).map((x) =>
-    `${x.producto}: costo ${m(x.antes)} → ${m(x.ahora)}, precio ${m(x.venta)}, margen ${x.margen} %`).join("; ");
+    `${x.producto}: costo con IVA ${m(x.antes)} → ${m(x.ahora)}, precio ${m(x.venta)}, margen ${x.margen} %`).join("; ");
   const { error } = await admin.rpc("notify_employees", {
     p_recipients: gente.map((e: any) => e.id), p_type: "COMPRA_MARGEN_BAJO",
     p_title: malos.length === 1 ? `Subió un costo y el margen quedó bajo` : `Subieron ${malos.length} costos y el margen quedó bajo`,
     p_body: `En la compra${compra ? ` ${compra}` : ""} de ${proveedor ?? "un proveedor"}: ${lista}`
-      + (malos.length > 8 ? ` y ${malos.length - 8} más` : "") + ". Revisa el precio de venta.",
+      + (malos.length > 8 ? ` y ${malos.length - 8} más` : "") + (conDescuento ? ". Revisa los descuentos." : "."),
     p_link: "/compras?tab=productos", p_metadata: { origen: "cargar-compra", compra, productos: malos },
     p_push: true, p_branch_id: BODEGA_BRANCH_ID,
   });
@@ -2778,10 +2786,8 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     // 2026-12-18: «no supe dónde poner que era regulado… me tocó editarlo»).
     regulado: m?.regulado ?? false,
   };
-  // El precio que guarda el margen del parecido (sólo si hay costo y precio leídos).
-  const margenModelo = m?.precios?.[0] > 0 && m?.costo > 0 ? 1 - m.costo / m.precios[0] : null;
-  const precioSugerido = costo > 0 && margenModelo != null && margenModelo > 0 && margenModelo < 0.9
-    ? subirA5(costo / (1 - margenModelo)) : null;
+  // El Regular NO se calcula: es el precio impreso en la caja y lo escribe la
+  // persona (usuario, 2026-12-29). Sin él no se crea el producto.
 
   const dato = (k: keyof typeof sugerido) => (body?.[k] !== undefined && body?.[k] !== null ? body[k] : sugerido[k]);
   const valores = {
@@ -2790,7 +2796,7 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     perecedero: Boolean(dato("perecedero")), exento: Boolean(dato("exento")), decimal: Boolean(dato("decimal")),
     regulado: Boolean(dato("regulado")),
   };
-  const precio = precioPedido > 0 ? precioPedido : (precioSugerido ?? 0);
+  const precio = precioPedido > 0 ? precioPedido : 0;
   // La marca ES el laboratorio (usuario, 2026-12-19: «LABORATORIO ES "LA
   // MARCA"»). Se toma del laboratorio elegido y no de lo que llegue: el
   // parecido traía en `marca` al proveedor («COFARSAL»), y eso no puede volver
@@ -2817,7 +2823,7 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   const todosLosCodigos = [...barcodes, ...(extras ?? []).map((e: any) => String(e?.barcode ?? "").trim()).filter(Boolean)];
   if (new Set(todosLosCodigos).size !== todosLosCodigos.length) problemas.push("Hay un código de barras repetido.");
   if (!(costo > 0)) problemas.push("Falta el costo por unidad.");
-  if (!(precio > 0)) problemas.push("Falta el precio de venta.");
+  if (!(precio > 0)) problemas.push("Falta el Regular. Escribe el precio impreso en la caja.");
   else if (costo > 0 && precio <= costo) problemas.push(`El precio ($${precio.toFixed(2)}) no es mayor que el costo ($${costo.toFixed(4)}).`);
   const en = (lista: { value: string }[], v: string) => lista.some((o) => o.value === v);
   if (!en(catalogos.proveedores, valores.proveedor)) problemas.push("Elige el proveedor.");
@@ -2892,11 +2898,12 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     catalogos: body?.catalogos ? { ...catalogos, presentaciones: tiposPres.map((t) => ({ value: String(t.id), label: t.tipo })) } : undefined,
     revision: {
       problemas, listo: problemas.length === 0, existentes, parecidos,
-      nombre, barcode: barcode || null, barcodes, valores, sugerido, precio, precio_sugerido: precioSugerido,
+      nombre, barcode: barcode || null, barcodes, valores, sugerido, precio,
       modelo: m ? { id: m.id, nombre: m.nombre } : null,
       // Lo que se va a guardar: los 7 precios de la primera presentación y los
       // 7 % de «Precios automáticos».
-      precios: sobre.lista.split(";")[0].split(",").slice(7).join(",").split("#").filter(Boolean).map(Number),
+      // Sin Regular escrito van los del parecido: de ahí salen los % de cada lista.
+      precios: !(precio > 0) && m?.precios ? m.precios : sobre.lista.split(";")[0].split(",").slice(7).join(",").split("#").filter(Boolean).map(Number),
       descuentos: [0, 1, 2, 3, 4, 5, 6].map((i) => Number(sobre[`desc${i}`])),
       descuentos_modelo: m?.descuentos ?? null,
       // Todas las presentaciones que se van a crear, como quedan.
@@ -3815,6 +3822,8 @@ Deno.serve(async (req: Request) => {
         descuento_renglon: r.descuento || 0,
         descuento_pie_pct: Math.round((1 - (r.exento ? dsc.exenta : dsc.gravada)) * 1e4) / 100,
         rebaja_nota: rebajaNota[i] || null, regalo_nota: regaloNota[i] || null,
+        // Factura o sujeto excluido: su costo ya trae el IVA (`costoConIva`).
+        iva_incluido: documentoConIvaIncluido(tipoDoc),
         regalo: !!res.linea && res.linea.bandera === "PRODUCTO" && Number(res.linea.compra) === 0,
         llegaron,
         // El sistema sólo recibe el lote de un regulado; el registro lo guarda siempre.

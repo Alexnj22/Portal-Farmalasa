@@ -634,6 +634,10 @@
       "guarda": "solo-servidor",
       "motivo": "Revocada a authenticated el 2026-10-02: la llaman sólo funciones DEFINER, crons o edge functions con la llave del servidor."
     },
+    "destinatarios_de_traslado_en_espera": {
+      "guarda": "solo-servidor",
+      "motivo": "Sólo service_role: la llama avisar_traslados_sin_aprobar_2h para saber a quién avisar en cada sucursal."
+    },
     "discard_stock_drafts": {
       "guarda": "alcance"
     },

@@ -1124,6 +1124,16 @@
    "area": "traslados",
    "por": "cron"
   },
+  "destinatarios_de_traslado_en_espera": {
+   "area": "traslados",
+   "por": "manual",
+   "manual": true
+  },
+  "cantidad_en_palabras": {
+   "area": "traslados",
+   "por": "manual",
+   "manual": true
+  },
   "avisar_ventas_sin_sello": {
    "area": "facturacion-dte",
    "por": "cron"

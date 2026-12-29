@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { leerHistoricos, leerSalasExtraDeMinMax } from '../data/historico';
 
 const NINGUNA = [];
@@ -24,6 +24,19 @@ export function useHistoricos(elegida, puede) {
     const opciones = useMemo(() => historicos.map((s) => ({ value: String(s.id), label: s.nombre })), [historicos]);
     const historica = elegida ? historicos.find((s) => String(s.id) === String(elegida)) || null : null;
     return { opciones, historica };
+}
+
+/** El nombre de una sucursal según la lista que recibe la pantalla. */
+export const nombreDeLaLista = (sucursales, id) =>
+    (sucursales || []).find((b) => String(b.id) === String(id))?.name || `Sucursal ${id}`;
+
+/** Igual, pero si la lista no lo trae, toma el del histórico. */
+export function useNombreDeSucursal(sucursales, puede) {
+    const { opciones } = useHistoricos(null, puede);
+    return useCallback((id) => {
+        const enLista = (sucursales || []).some((b) => String(b.id) === String(id) && b.name);
+        return (!enLista && opciones.find((o) => o.value === String(id))?.label) || nombreDeLaLista(sucursales, id);
+    }, [sucursales, opciones]);
 }
 
 /** Las sucursales de más que se revisan en Mín/Máx. Quién las ve lo decide la base. */

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.13 — Metas: el nombre de cada sucursal sale de un solo sitio
+
+En Metas, el portal y la app toman el nombre de cada sucursal de la misma función.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.12 — Compras: cuando sube un costo, el portal avisa y no propone subir el Regular
 
 - Al cargar una compra, si el costo sube y el Regular sigue igual, el aviso dice cuánto sube y cómo queda el margen. Ya no propone un precio: el Regular es el precio impreso en la caja.

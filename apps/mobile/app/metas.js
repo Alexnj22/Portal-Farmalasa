@@ -23,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchBonoActivo, fetchMesEnCurso, fetchMetasConfig, fetchMetasDashboard, fetchMetasRows } from '@nucleo/data/metas';
+import { useNombreDeSucursal } from '@nucleo/hooks/useHistoricos';
 import { SALAS_VENTA, YM_INICIO_HISTORIA, resumenDeMetas, tramoLabel, ymHoySV, ymLabel, ymSumar } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -191,7 +192,7 @@ export default function Metas() {
     setLlave((k) => k + 1);
   }, []));
 
-  const salaNombre = useCallback((id) => (sucursales || []).find((b) => String(b.id) === String(id))?.name ?? `Sucursal ${id}`, [sucursales]);
+  const salaNombre = useNombreDeSucursal(sucursales, todas);
   const opcionesSala = useMemo(() => SALAS_VENTA.map((id) => ({ id: String(id), label: salaNombre(id) })), [salaNombre]);
   const salasVisibles = useMemo(() => (todas ? null : new Set([String(user?.branchId)])), [todas, user?.branchId]);
 

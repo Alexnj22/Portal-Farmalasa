@@ -21,6 +21,7 @@ import {
   ESTADO_DE_META, PASOS_MAX_META, baseDeMeta, cambioDeMeta, cambiosPorMeta, diaHoySV, montoAjustadoDeMeta, ymHoySV, ymLabel, ymSumar,
 } from '@nucleo/utils/metasUtils';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { nombreDeLaLista } from '@nucleo/hooks/useHistoricos';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaHora12 } from '@nucleo/utils/hora';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
@@ -67,6 +68,9 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
   // meta_id → sus cambios. `null` = no se pudo leer: distinto de «sin cambios».
   const [cambios, setCambios] = useState({});
   const empleados = useStaffStore((st) => st.employees);
+  // La bitácora guarda el nombre de la lista.
+  const sucursales = useStaffStore((st) => st.branches);
+  const salaEnBitacora = useCallback((id) => nombreDeLaLista(sucursales, id), [sucursales]);
   const porId = useMemo(() => new Map((empleados || []).map((e) => [e.id, e])), [empleados]);
 
   const cargar = useCallback(async () => {
@@ -150,7 +154,7 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
               const est = ESTADO_DE_META[r.estado] ?? { label: r.estado, variante: 'neutral' };
               const mover = (d) => { Haptics.selectionAsync().catch(() => {}); setAjustes((a) => ({ ...a, [r.id]: Math.max(-PASOS_MAX_META, Math.min(PASOS_MAX_META, (a[r.id] ?? 0) + d)) })); };
               const sala = salaNombre(r.branch_id);
-              const ctx = { sala, mes: r.year_month, desde: 'app' };
+              const ctx = { sala: salaEnBitacora(r.branch_id), mes: r.year_month, desde: 'app' };
               return (
                 <View key={r.id} style={{ marginHorizontal: 16 }}>
                   <Vidrio radio={20}>
@@ -232,7 +236,7 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
                   onPress={() => Alert.alert('Confirmar todas', `${porConfirmar.length} sucursales por ${formatMoney(totConf)}. Al confirmar todas, le llegan al gerente general.`, [
                     { text: 'Cancelar', style: 'cancel' },
                     { text: 'Confirmar', onPress: () => accion(`c${g.ym}`, () => confirmarMetasLote(porConfirmar.map((r) => ({ id: r.id, monto: montoDe(r) })),
-                      { mes: g.ym, total: totConf, salas: porConfirmar.map((r) => `${salaNombre(r.branch_id)}=${montoDe(r)}`).join(', '), desde: 'app' }),
+                      { mes: g.ym, total: totConf, salas: porConfirmar.map((r) => `${salaEnBitacora(r.branch_id)}=${montoDe(r)}`).join(', '), desde: 'app' }),
                       'Metas confirmadas', `${porConfirmar.length} sucursales · ${formatMoney(totConf)}.`) },
                   ])} />
               </View>
@@ -244,7 +248,7 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
                     `Las ${porAprobar.length} metas (${formatMoney(totApr)}) quedan oficiales a la vez. Queda registrado que lo hiciste tú con la autorización de ${shortEmployeeName(quien)}. A esa persona le llega el aviso.`, [
                       { text: 'Cancelar', style: 'cancel' },
                       { text: 'Dejar oficiales', onPress: () => accion(`la${g.ym}`, () => aprobarMetasPorAutorizacionLote({ ids: porAprobar.map((r) => r.id), autorizoPor: quien.id, nota },
-                        { mes: g.ym, cuantas: porAprobar.length, total: totApr, salas: porAprobar.map((r) => salaNombre(r.branch_id)).join(', '), autorizo: quien.name, desde: 'app' }),
+                        { mes: g.ym, cuantas: porAprobar.length, total: totApr, salas: porAprobar.map((r) => salaEnBitacora(r.branch_id)).join(', '), autorizo: quien.name, desde: 'app' }),
                         'Metas oficiales', `${porAprobar.length} sucursales quedaron oficiales con esa autorización. A quien autorizó le llegó el aviso.`) },
                     ]))} />
               </View>
@@ -255,7 +259,7 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
                   onPress={() => Alert.alert('Aprobar todas', `${porAprobar.length} sucursales quedan oficiales.`, [
                     { text: 'Cancelar', style: 'cancel' },
                     { text: 'Aprobar', onPress: () => accion(`a${g.ym}`, () => aprobarMetasLote(porAprobar.map((r) => r.id),
-                      { mes: g.ym, cuantas: porAprobar.length, total: totApr, salas: porAprobar.map((r) => salaNombre(r.branch_id)).join(', '), desde: 'app' }),
+                      { mes: g.ym, cuantas: porAprobar.length, total: totApr, salas: porAprobar.map((r) => salaEnBitacora(r.branch_id)).join(', '), desde: 'app' }),
                       'Metas aprobadas', `${porAprobar.length} sucursales quedaron oficiales.`) },
                   ])} />
               </View>

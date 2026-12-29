@@ -9,6 +9,7 @@ import LiquidSelect from '../../components/common/LiquidSelect';
 import { SkeletonText, EmptyState } from '../../components/common/StateViews';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { nombreDeLaLista } from '@nucleo/hooks/useHistoricos';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaHora12 } from '@nucleo/utils/hora';
@@ -89,6 +90,9 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
     // distinto de «sin cambios», y la tarjeta lo dice así.
     const [cambios, setCambios] = useState({});
     const empleados = useStaffStore((st) => st.employees);
+    // La bitácora guarda el nombre de la lista.
+    const sucursales = useStaffStore((st) => st.branches);
+    const salaEnBitacora = useCallback((id) => nombreDeLaLista(sucursales, id), [sucursales]);
     const empPorId = useMemo(() => new Map((empleados || []).map((e) => [e.id, e])), [empleados]);
     const [busy, setBusy] = useState(null);       // id (o 'generar') en vuelo
 
@@ -244,7 +248,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
         const idsAprobar = porAprobar.map((r) => r.id);
         const detalleAprobar = {
             mes, cuantas: porAprobar.length, total: totalAprobar,
-            salas: porAprobar.map((r) => salaNombre(r.branch_id)).join(', '),
+            salas: porAprobar.map((r) => salaEnBitacora(r.branch_id)).join(', '),
         };
 
         return (
@@ -256,7 +260,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                             onClick={() => accion(
                                 () => confirmarMetasLote(porConfirmar.map((r) => ({ id: r.id, monto: montoDe(r) })),
                                     { mes, total: totalConfirmar,
-                                      salas: porConfirmar.map((r) => `${salaNombre(r.branch_id)}=${montoDe(r)}`).join(', ') }),
+                                      salas: porConfirmar.map((r) => `${salaEnBitacora(r.branch_id)}=${montoDe(r)}`).join(', ') }),
                                 'lote-confirmar',
                                 'Metas confirmadas',
                                 `${porConfirmar.length} sucursales · ${formatMoney(totalConfirmar)}. Al confirmar todas, le llegan al gerente general.`,
@@ -841,7 +845,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                             disabled={busy != null || !Number.isFinite(montoNum) || montoNum <= 0}
                             onClick={() => accion(
                                 () => confirmarMeta({ id: r.id, monto: montoNum },
-                                    { sala: salaNombre(r.branch_id), mes: r.year_month }),
+                                    { sala: salaEnBitacora(r.branch_id), mes: r.year_month }),
                                 r.id,
                                 'Meta confirmada', `${salaNombre(r.branch_id)} · ${formatMoney(montoNum)}. Al confirmar todas, le llegan al gerente general.`,
                             )}
@@ -858,7 +862,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                     // siempre haría que el servidor lo lea como un ajuste y
                                     // le avisara al supervisor de un cambio que no hubo.
                                     () => aprobarMeta({ id: r.id, monto: pasos !== 0 ? montoNum : null },
-                                        { sala: salaNombre(r.branch_id), mes: r.year_month,
+                                        { sala: salaEnBitacora(r.branch_id), mes: r.year_month,
                                           monto: montoNum + recuperacion, ajustado: pasos !== 0 ? `${pasos}%` : undefined }),
                                     r.id,
                                     'Meta aprobada',
@@ -913,7 +917,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                 () => aprobarMetaPorAutorizacion({
                                     id: r.id, autorizoPor: quienAut, nota: notaAut.trim(),
                                     monto: pasos !== 0 ? montoNum : null,
-                                }, { sala: salaNombre(r.branch_id), mes: r.year_month,
+                                }, { sala: salaEnBitacora(r.branch_id), mes: r.year_month,
                                      monto: montoNum + recuperacion, ajustado: pasos !== 0 ? `${pasos}%` : undefined,
                                      autorizo: autorizadores.find((a) => a.id === quienAut)?.name }),
                                 r.id,
@@ -949,7 +953,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                             disabled={busy != null || !notaDev.trim()}
                             onClick={() => accion(
                                 () => devolverMeta({ id: r.id, nota: notaDev.trim() },
-                                    { sala: salaNombre(r.branch_id), mes: r.year_month }),
+                                    { sala: salaEnBitacora(r.branch_id), mes: r.year_month }),
                                 r.id,
                                 'Meta devuelta', 'Le llega la nota al supervisor de ventas.',
                             )}

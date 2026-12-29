@@ -62,14 +62,26 @@ export function faltaEnSucursalInicial(inventario, sucursales) {
     return suya && !suya.lista ? 'La sucursal todavía no está lista para recibir existencia. Avisa a Soporte.' : null;
 }
 
-/** Quién aprueba, para decirlo antes de cerrar. La base lo exige (`inventario_inicial_aprobar`). */
-export const QUIEN_APRUEBA_INICIAL = 'Lo aprueba otra persona que no haya contado ni cerrado: Gerente General, Administrador, Talento Humano o Supervisor/a de Ventas.';
+const CARGOS_QUE_APRUEBAN = 'Gerente General, Administrador, Talento Humano o Supervisor/a de Ventas.';
+/**
+ * Quién aprueba, para decirlo antes de cerrar. La base lo exige
+ * (`inventario_inicial_aprobar`) y dice en los permisos si puede ser quien contó
+ * o cerró (`aprueba_quien_conto`). Si no lo dice, aprueba otra persona.
+ */
+export const quienApruebaInicial = (permisos) => (permisos?.aprueba_quien_conto === true ? `Lo aprueba un cargo de administración: ${CARGOS_QUE_APRUEBAN}`
+    : `Lo aprueba otra persona que no haya contado ni cerrado: ${CARGOS_QUE_APRUEBAN}`);
+
+/** Qué sigue después de aprobar: carga sola (`carga_sola`) o se autoriza en Conteos. */
+export const despuesDeAprobar = (permisos) => (permisos?.carga_sola === true
+    ? { pregunta: 'Al aprobar, la existencia se carga sola.', aviso: 'La existencia se está cargando.', estado: 'La existencia se carga sola. El avance está en Conteos.' }
+    : { pregunta: 'Después se autoriza en Conteos para que entre la existencia.', aviso: 'Falta autorizarlo en Conteos.', estado: 'La existencia entra cuando se autoriza en Conteos.' });
 
 /** Por qué no lo puede aprobar esta persona, en palabras; null si puede. */
-export function porQueNoAprueba({ puede, conteYo = false, cerreYo = false }) {
-    if (!puede) return QUIEN_APRUEBA_INICIAL;
-    if (!conteYo && !cerreYo) return null;
-    return `${conteYo ? 'Contaste en este inventario' : 'Lo cerraste tú'}. ${QUIEN_APRUEBA_INICIAL}`;
+export function porQueNoAprueba({ permisos, conteYo = false, cerreYo = false }) {
+    const quien = quienApruebaInicial(permisos);
+    if (!permisos?.puede_aprobar) return quien;
+    if (permisos.aprueba_quien_conto === true || (!conteYo && !cerreYo)) return null;
+    return `${conteYo ? 'Contaste en este inventario' : 'Lo cerraste tú'}. ${quien}`;
 }
 
 /** Las cuentas del inventario: productos distintos, unidades y faltantes. */
@@ -187,6 +199,33 @@ export function nuestroCosto(conocido, presentacion) {
     if (directo > 0) return directo;
     const otro = conocido.precios.find((p) => Number(p.costo) > 0 && Number(p.factor) > 0);
     return otro ? (Number(otro.costo) / Number(otro.factor)) * Number(presentacion.factor || 1) : null;
+}
+
+/**
+ * El costo de esa presentación al contar (2026-12-29). Sólo se pide si no hay
+ * ninguno: ni el del producto, ni uno ya guardado, ni uno ya
+ * escrito en este inventario. Si no se pudo leer, tampoco se pide.
+ * `cambiar`: se escribió en este inventario, así que se puede corregir.
+ * `{ costo, pide, cambiar, anotar, anotarNuestro }`: `anotar` es el costo ya guardado, por
+ * unidad, que va solo con lo contado. `anotarNuestro` es ese mismo si el producto
+ * no tiene costo: es el que se lee al aprobar, y sin él entraría sin costo.
+ */
+export function costoAlContar(conocido, presentacion) {
+    const nada = { costo: null, pide: false, cambiar: false, anotar: 0, anotarNuestro: 0 };
+    if (!conocido?.costosLeidos || !presentacion) return nada;
+    const propio = nuestroCosto(conocido, presentacion);
+    const suyo = Number(conocido.suCosto) > 0 ? Number(conocido.suCosto) : 0;
+    const anotar = suyo && !conocido.suCostoAnotado ? suyo : 0;
+    if (propio) return { ...nada, costo: propio, anotar };
+    const escrito = Number(conocido.costoEscrito) > 0 ? Number(conocido.costoEscrito) : 0;
+    const unidad = escrito || suyo;
+    return unidad ? { costo: unidad * Number(presentacion.factor || 1), pide: false, cambiar: escrito > 0, anotar, anotarNuestro: escrito ? 0 : suyo } : { ...nada, pide: true };
+}
+
+/** El código para comparar: sólo números, sin ceros adelante, de 8 o más. */
+export function codigoParaComparar(codigo) {
+    const c = String(codigo ?? '').replace(/\D/g, '').replace(/^0+/, '');
+    return c.length >= 8 ? c : null;
 }
 
 /** Lo que dice la caja, a partir de un resultado de la SRS. */
@@ -326,7 +365,7 @@ const LISTAS_CON_DESCUENTO = ['descuento_1', 'vip', 'clinica', 'mayoreo'];
 
 /**
  * Lo contado que quedó sin costo o sin descuentos. Es un aviso: no frena el cierre.
- * - Sin costo: ni en el producto ni anotado en este inventario.
+ * - Sin costo: al aprobar entraría sin costo (`costo_nuestro`, el que se lee ahí).
  * - Sin descuentos: en ninguna presentación hay una lista por debajo del Regular
  *   (una lista vacía se vende al Regular). `sin_precio`: tampoco tiene Regular.
  * `filas`: las de `inventario_inicial_comparar`; `precios`: las presentaciones activas.
@@ -345,7 +384,8 @@ export function productosPorCompletar(filas, precios) {
         const p = de.get(Number(f.product_id));
         return {
             id: Number(f.product_id), nombre: f.nombre, unidades: Number(f.unidades) || 0,
-            sin_costo: !(Number(f.costo_nuestro) > 0) && !(Number(f.costo_ellos) > 0),
+            // La base lo dice cuando ya cuenta también el costo guardado.
+            sin_costo: f.sin_costo ?? !(Number(f.costo_nuestro) > 0),
             sin_precio: !p?.regular, sin_descuentos: !p?.descuento, presentaciones: p?.nombres ?? {},
         };
     }).filter((x) => x.sin_costo || x.sin_descuentos);

@@ -7,7 +7,8 @@
 // (`utils/fichaDeProducto`); lo escribe la misma función que el portal.
 //
 // `inicial`: `{ barcode, nombre, srs }` ya puestos (el código que se escaneó y no
-// se reconoció). Lo escrito se guarda como borrador en el teléfono.
+// se reconoció). `inventarioId`: para no pedir el nombre ni el costo que ya se
+// saben. Lo escrito se guarda como borrador en el teléfono.
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
@@ -15,8 +16,9 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { crearProducto, opcionesDeFicha, revisarFicha } from '@nucleo/data/fichaProducto';
 import {
   BANDERAS_DE_PRODUCTO, CLAVE_BORRADOR_PRODUCTO, LISTAS_PCT, PRESENTACION_VACIA,
-  cambiarPresentacion, datosDeProductoNuevo, empezarProducto, gananciaDe, numeroDeFicha, precioDeLista, productoDesdeSrs, salviEnProductoNuevo,
+  cambiarPresentacion, campoDeCosto, conLoQueYaSeSabe, costoYaPuesto, datosDeProductoNuevo, empezarProducto, gananciaDe, numeroDeFicha, precioDeLista, productoDesdeSrs, repartirCosto, salviEnProductoNuevo,
 } from '@nucleo/utils/fichaDeProducto';
+import { loQueYaSeSabeDelCodigo } from '@nucleo/data/inventarioInicial';
 import { aplicarPrincipiosDeSrs } from '@nucleo/data/srs';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -49,6 +51,8 @@ function ConRotulo({ rotulo, children, flex }) {
 }
 
 function Presentacion({ p, tipos, onCambio, onEscanear, onQuitar, onElegirTipo }) {
+  const [cambiando, setCambiando] = useState(false);   // tras «Cambiar», el foco cae en el costo
+  const costo = campoDeCosto(p);
   const tipo = tipos.find((o) => String(o.id) === String(p.id_presentacion))?.label;
   return (
     <View style={{ gap: 10, paddingVertical: 4 }}>
@@ -63,9 +67,18 @@ function Presentacion({ p, tipos, onCambio, onEscanear, onQuitar, onElegirTipo }
         </ConRotulo>
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <ConRotulo rotulo="Costo $" flex={1}>
-          <Campo multiline={false} value={p.costo} keyboardType="decimal-pad" onChangeText={(v) => onCambio('costo', v)} />
-        </ConRotulo>
+        {costoYaPuesto(p) ? (
+          <ConRotulo rotulo="Costo" flex={1}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ color: colorSistema.texto, fontSize: 17, fontVariant: ['tabular-nums'] }}>{formatMoney(numeroDeFicha(p.costo))}</Text>
+              <Enlace texto="Cambiar" onPress={() => { setCambiando(true); onCambio('costo_puesto', false); }} />
+            </View>
+          </ConRotulo>
+        ) : (
+          <ConRotulo rotulo={costo.antes ? `Costo $, antes ${formatMoney(numeroDeFicha(costo.antes))}` : 'Costo $'} flex={1}>
+            <Campo multiline={false} autoFocus={cambiando} value={costo.valor} keyboardType="decimal-pad" onChangeText={(v) => onCambio('costo', v)} />
+          </ConRotulo>
+        )}
         <ConRotulo rotulo="Regular $" flex={1}>
           <Campo multiline={false} value={p.regular} keyboardType="decimal-pad" onChangeText={(v) => onCambio('regular', v)} />
         </ConRotulo>
@@ -83,7 +96,7 @@ function Presentacion({ p, tipos, onCambio, onEscanear, onQuitar, onElegirTipo }
   );
 }
 
-export default function ProductoNuevo({ inicial = null, onCerrar, onCreado }) {
+export default function ProductoNuevo({ inicial = null, inventarioId = null, onCerrar, onCreado }) {
   const auditar = useStaffStore((s) => s.appendAuditLog);
   const [opciones, setOpciones] = useState(null);
   const [f, setF] = useState(() => empezarProducto(loadDraft(CLAVE_BORRADOR_PRODUCTO), inicial));
@@ -103,6 +116,11 @@ export default function ProductoNuevo({ inicial = null, onCerrar, onCreado }) {
     } });
     return () => { vivo = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- `inicial` sólo cuenta al abrir
+  useEffect(() => {
+    let vivo = true;
+    if (inventarioId) loQueYaSeSabeDelCodigo(inventarioId, inicial?.barcode).then((s) => { if (vivo && s) setF((x) => conLoQueYaSeSabe(x, s)); });
+    return () => { vivo = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- `inicial` sólo cuenta al abrir
   useEffect(() => { saveDraft(CLAVE_BORRADOR_PRODUCTO, f); }, [f]);
 
   const ops = useMemo(() => ({
@@ -115,7 +133,7 @@ export default function ProductoNuevo({ inicial = null, onCerrar, onCreado }) {
   const poner = (k, v) => { setF((x) => ({ ...x, [k]: v })); setRevision(null); };
   const ponerPrincipio = (i, k, v) => poner('principios', f.principios.map((p, j) => (j === i ? { ...p, [k]: v } : p)));
   const ponerPres = (i, k, v) => {
-    setF((x) => ({ ...x, presentaciones_nuevas: x.presentaciones_nuevas.map((p, j) => (j === i ? cambiarPresentacion(p, k, v) : p)) }));
+    setF((x) => ({ ...x, presentaciones_nuevas: repartirCosto(x.presentaciones_nuevas.map((p, j) => (j === i ? cambiarPresentacion(p, k, v) : p))) }));
     setRevision(null);
   };
   const sumarCodigo = (codigo) => {
@@ -245,7 +263,7 @@ export default function ProductoNuevo({ inicial = null, onCerrar, onCreado }) {
                       onQuitar={f.presentaciones_nuevas.length > 1 ? () => poner('presentaciones_nuevas', f.presentaciones_nuevas.filter((_, j) => j !== i)) : null} />
                   </View>
                 ))}
-                <Enlace texto="Otra presentación" onPress={() => poner('presentaciones_nuevas', [...f.presentaciones_nuevas, { ...PRESENTACION_VACIA, descripcion: '', unidades: '' }])} />
+                <Enlace texto="Otra presentación" onPress={() => poner('presentaciones_nuevas', [...f.presentaciones_nuevas, { ...PRESENTACION_VACIA, descripcion: '', unidades: '', costo_puesto: f.presentaciones_nuevas[0]?.costo_puesto === undefined ? undefined : true }])} />
               </Seccion>
 
               <Seccion titulo="Precios" pie="El Regular va en cada presentación. Aquí, el % de descuento de cada lista sobre el Regular. Vacío = igual al Regular.">

@@ -4,7 +4,7 @@ import { fetchAllRows } from '../utils/supabaseUtils';
 import { buscarProductos } from './busquedaProductos';
 import { fetchProductPresentacionesForConteo } from './conteoInventario';
 import { esErrorDeRed } from './distribucionSinSenal';
-import { presentacionesParaContar, productosPorCompletar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
+import { codigoParaComparar, presentacionesParaContar, productosPorCompletar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
 import { ordenarSucursales } from '../constants/erp';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -47,10 +47,23 @@ const ERRORES = {
 // Cada teléfono lo dice a su manera: iOS «Network request failed», Android
 // «fetch failed: …UnknownHostException: Unable to resolve host».
 const DE_RED = /fetch failed|unable to resolve|unknownhost|socket|timed? ?out|connection|internet|offline/i;
-/** ¿No llegó al servidor? Un error de la base trae su código; uno de red, no. */
-export const esFallaDeRed = (e) => !!e && typeof e === 'object' && !e.code && (esErrorDeRed(e) || DE_RED.test(String(e.message ?? '')));
+// El portal contestó, pero no pudo atender: la base reiniciando u ocupada, un
+// 502, 503 o 504 (que llegan como una página, sin código) o la sesión por
+// renovarse. No es culpa de lo escrito: se reintenta igual que sin señal.
+const DE_PASO = /bad gateway|gateway time-?out|service unavailable|temporarily unavailable|upstream|<html|<!doctype|starting up|shutting down|recovery mode|JWT expired/i;
+/** ¿Es una falla de paso del servidor? Una regla de la base (`P0001`) nunca lo es. */
+export function esFallaDePaso(e) {
+    if (!e || typeof e !== 'object') return false;
+    const codigo = String(e.code ?? '');
+    if (codigo) return /^(08|40P|40001|53|55P|57)/.test(codigo) || /^PGRST(00|30)/.test(codigo) || (/^5\d\d$/.test(codigo));
+    const m = String(e.message ?? '').trim();
+    return !m || DE_PASO.test(m);
+}
+/** ¿No se pudo hablar con el servidor? Un error de la base trae su código; uno de red, no. */
+export const esFallaDeRed = (e) => !!e && typeof e === 'object' && ((!e.code && (esErrorDeRed(e) || DE_RED.test(String(e.message ?? '')))) || esFallaDePaso(e));
 /** El error de la base, en palabras. */
 export function mensajeDeInventarioInicial(error) {
+    if (esFallaDePaso(error)) return 'El portal no responde. Intenta de nuevo en un momento.';
     if (esFallaDeRed(error)) return 'Sin señal. Revisa la conexión e intenta de nuevo.';
     const m = String(error?.message ?? error ?? '');
     const clave = Object.keys(ERRORES).find((k) => m.includes(k));
@@ -99,6 +112,7 @@ export async function permisosDeInventarioInicial(inventarioId = null) {
     const nada = {
         puede_contar: false, puede_crear_producto: false, puede_cambiar_precio: false, puede_resolver: false,
         puede_ver_costos: false, puede_cerrar: false, puede_aprobar: false, guarda_vineta: false, guarda_srs: false,
+        aprueba_quien_conto: false, carga_sola: false,
     };
     const { data, error } = await supabase.rpc('inventario_inicial_permisos', { p_id: inventarioId });
     if (error || !data) return { permisos: nada, error: fallo(error), deRed: esFallaDeRed(error) };
@@ -157,24 +171,85 @@ export async function presentacionesParaInventarioInicial(productId) {
     return { presentaciones: presentacionesParaContar(data), error: null };
 }
 
+const LIGAS_CON_COSTO = ['segura', 'equivalente', 'probable'];
+
+/** La sucursal del inventario, o null. */
+async function sucursalDelInventario(inventarioId) {
+    const { data, error } = await supabase.from('inventario_inicial').select('branch_id').eq('id', inventarioId).maybeSingle();
+    if (error) throw error;
+    return data?.branch_id ?? null;
+}
+
+/**
+ * El costo por unidad ya guardado de cada producto. Sólo le llega a quien ve costos. LANZA si no se pudo leer. `Map(id → costo)`.
+ */
+async function costosGuardados(inventarioId, ids) {
+    const sucursal = ids.length ? await sucursalDelInventario(inventarioId) : null;
+    const de = new Map();
+    if (!sucursal) return de;
+    // De a 200: los ids viajan en la dirección. Cada tanda se pagina.
+    for (let i = 0; i < ids.length; i += 200) {
+        const filas = await fetchAllRows(() => /** @type {any} */ (supabase).from('historico_productos')
+            .select('id, product_id, costo, factor, estado, vigente').eq('branch_id', sucursal).in('product_id', ids.slice(i, i + 200)).in('estado', LIGAS_CON_COSTO)
+            .gt('costo', 0).gt('factor', 0).order('id'), { completo: true });
+        if (filas == null) throw new Error('No se pudieron leer los costos.');
+        const orden = (f) => (f.vigente ? 0 : 10) + LIGAS_CON_COSTO.indexOf(f.estado);
+        for (const f of [...filas].sort((a, b) => orden(a) - orden(b))) {
+            if (!de.has(f.product_id)) de.set(f.product_id, Math.round((Number(f.costo) / Number(f.factor)) * 1e6) / 1e6);
+        }
+    }
+    return de;
+}
+
+/** Los costos de un producto en este inventario: lo escrito y lo ya guardado. LANZA si no se pudo leer. */
+async function costosDelProducto(inventarioId, productId) {
+    const [escrito, guardados] = await Promise.all([
+        supabase.from('inventario_inicial_costos').select('costo_unidad, costo_nuestro').eq('inventario_id', inventarioId).eq('product_id', productId).maybeSingle(),
+        costosGuardados(inventarioId, [productId]),
+    ]);
+    if (escrito.error) throw escrito.error;
+    const suyo = Number(escrito.data?.costo_unidad) || 0;
+    return { suCosto: suyo || guardados.get(productId) || null, suCostoAnotado: suyo > 0, costoEscrito: Number(escrito.data?.costo_nuestro) || null };
+}
+
+/**
+ * El nombre y el costo ya guardados de un código, para no escribirlos al crear el producto. Nunca frena: sin datos, null.
+ */
+export async function loQueYaSeSabeDelCodigo(inventarioId, codigo) {
+    const c = codigoParaComparar(codigo);
+    if (!c || !inventarioId) return null;
+    try {
+        const sucursal = await sucursalDelInventario(inventarioId);
+        if (!sucursal) return null;
+        const { data, error } = await /** @type {any} */ (supabase).from('historico_productos').select('nombre, costo')
+            .eq('branch_id', sucursal).eq('codigo_norm', c).order('vigente', { ascending: false }).order('id').limit(1);
+        if (error) throw error;
+        return data?.[0] ? { nombre: data[0].nombre, costo: Number(data[0].costo) > 0 ? Number(data[0].costo) : null } : null;
+    } catch (e) {
+        console.error('[inventario inicial] lo que ya se sabe del código', e);
+        return null;
+    }
+}
+
 /**
  * Lo que ya sabemos de un producto, para no escribirlo: sus lotes con
  * vencimiento y viñeta (los de las compras y los que están en las sucursales)
  * y el precio de hoy de cada presentación; `conCostos`, también nuestro costo.
  * Nunca frena el conteo: sin datos, se escribe a mano. `{ lotes, precios }`.
  */
-export async function loConocidoDelProducto(productId, { conCostos = false } = {}) {
-    const [l, i, p] = await Promise.all([
+export async function loConocidoDelProducto(productId, { conCostos = false, inventarioId = null } = {}) {
+    const [l, i, p, c] = await Promise.all([
         supabase.from('lotes').select('lote, vence, vineta, vineta_unidades').eq('product_id', productId).order('id', { ascending: false }).limit(60),
         fetchLotesConocidosDeProducto(productId),
         // El costo no se lee de la tabla: lo da su función, sólo a quien puede verlo.
         conCostos
             ? supabase.rpc('get_precios_con_costo', { p_product_ids: [productId], p_solo_activos: true })
             : supabase.from('product_precios').select('id_presentacion, factor, vineta').eq('product_id', productId).eq('activo', true).limit(30),
+        conCostos && inventarioId ? costosDelProducto(inventarioId, productId).catch((e) => { console.error('[inventario inicial] costos', e); return null; }) : null,
     ]);
     if (l.error) console.error('[inventario inicial] lotes conocidos', l.error);
     if (p.error) console.error('[inventario inicial] precios', p.error);
-    return { lotes: [...(l.data ?? []), ...i.map((x) => ({ lote: x.lote, vence: x.vence ?? x.fecha }))], precios: p.data ?? [] };
+    return { lotes: [...(l.data ?? []), ...i.map((x) => ({ lote: x.lote, vence: x.vence ?? x.fecha }))], precios: p.data ?? [], ...c, costosLeidos: !!c && !p.error };
 }
 
 /**
@@ -192,14 +267,14 @@ export async function anotarEnInventarioInicial(inventarioId, l) {
         ...(typeof l.confirmado === 'boolean' ? { p_confirmado: l.confirmado } : {}),
     });
     // `deRed`: no llegó al servidor (sin señal). Lo distingue la cola del teléfono.
-    return { id: data ?? null, error: fallo(error), deRed: esFallaDeRed(error) };
+    return { id: data ?? null, error: fallo(error), deRed: esFallaDeRed(error), contesto: esFallaDePaso(error) };
 }
 
 /** Quitar un producto mal contado (queda quién y cuándo). */
 export async function anularEnInventarioInicial(lineaId) {
     const { error } = await supabase.rpc('inventario_inicial_anular', { p_linea: lineaId });
     // `yaNoEsta`: anularla otra vez (un reintento) no es un problema.
-    return { error: fallo(error), deRed: esFallaDeRed(error), yaNoEsta: String(error?.message ?? '').includes('LINEA_NO_SE_PUEDE_ANULAR') };
+    return { error: fallo(error), deRed: esFallaDeRed(error), contesto: esFallaDePaso(error), yaNoEsta: String(error?.message ?? '').includes('LINEA_NO_SE_PUEDE_ANULAR') };
 }
 
 const columnasDeLinea = ({ conVineta, conSrs }) => `${conVineta ? 'vineta, ' : ''}${conSrs ? 'srs_resultado, srs_registro, srs_nombre, srs_consultado_at, ' : ''}id, codigo, product_id, descripcion, presentacion, factor, lote, vence, cantidad, confirmado, contado_por, created_at, products(nombre, codigo_barras, regulado, perecedero, foto_url, laboratorios(nombre))`;
@@ -274,7 +349,7 @@ export async function ponerCostoDeInventarioInicial(inventarioId, productId, cos
     const { error } = await supabase.rpc('inventario_inicial_poner_costos', {
         p_id: inventarioId, p_filas: [{ product_id: productId, ...(Number(costoUnidad) > 0 ? { costo_unidad: Number(costoUnidad) } : {}), ...(Number(costoNuestro) > 0 ? { costo_nuestro: Number(costoNuestro) } : {}) }], p_origen: 'mano',
     });
-    return { error: fallo(error), deRed: esFallaDeRed(error) };
+    return { error: fallo(error), deRed: esFallaDeRed(error), contesto: esFallaDePaso(error) };
 }
 
 /** Su costo contra el nuestro, por unidad. `{ filas, error }`. */

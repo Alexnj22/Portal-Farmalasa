@@ -50,6 +50,40 @@ export function formDeFicha(f) {
     };
 }
 
+const sinMarcaDeCosto = (p) => { const n = { ...p }; delete n.costo_puesto; delete n.costo_antes; delete n.costo_escrito; return n; };
+
+/**
+ * Lo que muestra el campo del costo: `{ valor, antes }`. Tras «Cambiar» abre
+ * VACÍO: con el de antes adentro, lo escrito se le pegaba (3.50 y 4.5 daban
+ * 3.54). Mientras siga vacío, el costo es el de antes.
+ */
+export const campoDeCosto = (p) => ({ valor: p.costo_antes != null && !p.costo_escrito ? '' : p.costo, antes: p.costo_antes ?? null });
+/** ¿El costo de esa presentación ya vino puesto? No se pide: se muestra. */
+export const costoYaPuesto = (p) => !!p?.costo_puesto && numeroDeFicha(p.costo) > 0;
+
+/**
+ * Las demás presentaciones siguen al costo de la primera, por sus unidades, también
+ * si se corrige. La que alguien escribió a mano (`costo_puesto: false`) no se toca.
+ */
+export function repartirCosto(presentaciones) {
+    const [una] = presentaciones;
+    if (una?.costo_puesto === undefined) return presentaciones;
+    const unidad = (numeroDeFicha(una.costo) || 0) / (numeroDeFicha(una.unidades) || 1);
+    return presentaciones.map((p, i) => (!i || !p.costo_puesto ? p
+        : { ...p, costo: unidad > 0 && numeroDeFicha(p.unidades) > 0 ? String(Math.round(unidad * numeroDeFicha(p.unidades) * 10000) / 10000) : '' }));
+}
+
+/** Lo que ya se sabe del producto (`{ nombre, costo }`), en lo que siga vacío. */
+export function conLoQueYaSeSabe(f, sabido) {
+    if (!sabido) return f;
+    const [una, ...otras] = f.presentaciones_nuevas;
+    const pone = Number(sabido.costo) > 0 && !(numeroDeFicha(una.costo) > 0);
+    return {
+        ...f, nombre: f.nombre.trim() ? f.nombre : String(sabido.nombre ?? '').toUpperCase().slice(0, 120),
+        presentaciones_nuevas: pone ? repartirCosto([{ ...una, costo: String(sabido.costo), costo_puesto: true }, ...otras]) : f.presentaciones_nuevas,
+    };
+}
+
 /** Lo que se manda al crear: números de verdad y los % vacíos como null. */
 export function datosDeProductoNuevo(f) {
     const datos = { ...f };
@@ -58,7 +92,7 @@ export function datosDeProductoNuevo(f) {
     return {
         ...datos,
         presentaciones_nuevas: f.presentaciones_nuevas.map((p) => ({
-            ...p, unidades: numeroDeFicha(p.unidades), costo: numeroDeFicha(p.costo) || 0, regular: numeroDeFicha(p.regular),
+            ...sinMarcaDeCosto(p), unidades: numeroDeFicha(p.unidades), costo: numeroDeFicha(p.costo) || 0, regular: numeroDeFicha(p.regular),
         })),
         regla: Object.fromEntries(LISTAS_PCT.map((l) => [l.k, f.regla[l.k] === '' ? null : numeroDeFicha(f.regla[l.k])])),
     };
@@ -77,6 +111,12 @@ export function precioDeLista(regular, pct) {
  */
 export function cambiarPresentacion(p, k, v) {
     const n = { ...p, [k]: v };
+    if (k === 'costo' && p.costo_puesto) n.costo_puesto = false;
+    if (k === 'costo_puesto' && v === false) Object.assign(n, { costo_antes: String(p.costo ?? ''), costo_escrito: false });
+    if (k === 'costo' && p.costo_antes != null) {
+        n.costo_escrito = !!String(v ?? '').trim();
+        if (!n.costo_escrito) n.costo = p.costo_antes;
+    }
     if (k === 'unidades' && /^(1X\d*)?$/.test(String(p.descripcion ?? '').trim())) n.descripcion = v ? `1X${v}` : '';
     return n;
 }

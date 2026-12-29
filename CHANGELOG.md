@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.15 — Inventario inicial: el costo sólo se pide si no hay ninguno
+
+- Al contar, el costo se ve si ya lo hay. Sólo se pide cuando no hay ninguno, y es opcional.
+- Al crear un producto desde el inventario inicial, el nombre y el costo ya guardados salen puestos, con «Cambiar». Al corregir el de la primera presentación, las demás se recalculan.
+- «Cambiar» abre el costo vacío y dice al lado cuál era. Si no escribes nada, queda el de antes.
+- Al tocar una cantidad, la viñeta o el costo, lo que ya estaba queda marcado y lo que escribes lo reemplaza.
+- En la app, si el portal no responde un momento, lo contado queda «Por enviar» y sale solo. Antes quedaba como «No se guardó».
+- Lo que no se pudo guardar dice producto, cantidad y lote.
+- La app vuelve al último inventario en que estabas y muestra su sucursal.
+- El costo que se escribió en este inventario se puede corregir con «Cambiar».
+- Quién puede aprobar lo dice la base, y la app lo vuelve a leer al volver la señal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: inventario_inicial — la página va compilada en este mismo cambio
+
 ## v2.1672.14 — Metas: confirmar una no mueve la pantalla
 
 - En Metas, confirmar, aprobar, devolver o autorizar una meta la cambia en su sitio. La página ya no se va arriba.

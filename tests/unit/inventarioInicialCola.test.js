@@ -32,6 +32,45 @@ describe('la cola del inventario inicial', () => {
         expect(colaDeInventarioInicial(1)).toHaveLength(0);
     });
 
+    it('un tropiezo del servidor es como no tener señal: se queda, sale solo y no se cuenta dos veces', async () => {
+        for (const error of [{ message: '<html><head><title>502 Bad Gateway</title></head></html>' }, { message: '' },
+            { message: 'upstream connect error or disconnect' }, { code: '57P03', message: 'the database system is starting up' }, { code: 'PGRST002', message: 'schema cache' }]) {
+            localStorage.clear(); rpc.mockReset(); rpc.mockResolvedValue({ data: null, error });
+            const r = await anotarVariasConCola(1, [linea]);
+            expect([r.sinSenal, r.rechazadas.length, r.guardadas.length]).toEqual([true, 0, 1]);
+            expect(colaDeInventarioInicial(1)[0].error).toBeNull();
+            rpc.mockResolvedValue({ data: 9, error: null });
+            expect((await enviarColaDeInventarioInicial()).enviadas).toBe(1);
+            expect(new Set(rpc.mock.calls.filter(([f]) => f === 'inventario_inicial_anotar').map(([, p]) => p.p_clave))).toEqual(new Set(['k1']));
+        }
+    });
+
+    it('lo que quedó como «No se guardó» por un tropiezo vuelve a salir; una regla, no', async () => {
+        localStorage.setItem('inventario_inicial_cola', JSON.stringify([
+            { ...linea, inventarioId: 1, error: '<html>503 Service Unavailable</html>' }, { ...linea, clave: 'k2', inventarioId: 1, error: 'Este inventario ya se cerró.' }]));
+        rpc.mockResolvedValue({ data: 9, error: null });
+        expect((await enviarColaDeInventarioInicial()).enviadas).toBe(1);
+        expect(colaDeInventarioInicial(1).map((x) => x.clave)).toEqual(['k2']);
+    });
+
+    it('una línea que siempre tropieza no detiene a las demás, y la próxima vez va al final', async () => {
+        localStorage.setItem('inventario_inicial_cola', JSON.stringify([{ ...linea, clave: 'mala', inventarioId: 1, error: null }, { ...linea, clave: 'buena', inventarioId: 1, error: null }]));
+        rpc.mockImplementation(async (_f, p) => (p.p_clave === 'mala' ? { data: null, error: { code: '55P03', message: 'lock timeout' } } : { data: 9, error: null }));
+        expect(await enviarColaDeInventarioInicial()).toMatchObject({ enviadas: 1, sinSenal: true });
+        expect(colaDeInventarioInicial(1)).toMatchObject([{ clave: 'mala', error: null, tropiezos: 1 }]);
+        localStorage.setItem('inventario_inicial_cola', JSON.stringify([...JSON.parse(localStorage.getItem('inventario_inicial_cola')), { ...linea, clave: 'otra', inventarioId: 1, error: null }]));
+        rpc.mockClear(); await enviarColaDeInventarioInicial();
+        expect(rpc.mock.calls[0][1].p_clave).toBe('otra');
+    });
+
+    it('si el servidor no responde a varias seguidas, para', async () => {
+        localStorage.setItem('inventario_inicial_cola', JSON.stringify([1, 2, 3, 4, 5].map((n) => ({ ...linea, clave: `c${n}`, inventarioId: 1, error: null }))));
+        rpc.mockReset(); rpc.mockResolvedValue({ data: null, error: { message: '<html>503 Service Unavailable</html>' } });
+        await enviarColaDeInventarioInicial();
+        expect(rpc).toHaveBeenCalledTimes(3);
+        expect(colaDeInventarioInicial(1)).toHaveLength(5);
+    });
+
     it('lo que la base rechaza no se queda en la cola', async () => {
         rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'INVENTARIO_CERRADO' } });
         expect((await anotarConCola(1, linea)).error).toMatch(/ya se cerró/);

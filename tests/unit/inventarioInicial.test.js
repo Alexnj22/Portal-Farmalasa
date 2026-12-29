@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, QUIEN_APRUEBA_INICIAL, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
+import { codigoParaComparar, costoAlContar, avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, quienApruebaInicial, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -118,11 +118,15 @@ describe('presentacionesParaContar', () => {
 describe('antes de cerrar: sin costo o sin descuentos', () => {
     const fila = (id, x = {}) => ({ product_id: id, nombre: `P${id}`, unidades: 4, costo_ellos: null, costo_nuestro: null, ...x });
     const igual = { vineta: 10, descuento_1: 10, vip: 10, clinica: 10, mayoreo: 10 };
-    it('sin costo es ni el nuestro ni el anotado', () => {
+    it('sin costo es lo que al aprobar entraría sin costo', () => {
         const precios = [1, 2, 3].map((id) => ({ product_id: id, ...igual, vip: 9 }));
         const r = productosPorCompletar([fila(1), fila(2, { costo_ellos: '3.5' }), fila(3, { costo_nuestro: 2 })], precios);
-        expect(r.map((x) => x.id)).toEqual([1]);
+        expect(r.map((x) => x.id)).toEqual([1, 2]);
         expect(textoDeLoQueFalta(r[0])).toEqual(['Sin costo']);
+    });
+    it('si la base dice si tiene costo, vale lo que dice', () => {
+        const precios = [1, 2].map((id) => ({ product_id: id, ...igual, vip: 9 }));
+        expect(productosPorCompletar([fila(1, { sin_costo: false }), fila(2, { sin_costo: true })], precios).map((x) => x.id)).toEqual([2]);
     });
     it('sin descuentos es que ninguna lista baja del Regular, en ninguna presentación', () => {
         const con = { costo_nuestro: 1 };
@@ -173,9 +177,50 @@ describe('la sucursal y quién aprueba', () => {
         expect(faltaEnSucursalInicial({ branch_id: '1' }, [{ id: 1, lista: true }])).toBeNull();
     });
     it('sólo aprueba quien puede, no contó y no cerró; y dice por qué', () => {
-        expect(porQueNoAprueba({ puede: true })).toBeNull();
-        expect(porQueNoAprueba({ puede: true, conteYo: true })).toMatch(/^Contaste en este inventario\. Lo aprueba otra persona/);
-        expect(porQueNoAprueba({ puede: true, cerreYo: true })).toMatch(/^Lo cerraste tú\. Lo aprueba otra persona/);
-        expect(porQueNoAprueba({ puede: false })).toBe(QUIEN_APRUEBA_INICIAL);
+        const permisos = { puede_aprobar: true };
+        expect(porQueNoAprueba({ permisos })).toBeNull();
+        expect(porQueNoAprueba({ permisos, conteYo: true })).toMatch(/^Contaste en este inventario\. Lo aprueba otra persona/);
+        expect(porQueNoAprueba({ permisos, cerreYo: true })).toMatch(/^Lo cerraste tú\. Lo aprueba otra persona/);
+        expect(porQueNoAprueba({ permisos: {} })).toMatch(/^Lo aprueba otra persona/);
+        expect(porQueNoAprueba({ permisos: null })).toMatch(/^Lo aprueba otra persona/);
+        expect(despuesDeAprobar(permisos).aviso).toBe('Falta autorizarlo en Conteos.');
+    });
+    it('cuando la base lo permite, también quien contó o cerró; y sólo quien puede aprobar', () => {
+        const permisos = { puede_aprobar: true, aprueba_quien_conto: true, carga_sola: true };
+        expect(porQueNoAprueba({ permisos, conteYo: true, cerreYo: true })).toBeNull();
+        expect(quienApruebaInicial(permisos)).not.toMatch(/otra persona/);
+        expect(porQueNoAprueba({ permisos: { ...permisos, puede_aprobar: false }, conteYo: true })).toBe(quienApruebaInicial(permisos));
+        expect(despuesDeAprobar(permisos).pregunta).toBe('Al aprobar, la existencia se carga sola.');
+    });
+});
+
+describe('El costo al contar', () => {
+    const caja = { value: '2', factor: 10 };
+    const base = { lotes: [], precios: [], costosLeidos: true };
+    it('con costo nuestro no se pide, y el ya guardado se anota solo', () => {
+        expect(costoAlContar({ ...base, precios: [{ id_presentacion: 1, factor: 1, costo: 2 }], suCosto: 3 }, caja)).toEqual({ costo: 20, pide: false, cambiar: false, anotar: 3, anotarNuestro: 0 });
+    });
+    it('sin el nuestro (o en cero) usa el ya guardado, y va también como el que se lee al aprobar', () => {
+        const c = { ...base, precios: [{ id_presentacion: 2, factor: 10, costo: 0 }], suCosto: 3 };
+        expect(costoAlContar(c, caja)).toEqual({ costo: 30, pide: false, cambiar: false, anotar: 3, anotarNuestro: 3 });
+        expect(costoAlContar({ ...c, suCostoAnotado: true }, caja)).toMatchObject({ anotar: 0, anotarNuestro: 3 });
+        expect(costoAlContar({ ...c, suCostoAnotado: true, costoEscrito: 3 }, caja)).toMatchObject({ anotar: 0, anotarNuestro: 0 });
+    });
+    it('lo que ya se escribió en este inventario no se vuelve a pedir', () => {
+        expect(costoAlContar({ ...base, costoEscrito: 1.5 }, caja)).toMatchObject({ costo: 15, pide: false });
+    });
+    it('el que se escribió en este inventario se puede corregir; el del producto y el guardado, no', () => {
+        expect(costoAlContar({ ...base, costoEscrito: 1.5 }, caja).cambiar).toBe(true);
+        expect(costoAlContar({ ...base, suCosto: 3 }, caja).cambiar).toBe(false);
+        expect(costoAlContar({ ...base, precios: [{ id_presentacion: 1, factor: 1, costo: 2 }], costoEscrito: 1.5 }, caja).cambiar).toBe(false);
+    });
+    it('sin ninguno se pide; si no se pudo leer, no', () => {
+        expect(costoAlContar(base, caja).pide).toBe(true);
+        expect(costoAlContar({ ...base, costosLeidos: false }, caja).pide).toBe(false);
+        expect(costoAlContar(null, caja).pide).toBe(false);
+    });
+    it('el código para comparar va sin ceros adelante y con 8 números o más', () => {
+        expect(codigoParaComparar('0075-0100 1234')).toBe('7501001234');
+        expect(codigoParaComparar('00001234')).toBeNull();
     });
 });

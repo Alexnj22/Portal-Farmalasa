@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { porCompletarEnInventarioInicial } from '@nucleo/data/inventarioInicial';
-import { QUIEN_APRUEBA_INICIAL, cuentaPorCompletar, textoDeLoQueFalta } from '@nucleo/utils/inventarioInicial';
+import { cuentaPorCompletar, quienApruebaInicial, textoDeLoQueFalta } from '@nucleo/utils/inventarioInicial';
 import { filtrar } from '@nucleo/utils/busqueda';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { Presionable as Pressable } from '../Tocable';
@@ -18,7 +18,7 @@ import { Aviso, BotonGrande, Campo, Cargando, Vacio } from './piel/Piezas';
 import { Pildora } from './piel/PiezasDeAviso';
 import { MARCA } from './piel/marca';
 
-export default function AntesDeCerrar({ inventarioId, repetidos = 0, puedeCambiarPrecio, onCerrar, onCerrarInventario }) {
+export default function AntesDeCerrar({ inventarioId, permisos = null, repetidos = 0, puedeCambiarPrecio, onCerrar, onCerrarInventario }) {
   const [productos, setProductos] = useState(null);
   const [error, setError] = useState(null);
   const [texto, setTexto] = useState('');
@@ -44,7 +44,7 @@ export default function AntesDeCerrar({ inventarioId, repetidos = 0, puedeCambia
               style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
               ListHeaderComponent={(
                 <View style={{ gap: 12, paddingTop: 12, paddingBottom: 10 }}>
-                  <Aviso texto={QUIEN_APRUEBA_INICIAL} />
+                  <Aviso texto={quienApruebaInicial(permisos)} />
                   {error ? <Aviso tono="cuidado" texto={`No se pudo revisar si falta algo. ${error}`} /> : null}
                   {error ? <BotonGrande texto="Intentar de nuevo" borde onPress={leer} /> : null}
                   {repetidos ? <Aviso tono="cuidado" texto={`${repetidos === 1 ? 'Un producto lo contaron' : `${repetidos} productos los contaron`} varias personas. Revísalo en «Revisar» antes de cerrar.`} /> : null}

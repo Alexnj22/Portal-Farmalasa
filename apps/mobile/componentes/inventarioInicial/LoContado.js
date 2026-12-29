@@ -204,7 +204,7 @@ export default function LoContado({ inventarioId, lineas, nuevos, cola, permisos
       {cola.length ? (
         <Seccion titulo={`En el teléfono · ${cola.length} por enviar`} pie="Salen solos cuando hay señal.">
           {cola.map((c, i) => (
-            <Linea key={c.clave} primero={!i} titulo={c.nombre || c.descripcion || 'Producto por identificar'} sub={c.error ?? detalle(c)}
+            <Linea key={c.clave} primero={!i} titulo={c.nombre || c.descripcion || 'Producto por identificar'} sub={[detalle(c), c.error].filter(Boolean).join('. ')}
               pildora={c.error ? 'No se guardó' : 'Por enviar'} color={c.error ? MARCA.rojo : MARCA.ambar}
               onQuitar={c.error ? () => sacarDeLaCola(c.clave) : undefined} />
           ))}

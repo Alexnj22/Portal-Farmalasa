@@ -8,17 +8,19 @@
 // esa clave ya entró.
 //
 // Un error de la línea (no de red) no se reintenta: queda en la cola con su
-// texto para que quien contó lo vea y lo quite o lo cuente de nuevo.
+// texto para que quien contó lo vea y lo quite o lo cuente de nuevo. Un
+// tropiezo del servidor (reinicio, 502, 503, 504) cuenta como sin señal.
 import * as almacen from '@plataforma/almacen';
 import { emitir } from '@plataforma/eventos';
 import { uuidV4 } from './distribucionSinSenal';
-import { anotarEnInventarioInicial, anularEnInventarioInicial, marcarCreadoEnInventarioInicial, ponerCostoDeInventarioInicial } from './inventarioInicial';
+import { esFallaDePaso, anotarEnInventarioInicial, anularEnInventarioInicial, marcarCreadoEnInventarioInicial, ponerCostoDeInventarioInicial } from './inventarioInicial';
 
 const CLAVE = 'inventario_inicial_cola';
 const ESPERA_MAXIMA = 4000;
 // Reenviar lo que quedó aguanta más, pero nunca para siempre: una petición
 // colgada dejaba la cola tomada y nada más salía hasta reabrir la app.
 const ESPERA_AL_REENVIAR = 20000;
+const SEGUIDAS_PARA_PARAR = 3;
 /** Avisa que la cola cambió. */
 export const EVENTO_COLA_INVENTARIO_INICIAL = 'inventario-inicial:cola';
 
@@ -86,7 +88,7 @@ export function sacarDeLaCola(clave) {
 
 async function mandar(entrada) {
     const r = await anotarEnInventarioInicial(entrada.inventarioId, entrada);
-    if (r.deRed) return { sinSenal: true };
+    if (r.deRed) return { sinSenal: true, ...(r.contesto ? { contesto: true } : null) };
     if (r.error) {
         escribir(leer().map((x) => (x.clave === entrada.clave ? { ...x, error: r.error } : x)));
         return { error: r.error };
@@ -96,12 +98,12 @@ async function mandar(entrada) {
     let aviso = null;
     if (entrada.reemplaza) {
         const a = await anularEnInventarioInicial(entrada.reemplaza);
-        if (a.deRed) return { sinSenal: true };
+        if (a.deRed) return { sinSenal: true, ...(a.contesto ? { contesto: true } : null) };
         if (a.error && !a.yaNoEsta) aviso = `Quedó también lo de antes: ${a.error}`;
     }
     if (entrada.productId && (entrada.costo > 0 || entrada.costoNuestro > 0)) {
         const c = await ponerCostoDeInventarioInicial(entrada.inventarioId, entrada.productId, entrada.costo, entrada.costoNuestro);
-        if (c.deRed) return { sinSenal: true };
+        if (c.deRed) return { sinSenal: true, ...(c.contesto ? { contesto: true } : null) };
         if (c.error) aviso = `El costo no se guardó: ${c.error}`;
     }
     escribir(leer().filter((x) => x.clave !== entrada.clave));
@@ -163,14 +165,27 @@ export async function anotarVariasConCola(inventarioId, lineas) {
 }
 
 let enviando = null;
+// Lo que quedó como rechazado por un tropiezo del servidor.
+const fueDePaso = (texto) => texto === 'No se pudo guardar.' || esFallaDePaso({ message: texto });
 /** Manda lo que quedó. `{ enviadas, sinSenal, errores }`. */
 export function enviarColaDeInventarioInicial() {
     if (enviando) return enviando;
     enviando = (async () => {
         const out = { enviadas: 0, sinSenal: false, errores: 0 };
-        for (const e of leer().filter((x) => !x.error)) {
+        if (leer().some((x) => x.error && fueDePaso(x.error))) escribir(leer().map((x) => (x.error && fueDePaso(x.error) ? { ...x, error: null } : x)));
+        // Si el servidor contestó, una línea que tropieza no detiene a las demás: la
+        // próxima vez va al final. Varias seguidas es que no está respondiendo.
+        let seguidas = 0;
+        for (const e of leer().filter((x) => !x.error).sort((a, b) => (a.tropiezos ?? 0) - (b.tropiezos ?? 0))) {
             const r = await mandarConPlazo(e, ESPERA_AL_REENVIAR);
-            if (r.sinSenal) { out.sinSenal = true; break; }
+            if (r.sinSenal) {
+                out.sinSenal = true;
+                if (!r.contesto) break;
+                escribir(leer().map((x) => (x.clave === e.clave ? { ...x, tropiezos: (x.tropiezos ?? 0) + 1 } : x)));
+                if (++seguidas >= SEGUIDAS_PARA_PARAR) break;
+                continue;
+            }
+            seguidas = 0;
             if (r.error) out.errores += 1; else out.enviadas += 1;
         }
         return out;

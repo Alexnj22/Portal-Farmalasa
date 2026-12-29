@@ -16,6 +16,7 @@ import { Alert, AppState, Platform, ScrollView, Text, useColorScheme, View } fro
 import { Stack, useFocusEffect, useIsFocused } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { guardar, leer } from '@plataforma/almacen';
 import { escuchar } from '@plataforma/eventos';
 import {
   agregarCodigo,
@@ -27,7 +28,7 @@ import {
 import {
   EVENTO_COLA_INVENTARIO_INICIAL, colaDeInventarioInicial, enviarColaDeInventarioInicial, conMemoria, marcarProductosCreados } from '@nucleo/data/inventarioInicialCola';
 import { srsNoAparece } from '@nucleo/data/inventarioInicialSrs';
-import { faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
+import { despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import FijoArriba from '../componentes/FijoArriba';
 import Segmentos from '../componentes/inventarioInicial/piel/Segmentos';
@@ -92,7 +93,7 @@ function Costos({ inventarioId }) {
             );
           })}
         </Seccion>
-      ) : <Vacio titulo="Sin costos" detalle="Su costo se escribe al contar cada producto." />}
+      ) : <Vacio titulo="Sin costos" detalle="Aquí se comparan los dos costos de cada producto." />}
       {visibles.length > cuantos ? <BotonGrande texto={`Ver más (faltan ${formatQty(visibles.length - cuantos)})`} borde onPress={() => setCuantos((n) => n + 50)} /> : null}
     </View>
   );
@@ -104,9 +105,12 @@ export default function InventarioInicial() {
   const hojas = papel(useColorScheme() === 'dark');
   const fondo = Platform.OS === 'android' ? colorSistema.fondo : hojas.fondo;
   const [inventarios, setInventarios] = useState(null);
-  const [elegidoId, setElegidoId] = useState(null);
+  // Al volver a abrir la app, el mismo inventario en que estaba.
+  const claveDelUltimo = `inventario_inicial_ultimo:${user?.id}`;
+  const [elegidoId, setElegidoId] = useState(() => Number(leer(claveDelUltimo)) || null);
   const [eligiendo, setEligiendo] = useState(false);
   const [permisos, setPermisos] = useState(null);
+  const [recordados, setRecordados] = useState(false);   // son los guardados en el teléfono: se releen al volver la señal
   const [lineas, setLineas] = useState(null);     // todo, sólo en «Revisar»
   const [nuevos, setNuevos] = useState(() => new Set());   // productos creados desde este conteo
   const [ultimas, setUltimas] = useState(null);   // { mias, todas, resumen }: lo de «Contar»
@@ -138,6 +142,7 @@ export default function InventarioInicial() {
     return l.find((i) => i.id === elegidoId) ?? l.find((i) => i.estado === 'ABIERTO') ?? l[0] ?? null;
   }, [inventarios, elegidoId]);
   const id = inventario?.id ?? null;
+  useEffect(() => { if (id) guardar(claveDelUltimo, String(id)); }, [id, claveDelUltimo]);
   const guardaVineta = !!permisos?.guarda_vineta;
   const guardaSrs = !!permisos?.guarda_srs;
   const enRevisar = seccion === 'contado';
@@ -180,13 +185,14 @@ export default function InventarioInicial() {
       // Sin señal y sin nada recordado no se sabe qué puede hacer: se dice, no se adivina.
       if (r.error) { setError(r.error); if (r.deRed) return; }
       setPermisos(r.permisos);
+      setRecordados(!!r.recordado);
     });
     return () => { vivo = false; };
   }, [id, inventarios == null, releer]); // eslint-disable-line react-hooks/exhaustive-deps
   const vueltaDeSucursales = useRef(0);
   const cargarSucursales = useCallback(async () => {
     const mia = ++vueltaDeSucursales.current;
-    if (!eligeSucursal || (idDeSucursal && !enRevisar)) return;
+    if (!eligeSucursal) return;
     const r = await sucursalesDeInventarioInicial(idDeSucursal);
     if (mia !== vueltaDeSucursales.current) return;
     // Si falla, la lista que ya se había leído se queda.
@@ -207,11 +213,26 @@ export default function InventarioInicial() {
       else if (r.enviadas) listo('Enviado', `${r.enviadas} ${r.enviadas === 1 ? 'producto' : 'productos'}`);
     }
   }, [cargarLineas]);
+  // Los permisos recordados o de hace rato pueden haber cambiado: al volver se
+  // leen otra vez, sin vaciar la pantalla. Sin señal se quedan los que hay.
+  const inventarioDeAhora = useRef(id);
+  useEffect(() => { inventarioDeAhora.current = id; }, [id]);
+  const releerPermisos = useCallback(async () => {
+    if (inventarios == null) return;
+    const r = await conMemoria(`permisos:${user?.id}:${id}`, 'permisos', permisosDeInventarioInicial(id));
+    if (!r.error && !r.recordado && inventarioDeAhora.current === id) { setPermisos(r.permisos); setRecordados(false); }
+  }, [id, user?.id, inventarios == null]); // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => { enviar(); }, [enviar]));
+  useFocusEffect(useCallback(() => { releerPermisos(); }, [releerPermisos, inventario?.estado]));
   useEffect(() => {
-    const s = AppState.addEventListener('change', (e) => { if (e === 'active') enviar(); });
+    const s = AppState.addEventListener('change', (e) => { if (e === 'active') { enviar(); releerPermisos(); } });
     return () => s.remove();
-  }, [enviar]);
+  }, [enviar, releerPermisos]);
+  useEffect(() => {
+    if (!recordados) return undefined;
+    const t = setInterval(() => releerPermisos(), 20000);
+    return () => clearInterval(t);
+  }, [recordados, releerPermisos]);
   useEffect(() => {
     if (!cola.some((c) => !c.error)) return undefined;
     const t = setInterval(() => enviar(), 20000);
@@ -314,10 +335,10 @@ export default function InventarioInicial() {
     listo('Inventario cerrado', 'Ya no se puede contar.');
     cargarLista();
   };
-  // Lo aprueba quien no contó ni lo cerró: la base lo decide, y contesta por qué no.
+  // Quién aprueba lo decide la base; aquí se dice por qué no.
   const conteYo = (lineas ?? []).some((l) => l.contado_por === user?.id);
-  const noAprueba = porQueNoAprueba({ puede: permisos?.puede_aprobar, conteYo, cerreYo: !!user?.id && inventario?.cerrado_por === user.id });
-  const aprobar = () => Alert.alert('¿Aprobar el inventario?', `Son ${formatQty(resumen.productos)} ${resumen.productos === 1 ? 'producto' : 'productos'} y ${formatQty(resumen.unidades)} unidades en ${nombreDeSucursal(inventario.branch_id) ?? inventario.nombre}. No se puede deshacer. Después se autoriza en Conteos para que entre a la existencia.`, [
+  const noAprueba = porQueNoAprueba({ permisos, conteYo, cerreYo: !!user?.id && inventario?.cerrado_por === user.id });
+  const aprobar = () => Alert.alert('¿Aprobar el inventario?', `Son ${formatQty(resumen.productos)} ${resumen.productos === 1 ? 'producto' : 'productos'} y ${formatQty(resumen.unidades)} unidades en ${nombreDeSucursal(inventario.branch_id) ?? inventario.nombre}. No se puede deshacer. ${despuesDeAprobar(permisos).pregunta}`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Aprobar', onPress: async () => {
       trabajando('Aprobando…');
@@ -328,7 +349,7 @@ export default function InventarioInicial() {
         cargarLista();
         return;
       }
-      listo('Inventario aprobado', 'Falta autorizarlo en Conteos.');
+      listo('Inventario aprobado', despuesDeAprobar(permisos).aviso);
       cargarLista();
     } },
   ]);
@@ -393,7 +414,7 @@ export default function InventarioInicial() {
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' && resumen?.lineas ? (noAprueba
           ? <Aviso texto={noAprueba} />
           : <BotonGrande texto="Aprobar inventario" deshabilitado={cola.length > 0 || !!resumen.pendientes || !!faltaSucursal} onPress={aprobar} />) : null}
-        {inventario.estado === 'APROBADO' ? <Aviso texto="Este inventario ya está aprobado. La existencia entra cuando se autoriza en Conteos." /> : null}
+        {inventario.estado === 'APROBADO' ? <Aviso texto={`Este inventario ya está aprobado. ${despuesDeAprobar(permisos).estado}`} /> : null}
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' ? <BotonGrande texto="Abrir de nuevo" borde onPress={reabrir} /> : null}
         {lineas == null ? (error ? <Aviso tono="freno" texto={error} /> : <Cargando />) : (
           <LoContado inventarioId={id} lineas={lineas} nuevos={nuevos} cola={cola} permisos={permisos} userId={user?.id} abierto={abierto}
@@ -404,7 +425,7 @@ export default function InventarioInicial() {
     );
   } else {
     const ultimos = [
-      ...cola.map((c) => ({ k: c.clave, nombre: c.nombre, sub: c.error ?? [c.cantidad, c.presentacion?.toLowerCase(), c.lote, c.vence ? venceEnCaja(c.vence) : null].filter(Boolean).join(' · '), espera: !c.error, error: !!c.error })),
+      ...cola.map((c) => ({ k: c.clave, nombre: c.nombre || c.descripcion || 'Producto por identificar', sub: [[c.cantidad, c.presentacion?.toLowerCase(), c.lote, c.vence ? venceEnCaja(c.vence) : null].filter(Boolean).join(' · '), c.error].filter(Boolean).join('. '), espera: !c.error, error: !!c.error })),
     ].slice(0, 8);
     // Se escribe aquí mismo (2026-12-16, usuario: «para escribir debe salir ahí
     // mismo»): el botón queda sólo para la cámara.
@@ -521,6 +542,8 @@ export default function InventarioInicial() {
             {estado ? <Pildora texto={estado} color={colorEstado()} /> : null}
           </View>
         ) : null}
+        {inventario && !otro && seccion !== 'contado' && nombreDeSucursal(inventario.branch_id)
+          ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{nombreDeSucursal(inventario.branch_id)}</Text> : null}
         {!otro && seccion === 'contar' && escrito.trim().length < 2 ? <EnVivo vivo={vivo} /> : null}
         {cuerpo}
         {inventario && !otro && abierto && seccion === 'contar' && escrito.trim().length < 2 && permisos?.puede_resolver ? <BotonGrande texto="Quiénes cuentan" borde onPress={() => setEquipo(true)} /> : null}
@@ -542,7 +565,7 @@ export default function InventarioInicial() {
           puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onSinPresentacion={sinPresentacion} />
       ) : null}
       {cerrando && id ? (
-        <AntesDeCerrar inventarioId={id} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />
+        <AntesDeCerrar inventarioId={id} permisos={permisos} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />
       ) : null}
       {equipo && id ? (
         <EquipoDeConteo inventarioId={id} onCerrar={() => setEquipo(false)}
@@ -553,7 +576,7 @@ export default function InventarioInicial() {
         onElegir={(v) => { const p = varios.productos.find((x) => String(x.id) === String(v)); const c = varios.codigo; setVarios(null); setTimeout(() => setHoja({ producto: p, codigo: c }), RESPIRO); }}
         onCerrar={() => setVarios(null)} />
       {creando ? (
-        <ProductoNuevo inicial={creando} onCerrar={() => setCreando(null)}
+        <ProductoNuevo inicial={creando} inventarioId={id} onCerrar={() => setCreando(null)}
           onCreado={(ficha, x) => {
             setCreando(null); setDesconocido(null);
             marcarProductosCreados(id, ficha.id);

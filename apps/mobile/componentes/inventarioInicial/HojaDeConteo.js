@@ -1,5 +1,5 @@
 // La hoja de un producto contado en el inventario inicial: presentación, lote,
-// vence, cantidad y, para quien dirige, su costo. Hecha para una mano y de
+// vence, cantidad y, para quien dirige, el costo si no hay ninguno. Hecha para una mano y de
 // pie: cada campo trae su teclado, «Siguiente» salta al próximo y el botón
 // grande guarda y vuelve a la cámara.
 //
@@ -13,10 +13,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Enlace } from '../personas/ficha/Piezas';
 import { anotarVariasConCola, nuevaClaveDeLinea } from '@nucleo/data/inventarioInicialCola';
 import { loConocidoDelProducto, presentacionesParaInventarioInicial } from '@nucleo/data/inventarioInicial';
 import {
-  avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, venceDeCaja, venceEnCaja, vinetasConocidas, srsDeLinea, srsParaGuardar, srsValido, textoDeSrs, textoDeSrsGuardado,
+  avisoDeVence, costoAlContar, loteEscrito, lotesParaElegir, venceDeCaja, venceEnCaja, vinetasConocidas, srsDeLinea, srsParaGuardar, srsValido, textoDeSrs, textoDeSrsGuardado,
 } from '@nucleo/utils/inventarioInicial';
 import { deMayorAMenor, lineasPorPresentacion, nombreDePresentacion, repetidasEnLaHoja, sinUnidadSuelta, textoDeLoContado, unidadesContadas } from '@nucleo/utils/conteoPorPresentacion';
 import { hoySV, mesAnioTexto } from '@nucleo/utils/fecha';
@@ -64,7 +65,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
   const [pres, setPres] = useState(sinProducto ? [] : null);
   const [f, setF] = useState({
     presentacion: '', descripcion: recontar?.descripcion ?? descripcion ?? '',
-    lote: recontar?.lote ?? '', vence: recontar?.vence ? venceEnCaja(recontar.vence) : '', cantidad: recontar ? String(recontar.cantidad) : '', vineta: Number(recontar?.vineta) > 0 ? String(recontar.vineta) : '', costo: '', nuestro: '',
+    lote: recontar?.lote ?? '', vence: recontar?.vence ? venceEnCaja(recontar.vence) : '', cantidad: recontar ? String(recontar.cantidad) : '', vineta: Number(recontar?.vineta) > 0 ? String(recontar.vineta) : '', nuestro: '',
   });
   const [srs, setSrs] = useState(recontar ? srsDeLinea(recontar) : srsInicial);   // lo que dijo la SRS
   const [conocido, setConocido] = useState(null);   // sus lotes, viñetas y costo ya guardados
@@ -76,6 +77,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
   const [contadas, setContadas] = useState([]);       // lo ya guardado desde esta hoja
   const [listas, setListas] = useState({});           // de este lote, las que ya entraron
   const [intento, setIntento] = useState(0);
+  const [cambiaCosto, setCambiaCosto] = useState(false);   // corrige el costo que se escribió en este inventario
   // Una clave por presentación, fija hasta que entra: reintentar no cuenta dos veces.
   const claves = useRef({});
   const claveDe = (k) => { claves.current[k] ??= nuevaClaveDeLinea(); return claves.current[k]; };
@@ -101,9 +103,9 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     if (sinProducto) return undefined;
     let vivo = true;
     // Sin señal no llega nada y se escribe a mano: nunca frena el conteo.
-    loConocidoDelProducto(producto.id, { conCostos: puedeVerCostos }).then((r) => { if (vivo) setConocido(r); }).catch(() => {});
+    loConocidoDelProducto(producto.id, { conCostos: puedeVerCostos, inventarioId }).then((r) => { if (vivo) setConocido(r); }).catch(() => {});
     return () => { vivo = false; };
-  }, [producto?.id, sinProducto, puedeVerCostos]);
+  }, [producto?.id, sinProducto, puedeVerCostos, inventarioId]);
 
   const poner = (k) => (v) => { setF((x) => ({ ...x, [k]: v })); setError(''); };
   // Corregir es siempre de una sola línea.
@@ -123,11 +125,11 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
   const porPres = varias && elegida ? nombreDePresentacion(elegida) : String(elegida?.label ?? 'unidad').toLowerCase();
   const lotes = lotesParaElegir(conocido?.lotes, { texto: f.lote, hoy });
   const vinetas = vinetasConocidas(conocido, elegida);
-  const costoNuestro = puedeVerCostos ? nuestroCosto(conocido, elegida) : null;
-  const pideNuestro = puedeVerCostos && guardaVineta && !sinProducto && !!conocido && !costoNuestro;
+  const sabido = costoAlContar(puedeVerCostos && !sinProducto ? conocido : null, elegida);
+  const pideNuestro = guardaVineta && (sabido.pide || (sabido.cambiar && cambiaCosto));
   const pideVineta = guardaVineta && !sinProducto;
   const aviso = avisoDeVence(f.vence.trim() ? venceDeCaja(f.vence) : null, hoy);
-  const orden = [sinProducto ? 'descripcion' : null, 'lote', 'vence', ...(varias ? visibles.filter((p) => !listas[p.value]).map((p) => `c:${p.value}`) : ['cantidad']), pideVineta ? 'vineta' : null, puedeVerCostos && !sinProducto ? 'costo' : null, pideNuestro ? 'nuestro' : null].filter(Boolean);
+  const orden = [sinProducto ? 'descripcion' : null, 'lote', 'vence', ...(varias ? visibles.filter((p) => !listas[p.value]).map((p) => `c:${p.value}`) : ['cantidad']), pideVineta ? 'vineta' : null, pideNuestro ? 'nuestro' : null].filter(Boolean);
   const primera = () => campos.current[orden[orden.indexOf('vence') + 1]]?.focus();
   const alPrimero = () => campos.current[orden[0]]?.focus();
   // Android no abre el teclado si el foco llega mientras la hoja se abre.
@@ -175,8 +177,8 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
       lote: f.lote.trim().toUpperCase() || null, vence: venceIso, reemplaza: recontar?.id ?? null, srs: guardaSrs ? srsValido(srs) : null,
     };
     // Van con el conteo también sin señal.
-    const costo = puedeVerCostos ? numero(f.costo) / (elegida?.factor || 1) : 0;
-    const costoNuestro = pideNuestro ? numero(f.nuestro) / (elegida?.factor || 1) : 0;
+    const costo = puedeVerCostos ? sabido.anotar : 0;
+    const costoNuestro = pideNuestro ? numero(f.nuestro) / (elegida?.factor || 1) : puedeVerCostos ? sabido.anotarNuestro : 0;
     const vineta = pideVineta ? numero(f.vineta) || null : recontar?.vineta ?? null;
     const lineas = varias
       ? lineasPorPresentacion({ presentaciones: visibles, cantidades, clave: claveDe, base, precioDe, vineta, costo, costoNuestro })
@@ -226,6 +228,9 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     const enEspera = r.sinSenal;
     const quedaron = [...contadas, ...r.guardadas];
     setContadas(quedaron);
+    // El costo que ya salió es el de ahora: en el otro lote se ve y se puede corregir.
+    const suCosto = r.guardadas.find((g) => g.costoNuestro > 0)?.costoNuestro;
+    if (suCosto) { setConocido((x) => (x ? { ...x, costoEscrito: suCosto } : x)); setCambiaCosto(false); }
     if (r.rechazadas.length) {
       // La hoja se queda sólo con lo que no entró; lo que entró ya no se puede volver a mandar.
       avisarFallo();
@@ -236,7 +241,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
         for (const p of entraron) delete claves.current[p.value];
         // Lo que ya se mandó no se repite: ni la viñeta ni los costos.
         const conVineta = r.guardadas.some((g) => g.vineta); const conCosto = r.guardadas.some((g) => g.costo > 0 || g.costoNuestro > 0);
-        setF((x) => ({ ...x, vineta: conVineta ? '' : x.vineta, costo: conCosto ? '' : x.costo, nuestro: conCosto ? '' : x.nuestro }));
+        setF((x) => ({ ...x, vineta: conVineta ? '' : x.vineta, nuestro: conCosto ? '' : x.nuestro }));
       }
       const motivos = r.rechazadas.map((x) => (varias ? `${nombreDePresentacion(x)}: ${x.error}` : x.error)).join('\n');
       setError(r.guardadas.length ? `Ya se guardó ${textoDeLoContado(r.guardadas)}. Falta:\n${motivos}` : motivos);
@@ -248,14 +253,13 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     // Otro lote del mismo producto: claves nuevas y nada del lote anterior.
     claves.current = {};
     setCantidades({}); setListas({});
-    setF((x) => ({ ...x, lote: '', vence: '', cantidad: '', vineta: '', costo: '', nuestro: '', precioDe: '' }));
+    setF((x) => ({ ...x, lote: '', vence: '', cantidad: '', vineta: '', nuestro: '', precioDe: '' }));
     onSigue?.({ enEspera });
     lista.current?.scrollTo({ y: 0, animated: true });
     // Con la hoja ya pintada de nuevo.
     setTimeout(() => campos.current.lote?.focus(), Platform.OS === 'android' ? 150 : 0);
   };
 
-  const textoCosto = `Su costo por ${porPres} $`;
   const pocas = (pres?.length ?? 0) > 0 && pres.length <= 3;
   const sinPresentacion = !sinProducto && pres?.length === 0;
 
@@ -330,7 +334,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
                       </View>
                       {listas[p.value] ? <Text style={{ color: MARCA.verde, fontSize: 16, fontWeight: '600' }}>{`Ya guardado: ${listas[p.value]}`}</Text> : (
                         <View style={{ width: 130 }}>
-                          <Campo multiline={false} ref={(r) => { campos.current[`c:${p.value}`] = r; }} value={cantidades[p.value] ?? ''}
+                          <Campo multiline={false} ref={(r) => { campos.current[`c:${p.value}`] = r; }} selectTextOnFocus value={cantidades[p.value] ?? ''}
                             accessibilityLabel={`Cuántos hay de ${nombreDePresentacion(p)}`} keyboardType="number-pad"
                             onChangeText={ponerCantidad(p.value)} onSiguiente={siguiente(`c:${p.value}`)} style={{ fontSize: 22, fontWeight: '700' }} />
                         </View>
@@ -341,42 +345,37 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
                 </View>
               ) : (
                 <Fila rotulo="Cuántos hay">
-                  <Campo multiline={false} ref={(r) => { campos.current.cantidad = r; }} value={f.cantidad}
+                  <Campo multiline={false} ref={(r) => { campos.current.cantidad = r; }} selectTextOnFocus value={f.cantidad}
                     keyboardType="number-pad" onChangeText={(v) => poner('cantidad')(v.replace(/[^\d]/g, ''))} onSiguiente={siguiente('cantidad')}
                     style={{ fontSize: 22, fontWeight: '700' }} />
                 </Fila>
               )}
               {!sinProducto && sinUnidadSuelta(pres) ? <Aviso texto="Cuenta sólo lo completo. Si hay unidades sueltas, avísale a administración." /> : null}
-              {varias && (pideVineta || puedeVerCostos) ? (
-                <Fila rotulo={puedeVerCostos ? 'La viñeta y el costo son de' : 'La viñeta es de'}>
+              {varias && (pideVineta || pideNuestro) ? (
+                <Fila rotulo={pideNuestro ? 'La viñeta y el costo son de' : 'La viñeta es de'}>
                   <CampoDeEleccion texto={porPres} onPress={() => setEligiendo('precio')} />
                 </Fila>
               ) : null}
               {pideVineta ? (
                 <Fila rotulo={`Viñeta por ${porPres}, si trae $`}>
-                  <Campo multiline={false} ref={(r) => { campos.current.vineta = r; }} value={f.vineta}
+                  <Campo multiline={false} ref={(r) => { campos.current.vineta = r; }} selectTextOnFocus value={f.vineta}
                     keyboardType="decimal-pad" onChangeText={ponerPrecio('vineta')} onSiguiente={siguiente('vineta')} />
                 </Fila>
               ) : null}
-              {!sinProducto && (puedeVerCostos || pideNuestro) ? (
-                <View style={{ flexDirection: 'row', gap: 12 }}>
-                  {puedeVerCostos && !sinProducto ? (
-                    <Fila rotulo={textoCosto}>
-                      <Campo multiline={false} ref={(r) => { campos.current.costo = r; }} value={f.costo}
-                        keyboardType="decimal-pad" onChangeText={ponerPrecio('costo')} onSiguiente={siguiente('costo')} />
-                    </Fila>
-                  ) : null}
-                  {pideNuestro ? (
-                    <Fila rotulo={`Nuestro costo por ${porPres} $`}>
-                      <Campo multiline={false} ref={(r) => { campos.current.nuestro = r; }} value={f.nuestro}
-                        keyboardType="decimal-pad" onChangeText={ponerPrecio('nuestro')} onSiguiente={siguiente('nuestro')} />
-                    </Fila>
-                  ) : null}
-                </View>
+              {pideNuestro ? (
+                <Fila rotulo={sabido.cambiar ? `Costo nuevo por ${porPres} $` : `Costo por ${porPres} (opcional) $`}>
+                  <Campo multiline={false} autoFocus={sabido.cambiar} ref={(r) => { campos.current.nuestro = r; }} selectTextOnFocus value={f.nuestro}
+                    keyboardType="decimal-pad" onChangeText={ponerPrecio('nuestro')} onSiguiente={siguiente('nuestro')} />
+                </Fila>
               ) : null}
               <Conocidos titulo={`Viñetas que ya tenemos por ${porPres}`} onElegir={pideVineta ? (v) => ponerPrecio('vineta')(String(v)) : null}
                 opciones={vinetas.map((v) => ({ k: String(v), valor: v, texto: formatMoney(v) }))} />
-              {costoNuestro > 0 ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{`Nuestro costo por ${porPres}: ${formatMoney(costoNuestro)}`}</Text> : null}
+              {sabido.costo > 0 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{`Costo por ${porPres}: ${formatMoney(sabido.costo)}`}</Text>
+                  {guardaVineta && sabido.cambiar ? <Enlace color={MARCA.azulClaro} texto={cambiaCosto ? 'No cambiar' : 'Cambiar'} onPress={() => { setCambiaCosto(!cambiaCosto); setF((x) => ({ ...x, nuestro: '' })); }} /> : null}
+                </View>
+              ) : null}
               </>)}
               <TopeDeFoco alRecibir={alPrimero} />
             </ScrollView>

@@ -17,6 +17,8 @@ import { cobradaEnLaCaja, comoVaElCobro, facturaDeLaCaja } from "../_shared/como
 import { type CodigoDeCobro, copagoDelCobro, copagoEnRespuesta, esOtraForma, esOtroCopago, guardadaCon } from "../_shared/cobroGuardado.ts";
 import { buscarLaSinConfirmar, revisarLaDeReserva } from "../_shared/preventaSinConfirmar.ts";
 import { crearUnaVez } from "../_shared/ventaConClave.ts";
+import { sePuedeReenviar } from "../_shared/reenvioSeguro.ts";
+import { buscarElReenvio, reenviarAnotando } from "../_shared/reenvioSinConfirmar.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
@@ -316,6 +318,8 @@ async function directaPermitida(
   // ── Crear o corregir ────────────────────────────────────────────────────
   const corrige = body.preventa_id != null ? Number(body.preventa_id) : null;
   let vendedorPrevio: string | null = null;
+  let fechasDeLaPreventa: (string | null)[] = [];
+  let destinoPrevio: Record<string, unknown> | null = null;
   let recetaPrevia: { medico_id: number | null; beneficiario_id: number | null } | null = null;
   // Corrección hecha AL COBRAR (2026-12-23): la venta sigue siendo de quien la
   // hizo —quien cobra no se la lleva— y conserva el médico y el beneficiario
@@ -324,11 +328,12 @@ async function directaPermitida(
   let receta = recetaAlCorregir(null, body);
   if (corrige) {
     const { data: previa, error: ePrev } = await admin.from("preventas")
-      .select("vendedor_codigo, enviada_por, customer_id, medico_id, beneficiario_id, venta").eq("id", corrige).maybeSingle();
+      .select("vendedor_codigo, enviada_por, created_at, enviada_at, customer_id, medico_id, beneficiario_id, venta").eq("id", corrige).maybeSingle();
     if (ePrev) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
     recetaPrevia = previa ? { medico_id: previa.medico_id ?? null, beneficiario_id: previa.beneficiario_id ?? null } : null;
     receta = recetaAlCorregir(previa, body);
     vendedorPrevio = previa?.vendedor_codigo ?? null;
+    fechasDeLaPreventa = [previa?.created_at ?? null, previa?.enviada_at ?? null];
     if (body.al_cobrar === true && previa) {
       alCobrar = { enviada_por: previa.enviada_por ?? null };
     }
@@ -421,7 +426,8 @@ async function directaPermitida(
     }
   };
 
-  let resultado;
+  let resultado: Awaited<ReturnType<typeof enviarPreventaALaCaja>>;
+  let reenvio: unknown = null;
   let httpCaja: Awaited<ReturnType<typeof sesionDeCaja>> | null = null;
   try {
     const { username, password } = getCortesCreds();
@@ -430,7 +436,7 @@ async function directaPermitida(
     await fechaDeLaCaja(http);
     // «Volver a enviar» (2026-12-17, Salud 3): la preventa armada en el portal
     // ya no está en la caja (la borraron allá). Con `reenviar`, si no aparece
-    // en la lista y no hay factura con ese número, se crea otra en la caja con
+    // en la lista y una lectura nueva no trae su factura, se crea otra en la caja con
     // la misma venta; el portal conserva su preventa y le cambia el enlace.
     let idEnLaCaja: string | null = datos.externo_id ? String(datos.externo_id) : null;
     if (idEnLaCaja) {
@@ -442,11 +448,18 @@ async function directaPermitida(
           await fallar(viva.motivo, 409);
           return responder({ ok: false, error: viva.motivo, no_en_caja: true }, 409);
         }
-        const { data: fac, error: eFac } = await admin.from("sales_invoices").select("id")
-          .eq("erp_invoice_id", idEnLaCaja).eq("branch_id", Number(body.branch_id)).limit(1);
-        if (eFac) return await fallar("No se pudo revisar si se facturó. Intenta de nuevo.", 503);
-        if (fac?.length) return await fallar("Esa preventa ya se facturó. En un momento sale como facturada.", 409);
+        // La factura tarda en llegar: sin una lectura nueva, no hallarla no prueba nada.
+        const re = await sePuedeReenviar(admin, { branchId: Number(body.branch_id), externoId: idEnLaCaja, fechas: fechasDeLaPreventa });
+        if (!re.puede) return await fallar(re.motivo, 409);
         idEnLaCaja = null;
+        // Un reenvío anterior pudo haber llegado: entonces se corrige ése, no se crea otro.
+        // Se lee ya tomada («enviando»): antes, otro toque podía anotar el suyo en medio.
+        const { data: tomada, error: eTomada } = await admin.from("preventas").select("destino").eq("id", preventaId).maybeSingle();
+        if (eTomada || !tomada) return await fallar("No se pudo revisar el envío anterior. Intenta de nuevo.", 503);
+        destinoPrevio = tomada.destino ?? null;
+        const anterior = await buscarElReenvio(admin, http, { id: preventaId, branchId: Number(body.branch_id), destino: destinoPrevio });
+        if ("motivo" in anterior) return await fallar(anterior.motivo, 409);
+        idEnLaCaja = anterior.id;
       }
     }
     if (cobros.length) {
@@ -475,7 +488,10 @@ async function directaPermitida(
       }
     }
     try {
-      resultado = await enviarPreventaALaCaja(http, venta, { idFactura: idEnLaCaja, bloqueados: await lotesBloqueados(admin, venta) });
+      const bloqueados = await lotesBloqueados(admin, venta);
+      const enviar = () => enviarPreventaALaCaja(http, venta, { idFactura: idEnLaCaja, bloqueados });
+      if (corrige && !idEnLaCaja) ({ resultado, marca: reenvio } = await reenviarAnotando(admin, { id: preventaId, destino: destinoPrevio, venta }, enviar));
+      else resultado = await enviar();
     } catch (e) {
       await deshacer();
       throw e;
@@ -502,7 +518,7 @@ async function directaPermitida(
   const { data: reg, error: eReg } = await admin.rpc("preventa_registrar", {
     p_id: preventaId, p_ok: true, p_venta: { ...venta, motivo_precio: datos.motivo_precio ?? null },
     p_externo_id: resultado.externo_id, p_externo_ref: resultado.referencia,
-    p_destino: { total_caja: resultado.total_caja, renglones: resultado.renglones_caja, avisos: resultado.avisos },
+    p_destino: { total_caja: resultado.total_caja, renglones: resultado.renglones_caja, avisos: resultado.avisos, ...(reenvio ? { reenvio } : {}) },
   });
   if (eReg) {
     console.error("[preventa-caja] registrar directa:", eReg.message);

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.22 — Volver a enviar una venta no la repite
+
+- Servidor de la venta: antes de volver a enviar una preventa que ya no está en caja, se leen las facturas de nuevo. Si no se sabe si la cobraron, no crea otra.
+- Si la caja no confirmó un envío repetido, el siguiente lo busca y corrige ése en vez de crear uno más.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.21 — Sacar efectivo: el motivo del rechazo queda a la vista
 
 - Al sacar efectivo, si la caja rechaza la salida, el motivo sale junto al botón. En pantallas bajas quedaba al final del formulario y no se veía.

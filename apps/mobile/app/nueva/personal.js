@@ -9,7 +9,7 @@
 // Con alcance «todas» en `requests_personales` se puede pedir a nombre de otra
 // persona, como en el portal.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Keyboard, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -81,15 +81,22 @@ export default function NuevaPersonal() {
   const [companeroOcupado, setCompaneroOcupado] = useState(null);
   const [companeroSinLeer, setCompaneroSinLeer] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  // Android: el motivo va de último y el teclado lo tapaba. Al terminar de
-  // subir, la lista ya se encogió y se puede bajar hasta él.
+  // Android: el motivo va de último y el teclado lo tapaba. La lista gana el
+  // alto del teclado y, un instante después, baja hasta el final.
   const lista = useRef(null);
   const enMotivo = useRef(false);
+  const [teclado, setTeclado] = useState(0);
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
-    const s = Keyboard.addListener('keyboardDidShow', () => { if (enMotivo.current) lista.current?.scrollToEnd({ animated: true }); });
-    return () => s.remove();
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setTeclado(e.endCoordinates?.height ?? 0));
+    const b = Keyboard.addListener('keyboardDidHide', () => setTeclado(0));
+    return () => { a.remove(); b.remove(); };
   }, []);
+  useEffect(() => {
+    if (!teclado || !enMotivo.current) return undefined;
+    const t = setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 120);
+    return () => clearTimeout(t);
+  }, [teclado]);
   const set = (k, v) => setPayload((p) => ({ ...p, [k]: v }));
 
   // Borrador: la sesión se cierra sola y el formulario vive en memoria.
@@ -177,8 +184,8 @@ export default function NuevaPersonal() {
   return (
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: REQUEST_TYPES[tipo]?.label ?? 'Solicitud' }} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
-        <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
+      <View style={{ flex: 1 }}>
+        <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 + teclado }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
 
@@ -307,7 +314,7 @@ export default function NuevaPersonal() {
           {motivo && (nota.trim() || Object.keys(payload).length) ? <Aviso tono="cuidado" texto={motivo} /> : null}
           <BotonGrande texto={enviando ? 'Enviando…' : 'Enviar solicitud'} color={MARCA.violeta} deshabilitado={enviando || !!motivo} onPress={enviar} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </>
   );
 }

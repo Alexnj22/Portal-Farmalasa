@@ -9,6 +9,7 @@ import { Alert, Linking } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { avisoDeDuda } from '@nucleo/utils/claveDeEnvio';
 import {
   amarrarReservaAVenta, cambiarEstadoReserva, codigoDeReserva, enviarPreventa, marcarAvisadaPorWhatsapp, mensajeDeReservaLista, prorrogarReserva, ventasDelError, whatsappDe,
 } from '@nucleo/data/reservas';
@@ -19,7 +20,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaHora12 } from '@nucleo/utils/hora';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { fallo, listo, trabajando } from '../Progreso';
+import { cerrarProgreso, fallo, listo, trabajando } from '../Progreso';
 
 /**
  * Los permisos de la pantalla de Reservas, iguales en la lista y el detalle.
@@ -172,12 +173,22 @@ export function useAccionesDeReserva({ sala, nombreSala = '', verTodas = false, 
     // Sin el traslado completo la caja no puede facturarla, como en el portal.
     const falta = faltaDelTraslado(r);
     if (falta) { Alert.alert('Todavía no se puede enviar a caja', falta); return; }
-    Alert.alert('Enviar a caja', 'Deja la venta armada en la caja con el producto, el cliente y tú como vendedor.', [
-      { text: 'Volver', style: 'cancel' },
-      { text: 'Enviar', onPress: async () => {
+    const enviar = async (noEstan = []) => {
         setOcupada(r.id); trabajando('Enviando a caja…');
         try {
-          const res = await enviarPreventa(ids);
+          const res = await enviarPreventa(ids, noEstan);
+          const duda = res?.ok ? null : avisoDeDuda(res);
+          // La anterior no aparece en caja: otra sale sólo si la persona dice que no está.
+          if (res?.preguntarPor) {
+            cerrarProgreso();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+            Alert.alert(duda.titulo, duda.texto, [
+              { text: 'Volver', style: 'cancel' },
+              { text: 'Enviar otra vez', onPress: () => enviar([...noEstan, res.preguntarPor]) },
+            ]);
+            return;
+          }
+          if (duda) { fallo(duda.titulo, duda.texto); return; }
           if (!res?.ok) { fallo('No se envió a caja', mensajeAmigable(res?.error, 'Intenta de nuevo.')); return; }
           Promise.resolve(appendAuditLog?.('RESERVA_PREVENTA', ids.join(','), { referencia: res.referencia ?? null, sala: r.branch_id ?? sala })).catch(() => {});
           const notas = [
@@ -188,7 +199,10 @@ export function useAccionesDeReserva({ sala, nombreSala = '', verTodas = false, 
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           (res.avisos?.length ? fallo : listo)(`Preventa #${res.referencia} en caja`, notas);
         } catch (e) { fallo('No se envió a caja', mensajeAmigable(e, 'Intenta de nuevo.')); } finally { setOcupada(null); releer(); }
-      } },
+    };
+    Alert.alert('Enviar a caja', 'Deja la venta armada en la caja con el producto, el cliente y tú como vendedor.', [
+      { text: 'Volver', style: 'cancel' },
+      { text: 'Enviar', onPress: () => enviar() },
     ]);
   };
 

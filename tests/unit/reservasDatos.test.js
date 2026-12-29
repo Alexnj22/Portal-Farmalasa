@@ -1,3 +1,4 @@
+import { avisoDeDuda } from '@nucleo/utils/claveDeEnvio';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { clavePresentacion, rotuloPresentacion, unaPorRegular } from '@nucleo/utils/apartar';
 
@@ -225,7 +226,21 @@ describe('enviarPreventa — nunca lanza', () => {
     it('devuelve el motivo que viene en el cuerpo del error', async () => {
         invocar.mockResolvedValueOnce({ data: null, error: { context: { json: async () => ({ error: 'YA_HAY_PREVENTA' }) } } });
         expect(await r.enviarPreventa(['1'])).toEqual({ ok: false, error: 'YA_HAY_PREVENTA' });
-        expect(invocar).toHaveBeenCalledWith('preventa-caja', { body: { accion: 'enviar', reservas: [1] } });
+        expect(invocar).toHaveBeenCalledWith('preventa-caja', { body: { accion: 'enviar', reservas: [1], no_estan_en_caja: [] } });
+    });
+    it('si pudo haber llegado, lo dice; si es un «no», no', async () => {
+        const con = (cuerpo) => invocar.mockResolvedValueOnce({ data: null, error: { context: { json: async () => cuerpo } } });
+        con({ error: 'Revísalas', codigo: 'NO_SE_SABE', varias: true });
+        expect(avisoDeDuda(await r.enviarPreventa([1]))).toEqual({ titulo: 'Revísala en caja', texto: 'Revísalas' });
+        con({ error: 'La caja no contestó.', codigo: 'NO_SE_SABE' });
+        expect(avisoDeDuda(await r.enviarPreventa([1]))).toEqual({ titulo: 'La caja no confirmó', texto: 'La caja no contestó.' });
+        con(null);
+        expect(avisoDeDuda(await r.enviarPreventa([1])).texto).toMatch(/no se repite/);
+        con({ error: 'No está', codigo: 'REVISAR', preventa_id: 9, se_puede_repetir: true });
+        expect((await r.enviarPreventa([1], [7])).preguntarPor).toBe(9);
+        expect(invocar.mock.calls.at(-1)[1].body.no_estan_en_caja).toEqual([7]);
+        con({ error: 'YA_HAY_PREVENTA' });
+        expect(avisoDeDuda(await r.enviarPreventa([1]))).toBe(null);
     });
     it('si la red se cae, contesta { ok: false } en vez de reventar', async () => {
         invocar.mockRejectedValueOnce(new Error('offline'));

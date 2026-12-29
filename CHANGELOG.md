@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.20 — Una venta de reserva que la caja no confirmó se busca antes de enviarla otra vez
+
+- Si la caja no contesta al enviar una reserva, la pantalla dice «La caja no confirmó» y ya no «No se envió».
+- Al enviarla de nuevo, el portal la busca primero. Si llegó, muestra su número y no manda otra.
+- Si no aparece en caja, el portal y la app preguntan: «Enviar otra vez» o «Volver». Sin esa respuesta no sale otra.
+- Una app sin actualizar lo dice una vez, y la siguiente sí sale.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.19 — Una venta o una salida de caja no se guarda dos veces si la red repite el envío
 
 - **Enviar una venta a caja lleva una clave por operación.** Si el mismo envío llega dos veces, se hace una sola preventa y los dos reciben la misma respuesta. Dos ventas iguales siguen siendo dos.

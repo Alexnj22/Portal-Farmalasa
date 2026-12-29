@@ -2,6 +2,8 @@ import { type BusquedaEnCaja, esEsaVenta, fechaDeLaCaja, type Http, parecidasEnL
 
 /** Lo que puede tardar la caja en guardar una venta que no contestó. */
 const ESPERA_DE_LA_CAJA = 120_000;
+/** Lo mínimo para que una persona lea el aviso antes de enviar de nuevo. */
+const PARA_LEERLO = 15_000;
 
 /**
  * La misma venta otra vez, y la primera quedó sin saberse: se busca en la caja y,
@@ -21,8 +23,8 @@ export async function buscarLaSinConfirmar(
     preventa: { id, estado, externo_id: ext, referencia: ref }, referencia: ref, externo_id: ext,
     avisos: ["La caja tardó en contestar, pero la venta sí llegó."] });
   if (p.estado !== "fallida" && p.estado !== "descartada") return p.externo_id ? lista(p.externo_id, p.externo_ref, p.estado) : noSeSabe();
-  const b = (p.destino as { sin_confirmar?: BusquedaEnCaja } | null)?.sin_confirmar;
-  const noEsta = () => Date.now() - new Date(p.updated_at).getTime() < ESPERA_DE_LA_CAJA ? noSeSabe()
+  const b = (p.destino as { sin_confirmar?: BusquedaEnCaja & { at?: string } } | null)?.sin_confirmar;
+  const noEsta = () => Date.now() - new Date(b?.at ?? p.updated_at).getTime() < ESPERA_DE_LA_CAJA ? noSeSabe()
     : responder({ ok: false, codigo: "REVISAR", preventa_id: id, se_puede_repetir: true, error: "No está entre las preventas de caja. Si ya se cobró ahí, no la envíes otra vez. Si no, envíala." }, 409);
   // Sin la lista de antes no se distingue de otra venta igual: la busca una persona.
   if (!b?.antes) {
@@ -114,4 +116,51 @@ export async function repetirLaSinConfirmar(
     if (eSuelta) console.error(`[preventa-caja] soltar ${id}:`, eSuelta.message);
   }
   return { creada: true, respuesta };
+}
+
+/**
+ * Antes de enviar una reserva: si su envío anterior quedó sin confirmar, se busca.
+ * `null` = se puede enviar. La primera vez que no aparece se dice y no se envía;
+ * sólo sale otra si la persona contesta que no está: `noEstan` son las preventas por
+ * las que se le preguntó. `null` = una app que aún no pregunta: vale enviarla de
+ * nuevo después de leerlo. Que salga una sola lo decide `preventa_preparar`, que
+ * toma las reservas con candado.
+ */
+export async function revisarLaDeReserva(
+  // deno-lint-ignore no-explicit-any
+  admin: any, reservas: number[], quien: string, responder: (b: unknown, s?: number) => Response, entrar: (sucursal: number) => Promise<Http>,
+  noEstan: number[] | null = null,
+): Promise<Response | null> {
+  const noSeLeyo = () => responder({ ok: false, codigo: "NO_SE_SABE", error: "No se pudo revisar el envío anterior. Intenta de nuevo." }, 503);
+  const { data: rs, error } = await admin.from("app_reservas").select("preventa_id").in("id", reservas).limit(100);
+  if (error) return noSeLeyo();
+  const ids = [...new Set((rs ?? []).map((r: { preventa_id: number | null }) => Number(r.preventa_id)).filter((n: number) => n > 0))];
+  if (!ids.length) return null;
+  const { data: ps, error: eP } = await admin.from("preventas").select("id, estado, externo_id, destino, updated_at").in("id", ids).limit(100);
+  if (eP) return noSeLeyo();
+  for (const p of ps ?? []) {
+    if (p.externo_id) continue;
+    // Más de 5 minutos «enviando»: se cortó a la mitad (antes lo frena `preventa_preparar`).
+    const cortada = p.estado === "enviando" && Date.now() - new Date(p.updated_at).getTime() > 300_000;
+    if (!cortada && !(p.estado === "fallida" && p.destino?.sin_confirmar)) continue;
+    const r = cortada
+      ? responder({ ok: false, codigo: "REVISAR", preventa_id: Number(p.id), se_puede_repetir: true, error: "El envío anterior se cortó y no se sabe si llegó. Búscala en caja: si está, no la envíes otra vez." }, 409)
+      : await buscarLaSinConfirmar(admin, Number(p.id), quien, responder, entrar);
+    const dicho = await r.clone().json();
+    if (dicho.ok || dicho.codigo !== "REVISAR") return r;
+    // Recién dicho no cuenta: puede ser el mismo envío repetido por la red, o el
+    // de otra persona. Nadie alcanzó a leerlo.
+    if (noEstan) { if (p.destino?.avisada && noEstan.includes(Number(p.id))) continue; }
+    else if (p.destino?.avisada && Date.now() - new Date(p.destino.avisada.at).getTime() > PARA_LEERLO) continue;
+    if (p.destino?.avisada) return r;
+    const avisada = { por: quien, at: new Date().toISOString() };
+    // El primero que lo leyó es el que queda.
+    const { error: eAv } = await (cortada
+      ? admin.from("preventas").update({ estado: "fallida", error: "Sin confirmar: el envío se cortó.",
+        destino: { sin_confirmar: { antes: null, at: p.updated_at }, avisada } }).eq("id", p.id).eq("estado", "enviando").eq("updated_at", p.updated_at)
+      : admin.from("preventas").update({ destino: { ...p.destino, avisada } }).eq("id", p.id).eq("estado", "fallida").is("destino->avisada", null));
+    if (eAv) return noSeLeyo();
+    return r;
+  }
+  return null;
 }

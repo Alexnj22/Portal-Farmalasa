@@ -12,12 +12,14 @@ import WidgetEncargos from './WidgetEncargos';
 import Encabezado from './EncabezadoDeLista';
 import TarjetaDeReserva from './TarjetaDeReserva';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { avisoDeDuda } from '@nucleo/utils/claveDeEnvio';
 import { cuentaDeReserva, lugarDeReserva } from '@nucleo/utils/duiVisto';
 import TarjetaCompacta from './TarjetaCompacta';
 import { TRASLADO } from './reservaVista';
 import { RegistrarLlamada } from './AvisosDeReserva';
 const DetalleDeReserva = lazy(() => import('./DetalleDeReserva'));
 import { useResumenWidget } from './tamanoWidget';
+import ConfirmModal from '../../components/common/ConfirmModal';
 import LiquidModal from '../../components/common/LiquidModal';
 import PortalTextarea from '../../components/common/PortalTextarea';
 import PortalInput from '../../components/common/PortalInput';
@@ -391,7 +393,9 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
 
     // La venta de la reserva, ya armada en la caja: producto, cliente y quien
     // la envía como vendedor. Un pedido del carrito va en UNA preventa.
-    const enviarACaja = async (r) => {
+    const [porRepetir, setPorRepetir] = useState(null);
+    const enviarACaja = async (r, noEstan = []) => {
+        setPorRepetir(null);
         const ids = (r.renglones ?? [r]).filter(puedeEnviarPreventa).map((x) => x.id);
         if (!ids.length) return;
         // Sin el traslado completo la caja no puede facturarla: se frena aquí.
@@ -399,9 +403,12 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
         if (falta) { showToast('Todavía no se puede enviar a caja', falta, 'warning'); return; }
         setOcupada(r.id);
         try {
-            const res = await enviarPreventa(ids);
+            const res = await enviarPreventa(ids, noEstan);
             if (!res?.ok) {
-                showToast('No se envió a caja', mensajeAmigable(res?.error, 'Intenta de nuevo.'), 'error');
+                const duda = avisoDeDuda(res);
+                if (res.preguntarPor) setPorRepetir({ r, ...duda, noEstan: [...noEstan, res.preguntarPor] });
+                else if (duda) showToast(duda.titulo, duda.texto, 'warning', 10000);
+                else showToast('No se envió a caja', mensajeAmigable(res?.error, 'Intenta de nuevo.'), 'error');
                 return;
             }
             appendAuditLog?.('RESERVA_PREVENTA', ids.join(','), { referencia: res.referencia ?? null, sala: r.branch_id ?? miSala })?.catch?.(() => {});
@@ -1044,6 +1051,10 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
                     etiqueta="Motivo (queda en la bitácora)" boton="Cancelar reserva" onCerrar={() => setCancelando(null)}
                     onConfirmar={(motivo) => cancelar(cancelando, motivo)} />
             )}
+            <ConfirmModal isOpen={Boolean(porRepetir)} onClose={() => setPorRepetir(null)}
+                onConfirm={() => enviarACaja(porRepetir.r, porRepetir.noEstan)}
+                title={porRepetir?.titulo ?? ''} message={porRepetir?.texto ?? ''}
+                confirmText="Enviar otra vez" cancelText="Volver" isDestructive={false} focoEnCancelar />
             {amarrando && (
                 <CerrarConVenta caso={amarrando} ocupada={ocupada === amarrando.r.id}
                     onCerrar={() => setAmarrando(null)} onDecidir={(seDesconto) => amarrar(amarrando, seDesconto)} />

@@ -1,6 +1,6 @@
 // La venta que la caja no confirmó: al enviarla otra vez se busca, no se repite.
 import { describe, expect, it, vi } from 'vitest';
-import { buscarLaSinConfirmar, repetirLaSinConfirmar } from '../../supabase/functions/_shared/preventaSinConfirmar.ts';
+import { buscarLaSinConfirmar, repetirLaSinConfirmar, revisarLaDeReserva } from '../../supabase/functions/_shared/preventaSinConfirmar.ts';
 
 const responder = (b, s = 200) => new Response(JSON.stringify(b), { status: s });
 const HACE = (ms) => new Date(Date.now() - ms).toISOString();
@@ -20,13 +20,15 @@ function armar({ p = fila(), enCaja = {}, ligadas = {}, iguales = [], falla = fa
             update: (c) => { cambio = c; return q; }, neq: () => q, gte: () => q,
             select: () => q, eq: (k, v) => { f[k] = v; return q; },
             in: (k, v) => { if (k === 'externo_id') en = v; else f[k] = v; return q; },
-            is: (k) => { if (k === 'destino->repetida') f.soloNuevas = true; else f.sinNumero = true; return q; },
+            is: (k) => { if (k === 'destino->repetida') f.soloNuevas = true; else if (k === 'destino->avisada') f.sinAviso = true; else f.sinNumero = true; return q; },
             limit: async () => ({ error: null, data: tabla === 'erp_sucursal_map' ? [{ erp_sucursal_id: 4 }]
+                : tabla === 'app_reservas' ? [{ preventa_id: 7 }] : Array.isArray(f.id) ? [{ ...p }]
                 : en ? en.filter((x) => ligadas[x]).map((x) => ({ id: ligadas[x], externo_id: x })) : iguales }),
             maybeSingle: async () => ({ data: { ...p }, error: null }),
             // Como la base: el cambio y su condición, de una vez.
             then: (ok, no) => Promise.resolve().then(() => {
                 if (!cambio) return { data: [], error: null };
+                if (f.sinAviso && p.destino?.avisada) return { data: [], error: null };
                 if (!cumple()) return { data: [], error: null };
                 Object.assign(p, cambio);
                 return { data: [{ id: p.id }], error: null };
@@ -47,6 +49,7 @@ function armar({ p = fila(), enCaja = {}, ligadas = {}, iguales = [], falla = fa
     const entrar = async () => http;
     return { p, pedidos, anotado,
         pedir: async () => (await buscarLaSinConfirmar(admin, 7, 'ana', responder, entrar)).json(),
+        reserva: async (quien = 'ana', noEstan = null) => { const r = await revisarLaDeReserva(admin, [41], quien, responder, entrar, noEstan); return r && r.json(); },
         repetir: async (quien, crear, noEsta = true) => { const r = await repetirLaSinConfirmar(admin, 7, quien, responder, entrar, crear, noEsta); return { ...r, dicho: await r.respuesta.json() }; } };
 }
 
@@ -133,5 +136,58 @@ describe('repetirLaSinConfirmar', () => {
         await c.repetir('ana', async () => responder({ ok: false, codigo: 'FALLO' }, 409));
         expect(c.p.destino.repetida).toBeUndefined();
         expect(c.p.destino.sin_confirmar).toBeTruthy();
+    });
+});
+
+describe('revisarLaDeReserva', () => {
+    it('la anterior sí llegó: contesta con su número y no se manda otra', async () => {
+        expect(await armar({ enCaja: { 900: 2 } }).reserva()).toMatchObject({ ok: true, referencia: 'R900' });
+    });
+    it('no se sabe: no deja enviar, por más que se repita', async () => {
+        const c = armar({ falla: true });
+        expect((await c.reserva()).codigo).toBe('NO_SE_SABE');
+        expect((await c.reserva()).codigo).toBe('NO_SE_SABE');
+    });
+    const yaLoLeyo = (c) => { c.p.destino.avisada.at = new Date(Date.now() - 20_000).toISOString(); };
+    it('no está: primero lo dice; leído, si la envían de nuevo, sale', async () => {
+        const c = armar();
+        expect((await c.reserva()).codigo).toBe('REVISAR');
+        expect(c.p.destino.avisada.por).toBe('ana');
+        yaLoLeyo(c);
+        expect(await c.reserva()).toBe(null);
+    });
+    it('la pantalla que pregunta: sólo sale otra con el «sí» para ésa, por más que espere', async () => {
+        for (const p of [fila(), fila({ estado: 'enviando', destino: null })]) {
+            const c = armar({ p });
+            expect(await c.reserva('ana', [])).toMatchObject({ codigo: 'REVISAR', preventa_id: 7, se_puede_repetir: true });
+            yaLoLeyo(c);
+            expect((await c.reserva('ana', [])).codigo).toBe('REVISAR');
+            expect((await c.reserva('ana', [99])).codigo).toBe('REVISAR');
+            expect(await c.reserva('ana', [7])).toBe(null);
+        }
+    });
+    it('sin haberlo dicho antes, un «sí» no alcanza', async () => {
+        expect((await armar().reserva('ana', [7])).codigo).toBe('REVISAR');
+    });
+    it('dos seguidas, la red o dos personas: ninguna sale, y queda quién fue el primero', async () => {
+        const c = armar();
+        expect((await c.reserva('ana')).codigo).toBe('REVISAR');
+        expect((await c.reserva('beto')).codigo).toBe('REVISAR');
+        expect(c.p.destino.avisada.por).toBe('ana');
+        const d = armar();
+        const [x, y] = await Promise.all([d.reserva('ana'), d.reserva('beto')]);
+        expect([x.codigo, y.codigo]).toEqual(['REVISAR', 'REVISAR']);
+    });
+    it('se cortó a la mitad: lo dice, la deja como fallida y después se puede enviar', async () => {
+        const c = armar({ p: fila({ estado: 'enviando', destino: null }) });
+        expect((await c.reserva()).codigo).toBe('REVISAR');
+        expect(c.p.estado).toBe('fallida');
+        expect((await c.reserva()).codigo).toBe('REVISAR');
+        yaLoLeyo(c);
+        expect(await c.reserva()).toBe(null);
+    });
+    it('falló y se sabe, o ya está en caja: sigue como siempre', async () => {
+        expect(await armar({ p: fila({ destino: null }) }).reserva()).toBe(null);
+        expect(await armar({ p: fila({ estado: 'viva', externo_id: '900' }) }).reserva()).toBe(null);
     });
 });

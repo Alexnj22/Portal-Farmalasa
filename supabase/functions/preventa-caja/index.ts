@@ -15,7 +15,7 @@ import { verificarLectura } from "../_shared/cobroCredito.ts";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { cobradaEnLaCaja, comoVaElCobro, facturaDeLaCaja } from "../_shared/comoVaElCobro.ts";
 import { type CodigoDeCobro, copagoDelCobro, copagoEnRespuesta, esOtraForma, esOtroCopago, guardadaCon } from "../_shared/cobroGuardado.ts";
-import { buscarLaSinConfirmar } from "../_shared/preventaSinConfirmar.ts";
+import { buscarLaSinConfirmar, revisarLaDeReserva } from "../_shared/preventaSinConfirmar.ts";
 import { crearUnaVez } from "../_shared/ventaConClave.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
@@ -104,6 +104,11 @@ Deno.serve(conReporte("preventa-caja", async (req) => {
       return responder({ ok: false, error: MENSAJES.FORBIDDEN }, 403);
     }
 
+    // Un envío anterior que la caja no confirmó se busca antes de mandar otro.
+    const anterior = await revisarLaDeReserva(admin, ids, quien.id, responder, entrar,
+      Array.isArray(body.no_estan_en_caja) ? body.no_estan_en_caja.map(Number) : null);
+    if (anterior) return anterior;
+
     // La base decide y deja la preventa «enviando» (una sola viva por reserva).
     const { data: datos, error: ePrep } = await admin.rpc("preventa_preparar", { p_employee: quien.id, p_reservas: ids });
     if (ePrep) {
@@ -118,12 +123,17 @@ Deno.serve(conReporte("preventa-caja", async (req) => {
       return responder({ ok: false, error: MENSAJES[m] ?? m }, m === "FORBIDDEN" ? 403 : 409);
     }
     const preventaId = Number(datos.preventa_id);
+    // La fila se reutiliza: si éste falla y se sabe, el anterior sigue sin confirmar.
+    const { data: fila, error: eFila } = await admin.from("preventas").select("destino, updated_at").eq("id", preventaId).maybeSingle();
+    if (eFila) console.error("[preventa-caja] leer el envío anterior:", eFila.message);
+    const previo = fila?.destino?.sin_confirmar
+      ? { p_destino: { ...fila.destino, sin_confirmar: { at: fila.destino.avisada?.at ?? fila.updated_at, ...fila.destino.sin_confirmar } } } : {};
 
     let venta;
     try {
       venta = armarVenta(datos);
     } catch (e) {
-      const { error: eFalla } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_error: (e as Error).message });
+      const { error: eFalla } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_error: (e as Error).message, ...previo });
       if (eFalla) console.error("[preventa-caja] registrar fallida:", eFalla.message);
       return responder({ ok: false, error: (e as Error).message }, 409);
     }
@@ -131,7 +141,7 @@ Deno.serve(conReporte("preventa-caja", async (req) => {
     // la caja no le da crédito. Se dice antes de mandar, no en la caja.
     if (venta.pago === "credito" && venta.cliente.generico) {
       const m = "El cliente todavía no tiene número y su anticipo va al crédito. Espera unos minutos o revísalo en Clientes.";
-      const { error: eFalla } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_venta: venta, p_error: m });
+      const { error: eFalla } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_venta: venta, p_error: m, ...previo });
       if (eFalla) console.error("[preventa-caja] registrar fallida:", eFalla.message);
       return responder({ ok: false, error: m }, 409);
     }
@@ -144,9 +154,11 @@ Deno.serve(conReporte("preventa-caja", async (req) => {
     } catch (e) {
       const m = (e as Error).message;
       console.error("[preventa-caja] envío:", m);
-      const { error: eReg } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_venta: venta, p_error: m });
+      const duda = e instanceof CajaSinConfirmar ? e.busqueda : null;
+      const { error: eReg } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_venta: venta,
+        p_error: duda ? `Sin confirmar: ${m}` : m, ...(duda ? { p_destino: { sin_confirmar: duda } } : previo) });
       if (eReg) console.error("[preventa-caja] registrar fallida:", eReg.message);
-      return responder({ ok: false, error: m }, 502);
+      return responder({ ok: false, ...(duda ? { codigo: "NO_SE_SABE", preventa_id: preventaId } : {}), error: m }, 502);
     }
 
     const { data: reg, error: eReg } = await admin.rpc("preventa_registrar", {
@@ -157,7 +169,11 @@ Deno.serve(conReporte("preventa-caja", async (req) => {
     if (eReg) {
       // La preventa YA está en la caja: se dice con su número para que nadie la mande otra vez.
       console.error("[preventa-caja] registrar:", eReg.message);
-      return responder({ ok: false, error: `La preventa #${resultado.referencia} quedó en la caja, pero el portal no la pudo guardar.` }, 500);
+      // Con su número en la fila, `preventa_preparar` no deja mandar otra.
+      const { error: eNum } = await admin.from("preventas").update({ estado: resultado.externo_id ? "viva" : "sin_enlace",
+        externo_id: resultado.externo_id, externo_ref: resultado.referencia, enviada_at: new Date().toISOString() }).eq("id", preventaId).eq("estado", "enviando");
+      if (eNum) console.error("[preventa-caja] guardar el número:", eNum.message);
+      return responder({ ok: false, codigo: "REVISAR", preventa_id: preventaId, error: `La preventa #${resultado.referencia} quedó en caja, pero el portal no la pudo guardar. No la envíes otra vez.` }, 500);
     }
 
     return responder({

@@ -205,22 +205,28 @@ export async function preciosDeProducto(productId) {
  * se factura, la reserva se cierra sola.
  *
  * Devuelve `{ ok, referencia, externo_id, cliente_generico, avisos }` o
- * `{ ok: false, error }` con el motivo del servidor. Nunca lanza.
+ * `{ ok: false, error }` con el motivo del servidor. Si pudo haber llegado trae `codigo`
+ * o `sinSaber` (ver `avisoDeDuda`). Al enviarla de nuevo, el servidor la busca
+ * primero. Con `preguntarPor` la anterior no aparece en caja: otra sale sólo si la
+ * persona dice que no está, con esa preventa en `noEstan`. Nunca lanza.
  */
-export async function enviarPreventa(reservaIds) {
+export async function enviarPreventa(reservaIds, noEstan = []) {
     try {
         const { data, error } = await supabase.functions.invoke('preventa-caja', {
-            body: { accion: 'enviar', reservas: (reservaIds || []).map(Number) },
+            body: { accion: 'enviar', reservas: (reservaIds || []).map(Number), no_estan_en_caja: noEstan.map(Number) },
         });
         if (error) {
             // El motivo real viaja en el CUERPO (ver `pedir` en data/creditos).
-            let detalle = '';
-            try { detalle = (await error.context?.json())?.error ?? ''; } catch { /* sin cuerpo legible */ }
-            return { ok: false, error: detalle || error };
+            let cuerpo = null;
+            try { cuerpo = await error.context?.json(); } catch { /* sin cuerpo legible */ }
+            // Pudo haber llegado: lo dice el servidor, o no hubo respuesta suya.
+            if (!cuerpo?.error) return { ok: false, error, sinSaber: true };
+            return { ok: false, error: cuerpo.error, ...(cuerpo.codigo ? { codigo: cuerpo.codigo } : {}), ...(cuerpo.varias ? { varias: true } : {}),
+                ...(cuerpo.se_puede_repetir && cuerpo.preventa_id ? { preguntarPor: Number(cuerpo.preventa_id) } : {}) };
         }
         return data ?? { ok: false, error: new Error('NO_SE_PUDO') };
     } catch (err) {
-        return { ok: false, error: err };
+        return { ok: false, error: err, sinSaber: true };
     }
 }
 

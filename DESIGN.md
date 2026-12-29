@@ -680,6 +680,10 @@ es para íconos o texto que no está sobre ese tinte. Nunca clases crudas
 `chart-9` verde azulado. Se asignan por posición dentro del mismo enum de
 negocio, nunca "porque quedaba bien". **No hay un sexto.**
 
+`reparto-7` café y `reparto-8` oliva no son categorías: existen sólo para las
+barras partidas de un reparto, para no repetir un color. Se piden con `colorDeReparto` (`src/utils/coloresDeReparto.js`), que
+pasada la lista da un gris en vez de repetir el color de otra.
+
 #### Los cuatro retirados
 
 `chart-2` → `success` · `chart-8` → `neutral` · `chart-5` → `chart-9` ·

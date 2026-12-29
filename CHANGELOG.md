@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.34 — Metas y Ventas: cada sucursal con su color
+
+- En las barras de Metas y Ventas, cada sucursal con su color, sin repetir.
+- Si la suma no es de todas las sucursales, la meta general lo dice.
+
+Gemelo: metas — la app no tiene la barra por sucursal ni esa frase
+Gemelo: ventas — la app no pinta un color por sucursal
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.33 — Un control del repositorio reconoce más señales
 
 - El control previo a publicar reconoce dos señales más y no cuenta entregas que

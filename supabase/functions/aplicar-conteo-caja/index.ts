@@ -9,7 +9,7 @@ import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 import { login } from "../_shared/erp-dte.ts";
 import { sesionEn } from "../_shared/erp-traslado.ts";
 import { aplicarAjusteDeConteo, type Movimiento } from "../_shared/erp-ajuste-conteo.ts";
-import { FALLAS_SEGUIDAS, frenoDeInicial, leerExistencia, lectorPorTanda, paraComparar, SIN_LECTURA } from "../_shared/existencia-en-caja.ts";
+import { FALLAS_SEGUIDAS, frenoDeInicial, leerExistencia, leerLineas, lectorPorTanda, paraComparar, SIN_LECTURA, tocaSeguir } from "../_shared/existencia-en-caja.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { conReporte } from "../_shared/errores.ts";
 
@@ -42,6 +42,27 @@ function frenarInicial(admin: any, cookie: string, mov: Movimiento, lectores: Ma
       return data === true;
     },
   });
+}
+
+/**
+ * El primero de un inventario inicial ya se aplicó: se relee en la caja y la
+ * base decide. Igual, autoriza el resto; distinto o sin lectura, se detiene y
+ * avisa. Sin las columnas de la carga sola (la base aún no las tiene) no hace nada.
+ */
+// deno-lint-ignore no-explicit-any
+async function seguirInicial(admin: any, mov: Movimiento, estado: string) {
+  const { data: z, error } = await admin.from("conteo_caja_ubicacion_en_cero").select("automatico, confirmado_at, primero_id").eq("conteo_id", mov.conteo_id).maybeSingle();
+  if (error?.code === "42703") return;
+  if (error) throw error;
+  if (!tocaSeguir(z, mov.id)) return;
+  const ubicacion = (mov.ubicaciones ?? []).find((u) => Boolean(u.isVencidos) === Boolean(mov.is_vencidos))?.id;
+  let caja = null;
+  if (estado === "HECHO" && ubicacion && mov.erp_sucursal_id) {
+    // Sesión nueva: la de la escritura pudo quedar en otra parte.
+    caja = await sesionEn(mov.erp_sucursal_id, login).then((c) => leerLineas(c, mov.erp_sucursal_id!, ubicacion, mov.erp_product_id)).catch(() => null);
+  }
+  const { error: eS } = await admin.rpc("conteo_caja_seguir_inicial", { p_conteo_id: mov.conteo_id, p_caja: caja });
+  if (eS) throw eS;
 }
 
 /** Terminado un inventario inicial, qué no coincide con la caja. Sólo compara. */
@@ -114,6 +135,8 @@ Deno.serve(conReporte("aplicar-conteo-caja", async (req) => {
       }).eq("id", mov.id);
       if (eU) console.error(`[conteo-caja] no se pudo anotar ${mov.id}: ${eU.message}`);
       hechos.push({ producto: mov.producto, estado: r.estado });
+      // Un tropiezo aquí no toca lo aplicado: la pantalla deja seguir a mano.
+      if (esInicial && !eU) await seguirInicial(admin, mov, r.estado).catch((e) => console.error(`[conteo-caja] seguir ${mov.conteo_id}: ${(e as Error).message}`));
 
       // La existencia no cuadra, o la caja no contesta (ni la sesión ni la
       // lectura): lo demás vuelve a «por autorizar». Un tropiezo suelto deja en

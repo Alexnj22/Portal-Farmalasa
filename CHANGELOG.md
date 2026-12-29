@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.16 — Inventario inicial: la carga sigue sola
+
+- Después de cargar el primer producto se compara con la caja. Si quedó igual, sigue con los demás; si no, se detiene y avisa.
+- La función se puede instalar antes o después de la base: sin lo nuevo de la base no hace nada distinto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.15 — Inventario inicial: el costo sólo se pide si no hay ninguno
 
 - Al contar, el costo se ve si ya lo hay. Sólo se pide cuando no hay ninguno, y es opcional.

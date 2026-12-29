@@ -45,10 +45,34 @@ export function existenciaDelReporte(payload: unknown): Existencia | null {
   return r;
 }
 
+/** Lo de un producto en la ubicación, por lote y vencimiento, en unidades base. */
+export type LineaEnCaja = { lote: string; vence: string | null; unidades: number };
+
+/**
+ * Las líneas de un producto en el reporte, con su signo. Puro. `null` = no se
+ * entiende. Un producto que no sale en un reporte entero sí es «nada»: `[]`.
+ */
+export function lineasDelReporte(payload: unknown, erpProductId: number): LineaEnCaja[] | null {
+  if (!existenciaDelReporte(payload)) return null;
+  const r: LineaEnCaja[] = [];
+  for (const p of (payload as { inventario: Record<string, unknown>[] }).inventario) {
+    if (Number(p.id_producto) !== erpProductId) continue;
+    for (const d of p.detalles as Record<string, unknown>[]) {
+      const n = Number(String(d.cantidad).trim());
+      if (!n) continue;
+      const f = Number(String(d.detalle ?? "").match(/^\s*1\s*[xX]\s*(\d+)\s*$/)?.[1] ?? 1) || 1;
+      const vence = String(d.fecha_vencimiento ?? "").slice(0, 10);
+      r.push({ lote: String(d.lote ?? "").trim(), vence: /^\d{4}-\d{2}-\d{2}$/.test(vence) && vence !== "0000-00-00" ? vence : null, unidades: n * f });
+    }
+  }
+  return r;
+}
+
 /** El cuerpo de la respuesta, sólo si es un 200 que se entiende. Puro. */
-export function existenciaDeLaRespuesta(status: number, cuerpo: string): Existencia | null {
+export const existenciaDeLaRespuesta = (status: number, cuerpo: string): Existencia | null => deLaRespuesta(status, cuerpo, existenciaDelReporte);
+function deLaRespuesta<T>(status: number, cuerpo: string, traducir: (payload: unknown) => T | null): T | null {
   if (status !== 200) return null;
-  try { return existenciaDelReporte(JSON.parse(cuerpo)); } catch { return null; }
+  try { return traducir(JSON.parse(cuerpo)); } catch { return null; }
 }
 
 /**
@@ -56,7 +80,14 @@ export function existenciaDeLaRespuesta(status: number, cuerpo: string): Existen
  * texto: la respuesta trae los datos de la sucursal y no va a ningún error ni
  * registro. `cookie`: sesión abierta en esa sucursal.
  */
-export async function leerExistencia(cookie: string, erpSucursal: number, erpUbicacion: number): Promise<Existencia> {
+export const leerExistencia = (cookie: string, erpSucursal: number, erpUbicacion: number): Promise<Existencia> =>
+  leerReporte(cookie, erpSucursal, erpUbicacion, existenciaDelReporte);
+
+/** Lo mismo, las líneas de un solo producto. */
+export const leerLineas = (cookie: string, erpSucursal: number, erpUbicacion: number, erpProductId: number): Promise<LineaEnCaja[]> =>
+  leerReporte(cookie, erpSucursal, erpUbicacion, (p) => lineasDelReporte(p, erpProductId));
+
+async function leerReporte<T>(cookie: string, erpSucursal: number, erpUbicacion: number, traducir: (payload: unknown) => T | null): Promise<T> {
   try {
     return await conReintento(async () => {
       const res = await fetch(`${REPORTE}?id_ubicacion=${erpUbicacion}&id_sucursal=${erpSucursal}`, {
@@ -64,7 +95,7 @@ export async function leerExistencia(cookie: string, erpSucursal: number, erpUbi
         redirect: "manual",
         signal: AbortSignal.timeout(45_000),
       });
-      const r = existenciaDeLaRespuesta(res.status, await res.text());
+      const r = deLaRespuesta(res.status, await res.text(), traducir);
       if (!r) throw new Error(SIN_LECTURA);
       return r;
     }, 2);
@@ -75,6 +106,13 @@ export const totalDe = (e: Existencia) => [...e.values()].reduce((a, n) => a + n
 
 /** Lo leído, como lo recibe `conteo_caja_comparar_inicial`. */
 export const paraComparar = (e: Existencia): Record<string, number> => Object.fromEntries(e);
+
+/**
+ * ¿Toca seguir solo? Es la carga que empezó sola, sin confirmar, y el producto
+ * que se acaba de aplicar es el primero. Puro.
+ */
+export const tocaSeguir = (z: { automatico?: boolean; confirmado_at?: string | null; primero_id?: string | null } | null, movimientoId: string): boolean =>
+  z?.automatico === true && !z.confirmado_at && z.primero_id === movimientoId;
 
 /** Lo que este conteo ya cargó de un producto. Puro. */
 export function yaCargado(lineas: { unidades: number; hecho?: boolean; movido?: number }[]): number {

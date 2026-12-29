@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { CON_PRODUCTO, SIN_LECTURA, existenciaDeLaRespuesta, existenciaDelReporte, frenoDeInicial, leerExistencia, lectorPorTanda, paraComparar, VALE_MS, yaCargado } from '../../supabase/functions/_shared/existencia-en-caja.ts';
+import { CON_PRODUCTO, SIN_LECTURA, existenciaDeLaRespuesta, existenciaDelReporte, frenoDeInicial, leerExistencia, lectorPorTanda, lineasDelReporte, paraComparar, tocaSeguir, VALE_MS, yaCargado } from '../../supabase/functions/_shared/existencia-en-caja.ts';
 
 const rep = (...ps) => ({ inventario: ps.map(([id, ...d]) => ({ id_producto: String(id), detalles: d.map(([cantidad, detalle]) => ({ cantidad, detalle })) })) });
 
@@ -118,5 +118,25 @@ describe('el freno del inventario inicial', () => {
         await m.freno(1, falta(10)); m.caja.set(1, 7); m.hora = VALE_MS;
         expect(await m.freno(1, [{ unidades: 10, hecho: true, movido: 10 }, { unidades: 5 }])).toEqual({ sigue: true });
         expect(yaCargado([{ unidades: 10, hecho: true }, { unidades: 5 }])).toBe(10);
+    });
+});
+
+describe('el primero, releído para seguir solo', () => {
+    const d = (lote, cantidad, detalle, fecha_vencimiento) => ({ lote, cantidad, detalle, fecha_vencimiento });
+    const caja = { inventario: [{ id_producto: '5', detalles: [d(' AB1 ', '2', '1x30', '2027-08-31'), d('AB1', '0', '1x1', '2027-08-31'), d('', '3', '1x1', '0000-00-00')] }, { id_producto: '9', detalles: [d('Z', '1', '1x1', null)] }] };
+    it('trae lote, vencimiento y unidades sólo de ese producto', () => {
+        expect(lineasDelReporte(caja, 5)).toEqual([{ lote: 'AB1', vence: '2027-08-31', unidades: 60 }, { lote: '', vence: null, unidades: 3 }]);
+    });
+    it('no salir en un reporte entero es nada; un reporte que no se entiende no se sabe', () => {
+        expect(lineasDelReporte(caja, 77)).toEqual([]);
+        for (const p of [null, 'login', { inventario: null }, { inventario: [{ id_producto: '5' }] }]) expect(lineasDelReporte(p, 5)).toBeNull();
+    });
+    it('un negativo conserva su signo: no puede parecer que cuadra', () => {
+        expect(lineasDelReporte({ inventario: [{ id_producto: 5, detalles: [d('A', '-4', '1x1', null)] }] }, 5)[0].unidades).toBe(-4);
+    });
+    it('sólo sigue la carga que empezó sola, sin confirmar, y con su primer producto', () => {
+        const z = { automatico: true, confirmado_at: null, primero_id: 'm1' };
+        expect(tocaSeguir(z, 'm1')).toBe(true);
+        expect([tocaSeguir(z, 'm2'), tocaSeguir({ ...z, automatico: false }, 'm1'), tocaSeguir({ ...z, confirmado_at: 'x' }, 'm1'), tocaSeguir(null, 'm1')]).toEqual([false, false, false, false]);
     });
 });

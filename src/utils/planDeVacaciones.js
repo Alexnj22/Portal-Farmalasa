@@ -5,7 +5,7 @@
  * teléfono cuente con la MISMA regla.
  */
 import { smartFilter } from './searchUtils';
-import { diasEntre } from './fecha';
+import { diasEntre, sumarDias } from './fecha';
 import { motivoSinPrestacion } from './contrato';
 import { ordenDeSala } from '../constants/erp';
 
@@ -24,7 +24,7 @@ export const motivoSinVacaciones = (empleado) => motivoSinPrestacion(empleado, '
 
 /** Rótulo de cada estado de un plan. */
 export const ESTADO_PLAN = {
-    DRAFT: 'Borrador', PRE_APPROVED: 'Pre-aprobado', CHANGE_REQUESTED: 'Cambio sol.', APPROVED: 'Aprobado',
+    DRAFT: 'Borrador', PRE_APPROVED: 'Pre-aprobado',
     PLANNED: 'Planificado', CONFIRMED: 'Confirmado', TAKEN: 'Tomado', CANCELLED: 'Cancelado',
 };
 
@@ -113,3 +113,37 @@ export function ventanaDeVacaciones(fechaIngreso, inicio, meses) {
     const hasta = diaUTC(yD, mD - 1 + meses, dD);
     return { dentro: ini >= desde && ini <= hasta, desde, hasta };
 }
+
+/** Cómo le dice la pantalla a la propia persona el estado de sus vacaciones. */
+export const ESTADO_PARA_LA_PERSONA = { PRE_APPROVED: 'Por confirmar', PLANNED: 'Por confirmar', CONFIRMED: 'Confirmadas' };
+
+/**
+ * Las vacaciones propias que vienen o están en curso, de la más cercana en
+ * adelante, con el cambio que espera respuesta. `sePuedeCambiar`: todavía no
+ * empiezan y no hay otro cambio pedido (la base exige lo mismo).
+ */
+export function misVacaciones(planes, solicitudes, hoy) {
+    return (planes || [])
+        .filter((p) => ESTADO_PARA_LA_PERSONA[p.status] && p.end_date >= hoy)
+        .map((p) => {
+            const cambio = (solicitudes || []).find((r) => r.type === 'VACATION_CHANGE' && r.status === 'PENDING'
+                && r.metadata?.vacation_plan_id === p.id) ?? null;
+            return { ...p, cambio, sePuedeCambiar: !cambio && p.start_date > hoy };
+        })
+        .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
+}
+
+/** El último día si las mismas vacaciones empiezan en `inicio`: días completos. */
+export const finDeLasMismas = (plan, inicio) => (inicio ? sumarDias(inicio, Math.max(1, plan?.days || 15) - 1) : '');
+
+/** Lo que falta para pedir otra fecha, o `null`. La base exige lo mismo. */
+export function faltaParaOtraFecha(plan, { inicio, motivo }, hoy) {
+    if (!inicio) return { campo: 'inicio', texto: 'Elige desde qué día.' };
+    if (inicio <= hoy) return { campo: 'inicio', texto: 'Elige una fecha desde mañana.' };
+    if (inicio === plan?.start_date) return { campo: 'inicio', texto: 'Esa ya es la fecha de tus vacaciones.' };
+    if (!String(motivo || '').trim()) return { campo: 'motivo', texto: 'Escribe el motivo.' };
+    return null;
+}
+
+/** El aviso cuando en esas fechas ya sale otra persona de la sucursal. */
+export const AVISO_DE_CHOQUE = 'En esas fechas ya sale otra persona de la sucursal.';

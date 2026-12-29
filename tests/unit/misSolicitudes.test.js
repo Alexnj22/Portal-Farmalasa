@@ -66,6 +66,8 @@ describe('mis solicitudes', () => {
         expect(recordatorioDeAnticipo({ ...a, status: 'REJECTED' }, 'jefe')).toBeNull();
         expect(recordatorioDeAnticipo(a, YO)).toBeNull();
         expect(recordatorioDeAnticipo(s('b'), 'jefe')).toBeNull();
+        expect(recordatorioDeAnticipo({ ...a, le_toca: { a_mi: false } }, 'admin')).toBeNull();
+        expect(recordatorioDeAnticipo({ ...a, status: 'APPROVED', approver_id: 'jefe' }, 'admin')).toBeNull();
     });
     it('el aviso del cambio de turno nombra a la otra persona y abre esa solicitud', async () => {
         const meta = { targetEmployeeName: 'Beto José Muestra Ruiz' };

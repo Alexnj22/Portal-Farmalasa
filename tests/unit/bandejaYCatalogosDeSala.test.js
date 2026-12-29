@@ -22,7 +22,7 @@ const { fetchBranchDocuments, fetchActiveKioskDeviceCount, fetchBranchExpensesHi
         fetchBranchExpenseRecord } = await import('@nucleo/data/branches');
 const { fetchScheduleCoverageAtBranch, fetchScheduleCoverageFromBranch } =
     await import('@nucleo/data/schedules');
-const { fetchVacationHeaders, updateVacationPlansBulkPreApprove, fetchVacationChangeRequests } =
+const { fetchVacationHeaders, avanzarPlanDeVacaciones, fetchVacationChangeRequests } =
     await import('@nucleo/data/vacationPlans');
 const { fetchSurveys, fetchSurveyBloques, fetchSurveyPreguntas } =
     await import('@nucleo/data/encuestas');
@@ -192,11 +192,11 @@ describe('el plan anual de vacaciones', () => {
         expect(espia.primero('order')).toEqual(['year', { ascending: false }]);
     });
 
-    it('pre-aprobar en bloque toca SÓLO los borradores', async () => {
-        // Aprobar en bloque no puede pisar una decisión ya tomada.
-        await updateVacationPlansBulkPreApprove(3);
-        expect(espia.todos('eq')).toContainEqual(['status', 'DRAFT']);
-        expect(espia.primero('update')[0].status).toBe('PRE_APPROVED');
+    it('avanzar el plan lo hace la base, que elige qué renglones mueve', async () => {
+        // En bloque no puede pisar una decisión ya tomada.
+        await avanzarPlanDeVacaciones(3, 'PRE_APPROVED');
+        expect(espia.rpc).toEqual([{ nombre: 'avanzar_plan_de_vacaciones', args: { p_plan: 3, p_a: 'PRE_APPROVED' } }]);
+        expect(espia.uso('update')).toBe(false);
     });
 
     it('los cambios pendientes se piden paginados y con orden total', async () => {

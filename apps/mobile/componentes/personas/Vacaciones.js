@@ -1,11 +1,15 @@
 // Piezas de Vacaciones: las solicitudes de cambio (aprobar o rechazar con
-// motivo, con `processChangeRequest`, la misma acción del portal) y el año
+// motivo, con `decidirSolicitud`, el camino de Solicitudes personales) y el año
 // entero como una línea de tiempo por persona (el Gantt del portal).
 import { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import * as Haptics from 'expo-haptics';
 import { fechaTexto, NOMBRES_DE_MES } from '@nucleo/utils/fecha';
+import { AVISO_DE_CHOQUE } from '@nucleo/utils/planDeVacaciones';
+import { aQuienLeToca } from '@nucleo/utils/bandejaDeSolicitudes';
+import { decidirSolicitud } from '@nucleo/hooks/useDecidirSolicitud';
+import { useToastStore } from '@nucleo/store/toastStore';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { colorSistema } from '../Formulario';
 import { MARCA } from '../inicio/marca';
@@ -16,25 +20,24 @@ import { MAYUSCULAS } from '../../tema/mayusculas';
 
 const corta = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'short' }) : '—');
 
-export function SolicitudesDeCambio({ cambios, puedeDecidir, procesar, aprobadorId, alTerminar }) {
+export function SolicitudesDeCambio({ cambios, puedeDecidir, miId, alTerminar }) {
   const [ocupado, setOcupado] = useState(null);
   if (!cambios?.length) return null;
 
   const decidir = async (req, accion, motivo = '') => {
-    const meta = req.metadata || {};
     setOcupado(req.id);
-    const ok = await procesar(req.id, accion, meta.vacation_plan_id,
-      accion === 'APPROVED' ? meta.requested_start : null, accion === 'APPROVED' ? meta.requested_end : null, motivo, aprobadorId ?? null);
+    const r = await decidirSolicitud({ req, modo: accion === 'APPROVED' ? 'approve' : 'reject', nota: motivo, userId: miId });
     setOcupado(null);
-    if (ok) {
+    if (r.ok) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      listo(accion === 'APPROVED' ? 'Cambio aprobado' : 'Cambio rechazado', accion === 'APPROVED' ? 'Vacaciones actualizadas.' : 'Se mantienen las fechas originales.');
+      listo(accion === 'APPROVED' ? 'Cambio aprobado' : 'Cambio rechazado', accion === 'APPROVED' ? 'Vacaciones actualizadas.' : 'Se mantienen las fechas de antes.');
       alTerminar?.();
     } else {
-      fallo('No se pudo procesar la solicitud', 'Puede que alguien ya la haya decidido.');
+      // El motivo que dio la base queda en el aviso del núcleo, que la app no dibuja.
+      fallo('No se pudo', (r.yaAvisado && useToastStore.getState().message) || r.error);
     }
   };
-  const rechazar = (req) => Alert.prompt('Rechazar el cambio', 'Se mantienen las fechas originales. Dile por qué.', [
+  const rechazar = (req) => Alert.prompt('Rechazar el cambio', 'Se mantienen las fechas de antes. Dile por qué.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Rechazar', style: 'destructive', onPress: (motivo) => {
       if (!String(motivo || '').trim()) { fallo('Falta el motivo', 'Sin motivo la persona no sabe qué corregir.'); return; }
@@ -65,11 +68,12 @@ export function SolicitudesDeCambio({ cambios, puedeDecidir, procesar, aprobador
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{emp ? shortEmployeeName(emp) : 'Sin nombre'}</Text>
                     <Text style={{ color: colorSistema.texto, fontSize: 13 }}>{`Pide: ${corta(m.requested_start)} → ${corta(m.requested_end)}`}</Text>
-                    {m.original_start ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`Original: ${corta(m.original_start)} → ${corta(m.original_end)}`}</Text> : null}
+                    <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`Ahora: ${corta(m.current_start)} → ${corta(m.current_end)}`}</Text>
+                    {m.choca ? <Text style={{ color: MARCA.rojo, fontSize: 12, fontWeight: '700' }}>{AVISO_DE_CHOQUE}</Text> : null}
                   </View>
                 </View>
                 {req.note ? <Text style={{ color: MARCA.ambar, fontSize: 13, fontStyle: 'italic' }}>{`“${req.note}”`}</Text> : null}
-                {puedeDecidir ? (
+                {puedeDecidir(req) ? (
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Pressable disabled={!!ocupado} onPress={() => aprobar(req)}
                       style={({ pressed }) => ({ flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: MARCA.verde, opacity: ocupado ? 0.5 : pressed ? 0.8 : 1 })}>
@@ -80,7 +84,7 @@ export function SolicitudesDeCambio({ cambios, puedeDecidir, procesar, aprobador
                       <Text style={{ color: MARCA.rojo, fontSize: 15, fontWeight: '700' }}>Rechazar</Text>
                     </Pressable>
                   </View>
-                ) : null}
+                ) : <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{aQuienLeToca(req, miId)}</Text>}
               </View>
             </Vidrio>
           </View>

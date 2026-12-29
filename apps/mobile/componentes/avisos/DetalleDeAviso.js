@@ -36,6 +36,7 @@ import { getSignedFileUrl, openStoredFile } from '@nucleo/utils/storageFiles';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import { AVISO_DE_CHOQUE } from '@nucleo/utils/planDeVacaciones';
 import { avisosDelCambio, cambioDe, textoDelAlmuerzo, textoDelDia } from '@nucleo/utils/cambioDeTurno';
 import { useVistaDelCambio } from '@nucleo/hooks/useCambioDeTurno';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -507,6 +508,15 @@ function BloquePorTipo({ req, meta, empleados, onPuede }) {
           </Caja>
         ) : null}
         {esPdf(meta.docUrl) ? <Archivo url={meta.docUrl} nombre={meta.docName || 'Certificado adjunto'} /> : meta.docUrl ? <Fotos urls={[meta.docUrl]} titulo={meta.docName || 'Certificado adjunto'} /> : <Advertencia color={MARCA.ambar} texto="Sin certificado adjunto." />}
+      </>
+    );
+  }
+  if (t === 'VACATION_CHANGE' && meta.requested_start) {
+    return (
+      <>
+        <Caja rotulo="Fecha que pide"><Fuerte>{`${fmtDate(meta.requested_start)} — ${fmtDate(meta.requested_end)}`}</Fuerte></Caja>
+        <Caja rotulo="Fecha de antes"><Fuerte>{`${fmtDate(meta.current_start)} — ${fmtDate(meta.current_end)}`}</Fuerte></Caja>
+        {meta.choca && (req?.status ?? 'PENDING') === 'PENDING' ? <Advertencia color={MARCA.ambar} texto={AVISO_DE_CHOQUE} /> : null}
       </>
     );
   }

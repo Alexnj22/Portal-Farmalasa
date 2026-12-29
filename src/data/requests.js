@@ -236,7 +236,7 @@ export function fetchBranchActiveEmployeeIds(branchId) {
 /* A quién le toca cada solicitud que aprueba Talento Humano, en `le_toca`. Si la
  * pregunta falla, la fila va sin el dato: la base igual frena a quien no le toca
  * y le dice quién la resuelve. */
-async function conQuienLeToca(filas) {
+export async function conQuienLeToca(filas) {
     const ids = (filas ?? []).filter(r => r?.status === 'PENDING' && LAS_APRUEBA_TALENTO_HUMANO.has(r.type)).map(r => r.id);
     if (!ids.length) return filas;
     const { data, error } = await supabase.rpc(/** @type {any} */ ('a_quien_le_tocan'), { p_solicitudes: ids });

@@ -26,6 +26,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ajusteSinCambio, fmtUltimaVenta } from '@nucleo/utils/minmaxSolicitud';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
+import { AVISO_DE_CHOQUE } from '@nucleo/utils/planDeVacaciones';
 import { lotesPorRenglon } from '@nucleo/utils/trasladoTexto';
 import LotesConFuente from '../../components/common/LotesConFuente';
 import { fetchContextoDeSolicitudMinMax } from '@nucleo/data/minmaxRequests';
@@ -827,6 +828,27 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                     <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-surface-card-hover border border-divider">
                         <AlertTriangle size={11} className="text-warning flex-shrink-0" strokeWidth={2} />
                         <p className="text-caption text-content-2 font-medium">Sin certificado adjunto.</p>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    if (t === 'VACATION_CHANGE' && meta.requested_start) {
+        return (
+            <div className="space-y-2">
+                <div className="px-3 py-2 rounded-2xl bg-success/10 border border-success/30">
+                    <p className="text-caption font-black uppercase tracking-widest text-success mb-0.5">Fecha que pide</p>
+                    <p className="text-body-sm font-bold text-success-text">{fmtDate(meta.requested_start)} — {fmtDate(meta.requested_end)}</p>
+                </div>
+                <Caja tono="hover">
+                    <Rotulo>Fecha de antes</Rotulo>
+                    <p className="text-body-sm font-bold text-content-2">{fmtDate(meta.current_start)} — {fmtDate(meta.current_end)}</p>
+                </Caja>
+                {meta.choca && req.status === 'PENDING' && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-warning/10 border border-warning/30">
+                        <AlertTriangle size={12} className="text-warning flex-shrink-0" strokeWidth={2} />
+                        <p className="text-label text-warning-text font-bold">{AVISO_DE_CHOQUE}</p>
                     </div>
                 )}
             </div>

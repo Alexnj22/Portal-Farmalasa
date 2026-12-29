@@ -119,7 +119,9 @@ export function ausenciaDelDia(eventos, dia) {
 
 /** Las próximas vacaciones planificadas o confirmadas que todavía no terminan. */
 export function proximasVacaciones(planes = [], hoy = hoySV()) {
-    return planes.find((vp) => vp.end_date >= hoy && (vp.status === 'PLANNED' || vp.status === 'CONFIRMED')) || null;
+    // La más cercana, venga la lista en el orden que venga.
+    return planes.filter((vp) => vp.end_date >= hoy && ['PRE_APPROVED', 'PLANNED', 'CONFIRMED'].includes(vp.status))
+        .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))[0] || null;
 }
 
 /**
@@ -157,6 +159,7 @@ export function cumpleEn(birthDate, hoy = hoySV()) {
 /** Los estados de un plan de vacaciones, con el mismo rótulo en el portal y la
  *  app. `variante` es la palabra con que cada pantalla elige su color. */
 export const ESTADO_DE_PLAN = {
+    PRE_APPROVED: { label: 'Por confirmar', variante: 'chart-1' },
     PLANNED:   { label: 'Planificado', variante: 'chart-1' },
     CONFIRMED: { label: 'Confirmado',  variante: 'success' },
     TAKEN:     { label: 'Completado',  variante: 'neutral' },

@@ -373,10 +373,12 @@
     "emp_documents": {
       "web": [
         "src/views/employee/EmployeeDocumentsView.jsx",
-        "src/views/employee/MisSolicitudes.jsx"
+        "src/views/employee/MisSolicitudes.jsx",
+        "src/views/employee/MisVacaciones.jsx"
       ],
       "app": [
         "apps/mobile/app/mis-documentos.js",
+        "apps/mobile/app/otra-fecha-de-vacaciones.js",
         "apps/mobile/componentes/personas/MisSolicitudes.js"
       ]
     },

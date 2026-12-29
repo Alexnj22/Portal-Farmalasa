@@ -76,7 +76,7 @@ const LO_PROPIO_SE_DECIDE = new Set(['requests_facturacion', 'requests_inventari
  * quién le toca lo contesta la base (`a_quien_le_tocan`) y llega en `le_toca`.
  * Espejo de `la_aprueba_talento_humano()`. */
 export const LAS_APRUEBA_TALENTO_HUMANO = new Set([
-    'VACATION', 'PERMIT', 'PERMISSION', 'DISABILITY', 'SICK_LEAVE', 'ADVANCE', 'CERTIFICATE', 'OVERTIME',
+    'VACATION', 'VACATION_CHANGE', 'PERMIT', 'PERMISSION', 'DISABILITY', 'SICK_LEAVE', 'ADVANCE', 'CERTIFICATE', 'OVERTIME',
 ]);
 
 /** La línea para quien podría aprobar pero no le toca: «La aprueba Fulano de Tal.» */

@@ -19,6 +19,8 @@ import { misSolicitudes } from '@nucleo/utils/misDocumentos';
 import { TIPOS_PARA_UNO_MISMO } from '@nucleo/utils/solicitudPersonal';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 
+import MisVacaciones from './MisVacaciones';
+
 const ModalNuevaPersonal = lazy(() => import('../solicitudes/ModalNuevaPersonal'));
 
 /**
@@ -116,6 +118,8 @@ export default function MisSolicitudes() {
                     onClick: () => setNueva(true),
                 }]} />
             </div>
+
+            <MisVacaciones miId={miId} solicitudes={requests} onPedido={recargar} />
 
             {primeraCarga ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">

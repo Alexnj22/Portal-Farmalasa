@@ -80,8 +80,8 @@ export const PLAN_VACACIONES = {
   lecturas: { fetchVacationHeaders: 'vacationHeadersError', fetchVacationPlans: 'vacationError', fetchVacationChangeRequests: 'vacationChangesError' },
   estado: { vacationPlans: [], isLoadingVacationPlans: false, vacationHeaders: [], isGeneratingPlan: false, vacationChangeRequests: [] },
   acciones: [
-    'fetchVacationHeaders', 'updateHeaderStatus', 'preApprovePlan', 'generateAIPlan',
-    'fetchVacationChangeRequests', 'processChangeRequest', 'fetchVacationPlans', 'createVacationPlan',
+    'fetchVacationHeaders', 'avanzarPlan', 'generateAIPlan',
+    'fetchVacationChangeRequests', 'fetchVacationPlans', 'createVacationPlan',
     'updateVacationPlan', 'updateVacationPlanStatus', 'deleteVacationPlan',
   ],
 };

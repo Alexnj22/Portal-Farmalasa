@@ -205,7 +205,7 @@ export const AREAS = [
             'src/utils/estadoDePersona.js', 'src/utils/mandoDeSala.js', 'src/utils/directorioCsv.js',
             'src/data/estadosDePersonas.js',
             'src/components/common/AvatarConEstado.jsx',
-            'src/views/employee/EmployeeProfileView.jsx', 'src/views/employee/EmployeeDocumentsView.jsx', 'src/views/employee/MisSolicitudes.jsx',
+            'src/views/employee/EmployeeProfileView.jsx', 'src/views/employee/EmployeeDocumentsView.jsx', 'src/views/employee/MisSolicitudes.jsx', 'src/views/employee/MisVacaciones.jsx',
             'src/components/practicantes/',
             'src/data/employees.js', 'src/data/employeeSelfService.js', 'src/data/practicantes.js',
             // El régimen disciplinario del RIT Art. 83: la escalera, la

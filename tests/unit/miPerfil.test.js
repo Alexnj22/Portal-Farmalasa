@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ausenciaDelDia, cumpleEn, cumpleMesDia, esCumpleHoy, filtrarHistorial, historialDePerfil, proximasVacaciones, semanaDelPerfil, tieneHorarioPublicado, tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
+import { ausenciaDelDia, cumpleEn, cumpleMesDia, esCumpleHoy, estadoDePlan, filtrarHistorial, historialDePerfil, proximasVacaciones, semanaDelPerfil, tieneHorarioPublicado, tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
 
 describe('miPerfil', () => {
     it('tiempo en la empresa por mes calendario', () => {
@@ -44,6 +44,10 @@ describe('miPerfil', () => {
     it('ausencia, vacaciones y cumpleaños', () => {
         expect(ausenciaDelDia([{ type: 'VACATION', date: '2026-10-01', metadata: { endDate: '2026-10-05' } }], '2026-10-03')).toBeTruthy();
         expect(proximasVacaciones([{ end_date: '2026-09-01', status: 'PLANNED' }, { end_date: '2026-12-01', status: 'CONFIRMED' }], '2026-10-02').end_date).toBe('2026-12-01');
+        const lejos = { start_date: '2027-05-01', end_date: '2027-05-15', status: 'PRE_APPROVED' };
+        const cerca = { start_date: '2026-11-01', end_date: '2026-11-15', status: 'CONFIRMED' };
+        expect(proximasVacaciones([lejos, cerca], '2026-10-02')).toBe(cerca);
+        expect(estadoDePlan('PRE_APPROVED').label).toBe('Por confirmar');
         expect(cumpleEn('1990-10-02', '2026-10-02')).toBe('¡Hoy! 🎉');
         expect(cumpleEn('1990-10-03', '2026-10-02')).toBe('Mañana');
         expect(cumpleEn('1990-10-20', '2026-10-02')).toBe('en 18 días');

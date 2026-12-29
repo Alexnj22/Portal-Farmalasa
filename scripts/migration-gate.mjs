@@ -565,7 +565,7 @@ console.log(`  ${LEGACY}/: ${(sqls(LEGACY) ?? []).length} archivo(s) de historia
 
 // Aplicadas cuyo archivo falta subir. Declararlas no las perdona: el cruce falla igual.
 const ARCHIVO_PENDIENTE = Object.fromEntries(
-  ['20261228154939', '20261228161958', '20261228162044', '20261228162652'].map(v => [v, 'archivo pendiente']));
+  ['20261228154939', '20261228161958', '20261228162044', '20261228162652', '20261229150727'].map(v => [v, 'archivo pendiente']));
 
 // ── 6. Cruce contra el registro de prod (--remote) ──────────────────────────────
 let cruceHecho = false;

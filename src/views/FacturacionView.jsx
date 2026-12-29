@@ -59,6 +59,7 @@ import {
     GRACIA_SELLO_DIAS, numerosFaltantes,
 } from '@nucleo/utils/colasDeFacturacion';
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
+import { SALAS_VENTA } from '@nucleo/constants/erp';
 function avisarFalloAlSolventar(error, contexto) {
     console.error(`${contexto}: insert resolution failed:`, error.message);
     useToastStore.getState().showToast(
@@ -68,7 +69,6 @@ function avisarFalloAlSolventar(error, contexto) {
     );
 }
 
-const SALES_BRANCH_IDS = [4, 25, 27, 28, 29, 2];
 const fmt = (n) => formatMoney(n || 0);
 
 // `facturacion_ver_montos` (canon 2026-08-03). El módulo sirve para perseguir
@@ -2093,7 +2093,7 @@ function TabNoEfectivo({ branches, filterBranch, searchTerm, currentUser, canEdi
 
     const branchFilterOpts = useMemo(() => [
         { value: '', label: 'Todas las sucursales' },
-        ...branches.filter(b => SALES_BRANCH_IDS.includes(b.id)).map(b => ({ value: String(b.id), label: b.name })),
+        ...branches.filter(b => SALAS_VENTA.includes(b.id)).map(b => ({ value: String(b.id), label: b.name })),
     ], [branches]);
 
     const tipoFilterOpts = useMemo(() => [
@@ -2769,7 +2769,7 @@ export default function FacturacionView() {
     const [obsConteos, setObsConteos] = useState([]);
     const [rawSearch, setRawSearch, debouncedSearch] = useBusqueda();
     const salesBranches = useMemo(
-        () => branches.filter(b => SALES_BRANCH_IDS.includes(b.id)),
+        () => branches.filter(b => SALAS_VENTA.includes(b.id)),
         [branches]
     );
 

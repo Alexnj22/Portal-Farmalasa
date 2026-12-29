@@ -114,8 +114,7 @@ export default function MetasView() {
         const idsVenta = new Set(SALAS_VENTA);
         return (branches || [])
             .filter((b) => idsVenta.has(b.id))
-            .map((b) => ({ value: String(b.id), label: b.name }))
-            .sort((a, b) => a.label.localeCompare(b.label));
+            .map((b) => ({ value: String(b.id), label: b.name }));
     }, [branches]);
 
     const abrirModal = useCallback((ym, branchId) => setModal({ ym, branchId }), []);

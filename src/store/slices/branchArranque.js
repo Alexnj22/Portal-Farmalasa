@@ -3,14 +3,17 @@
 import { supabase } from '../../supabaseClient';
 import { safeJsonParse, CACHE_KEYS } from '../utils';
 import * as almacen from '@plataforma/almacen';
+import { ordenarSucursales } from '../../constants/erp';
 
-export const persistBranches = (branches) => {
+// Siempre en el orden del negocio: de aquí sale casi toda lista de sucursales.
+export const persistBranches = (filas) => {
+    const branches = ordenarSucursales(filas);
     almacen.guardar(CACHE_KEYS.BRANCHES, JSON.stringify(branches));
     return branches;
 };
 
 export const createBranchArranque = (set) => ({
-    branches: safeJsonParse(almacen.leer(CACHE_KEYS.BRANCHES), []) || [],
+    branches: ordenarSucursales(safeJsonParse(almacen.leer(CACHE_KEYS.BRANCHES), [])),
     
     // 🔴 NUEVO: ESTADO GLOBAL PARA EL HISTORIAL (Vital para que no requiera F5)
     branchHistory: {}, 

@@ -21,6 +21,75 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.11 — Inventario inicial: detalles de la página y de la app
+
+- En la app, la sucursal, cerrar y aprobar van arriba en «Revisar», y al abrir otro el título lo dice.
+- En la computadora, los botones van a la derecha, «Aprobado» sale una sola vez y el teclado sigue donde estaba.
+- Si no quedan sucursales para elegir, lo dice.
+- «Mis solicitudes»: la última que pediste sale arriba. En Solicitudes, lo pendiente va siempre antes que lo cerrado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1672.10 — Ningún error en inglés cuando falla el internet
+
+- Sin internet, la app y el portal lo dicen en palabras simples. En la app podía salir un texto técnico, parte en inglés.
+- Al pedir un permiso o una incapacidad sin internet: «Sin internet. Lo que escribiste sigue aquí; inténtalo de nuevo.»
+- Un texto técnico o en inglés ya no llega a los avisos de la app ni a seis formularios del portal: sale una frase amable y a Soporte le llega el original.
+- Un guardado que se corta con la app en segundo plano queda anotado una sola vez.
+
+Gemelo: bitacoras — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Gemelo: pedidos — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Gemelo: productos — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Gemelo: traslados — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1672.9 — App: el teclado ya no tapa el motivo de una solicitud
+
+- Android: al escribir el motivo de una solicitud, la pantalla baja sola y se ven el campo y «Enviar solicitud». El arreglo de la 2.1672.3 no alcanzaba.
+
+Gemelo: requests — el teclado sólo tapa en el teléfono
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1672.8 — Las sucursales salen siempre en el mismo orden, con Bodega al final
+
+- La Popular, Salud 1, 2, 3…, cualquier otra, Bodega y Administración: el mismo orden en selectores, filtros, columnas, tarjetas y archivos, en el portal y en la app. Se decide en un solo sitio (`ordenarSucursales`, en `src/constants/erp.js`) y una prueba falla si alguien escribe otra lista a mano. No cambian el reparto de Pedidos, el recálculo de Mín/Máx ni las listas ordenadas por resultado. La base usa la misma regla (`orden_de_sucursal`), también en la lista de Inventario, donde Bodega salía primero.
+- Al escanear el QR de una factura de compra, el portal y la app aceptan también las que el proveedor emitió con el DUI de la empresa.
+
+Gemelo: bolsas — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: conteo_inventario — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: cortes_caja — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: cotizaciones — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: facturacion — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: inventario — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: inyecciones — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: libros_iva — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: overview — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: payroll — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: productos — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: time_audit — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: traslados — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: ventas — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1672.7 — Los avisos de fallas dejan de dar falsas alarmas
+
+- Las lecturas que se cortan porque la página se actualiza ya no se reportan como falla, y una lectura suelta que se recupera al reintentar tampoco. Vale para el portal y la app.
+- Un guardado que se corta sí queda anotado, también si lo corta la recarga de la página.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1672.6 — App: inventario inicial en Android, «Otro lote» no cierra la app
+
+- En Android, al guardar y seguir con otro lote la app ya no se cierra, y el cursor queda en «Lote».
+- En Android, el teclado sale solo al abrir la hoja.
+- «Ya guardaste» muestra sólo lo último, para que los campos no se vayan hacia abajo.
+
+Gemelo: inventario_inicial — es sólo de la app
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.5 — App: inventario inicial, el aviso de lote repetido dice lo que se va a sumar
 
 - Al contar otra vez el mismo lote, el aviso dice cuánto se va a sumar, y no lo da por guardado.

@@ -19,6 +19,7 @@ import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { ReglaDePreciosLaboratorio } from './EditorDePrecios';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 
 // Precios por laboratorio (2026-12-19). Decisiones del usuario:
 //  · el margen mínimo «solo avisa» (10 % por defecto, se cambia con motivo);
@@ -62,7 +63,7 @@ function MargenMinimo() {
         setGuardando(true);
         const r = await guardarMargenMinimo(n, motivo.trim() || null);
         setGuardando(false);
-        if (!r.ok) { setError(r.error); return; }
+        if (!r.ok) { setError(textoLegible(r.error)); return; }
         useStaff.getState().appendAuditLog('PRECIOS_MARGEN_MINIMO', '1', { antes: margen?.margen_minimo, despues: n, motivo });
         setEditando(false); setMotivo(''); leer();
     };
@@ -270,7 +271,7 @@ function Excepcion({ fila: x, reglaDelLab, onHecho }) {
         setTrabajando(true); setError(null);
         const r = await confirmarExcepcion(x.id, motivo.trim());
         setTrabajando(false);
-        if (!r.ok) { setError(r.error); return; }
+        if (!r.ok) { setError(textoLegible(r.error)); return; }
         useStaff.getState().appendAuditLog('PRECIOS_EXCEPCION_CONFIRMAR', String(x.product_id), { nombre, motivo: motivo.trim() });
         onHecho();
     };

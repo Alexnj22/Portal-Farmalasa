@@ -559,8 +559,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
 
     // Las salas a las que se puede enviar al cargar: las seis farmacias.
     const branches = useStaff(st => st.branches);
-    const salasReparto = useMemo(() => (branches ?? []).filter(b => b.type === 'FARMACIA')
-        .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })), [branches]);
+    const salasReparto = useMemo(() => (branches ?? []).filter(b => b.type === 'FARMACIA'), [branches]);
 
     const avisoServicios = uso === 'venta' ? avisoDeServicios(p?.renglones, ajustes) : '';
     const ajustar = (i, campo, valor) => {

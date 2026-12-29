@@ -231,6 +231,18 @@ describe('useMarcasEnVivo', () => {
         h.unmount();
     });
 
+    it('una falla suelta que se recupera al reintentar no se avisa', async () => {
+        const h = renderHook(() => useMarcasEnVivo());
+        await pasar(0);
+        error = new Error('sin red');
+        await pasar(30_000);
+        error = null;
+        await pasar(10 * min);
+        expect(h.result.current.sinLeer).toBe(false);
+        expect(mensajeAmigable).not.toHaveBeenCalled();
+        h.unmount();
+    });
+
     it('si falla lo dice, espera cada vez más y avisa a Soporte una vez', async () => {
         const h = renderHook(() => useMarcasEnVivo());
         await pasar(0);

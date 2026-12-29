@@ -21,6 +21,7 @@ import { cifraDeLaFranja } from '@nucleo/utils/cortesDiagnostico';
 
 import TituloDeSeccion from '../common/TituloDeSeccion';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { ordenDeSala } from '@nucleo/constants/erp';
 
 // Se carga al pedirla: nadie corrige en cada vistazo al corte.
 const PedirCorreccion = lazy(() => import('../creditos/PedirCorreccionDeAbono'));
@@ -317,7 +318,7 @@ export default function MovimientosDeCaja({
                             filas, neto, cuantos: lista.length,
                         };
                     })
-                    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+                    .sort((a, b) => ordenDeSala(a.branchId) - ordenDeSala(b.branchId));
                 return { fecha, grupos };
             });
     }, [pagina, cortesPorGrupo, salas]);

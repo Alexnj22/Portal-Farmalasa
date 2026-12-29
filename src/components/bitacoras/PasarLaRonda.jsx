@@ -13,6 +13,7 @@ import { ListaDePuntos } from './PuntosDeLimpieza';
 import { fueraDeRango, registrarRonda, rotularRango } from '@nucleo/data/bitacoras';
 import { agruparRondaPorMomento, armarEnvioDeRonda, lecturasSinAccion, marcarTurnoDeLimpieza, mueblesQueFaltan } from '@nucleo/utils/rondaDeBitacora';
 import { rango12 } from '@nucleo/utils/hora';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Pasar la ronda — la vuelta entera en una pantalla.
@@ -251,7 +252,7 @@ export default function PasarLaRonda({ fecha, bloques, onCerrar }) {
         const res = await registrarRonda(items);
         setGuardando(false);
 
-        if (res.error) { setError(res.error); return; }
+        if (res.error) { setError(textoLegible(res.error)); return; }
         if (res.guardados > 0) setHuboCambio(true);
 
         const fallidas = new Map((res.fallidos || []).map(f => [f.clave, f.error]));

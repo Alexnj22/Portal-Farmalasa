@@ -78,6 +78,7 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { fechaTexto, hoySV, sumarDias } from '@nucleo/utils/fecha';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
+import { ordenDeSala } from '@nucleo/constants/erp';
 // ── Bolsas de efectivo salió de acá el 2026-08-24 ───────────────────────────
 //
 // Fue una pestaña de esta vista desde que existe, con un argumento bueno: es lo
@@ -673,7 +674,7 @@ const CortesView = () => {
                     lista,
                     conDiferencia: lista.filter((c) => c.tipo === 'C' && severidad(c.tramo) !== 'ok').length,
                 }))
-                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+                .sort((a, b) => ordenDeSala(a.branchId) - ordenDeSala(b.branchId));
             return {
                 fecha,
                 grupos,

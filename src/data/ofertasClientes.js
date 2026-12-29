@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
+import { ordenarSucursales } from '../constants/erp';
 
 /**
  * Ofertas para clientes y pre-registros de la app de clientes — migración
@@ -31,7 +32,7 @@ const CAMPOS = ['titulo', 'descripcion', 'etiqueta', 'condiciones', 'imagen_path
     'nivel_minimo'];
 
 export async function fetchSalas() {
-    return sinError(await supabase.from('branches').select('id, name').eq('type', 'FARMACIA').order('name'));
+    return ordenarSucursales(sinError(await supabase.from('branches').select('id, name').eq('type', 'FARMACIA')));
 }
 
 export async function fetchOfertas() {

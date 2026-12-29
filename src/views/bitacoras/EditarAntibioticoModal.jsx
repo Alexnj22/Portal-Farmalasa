@@ -11,6 +11,7 @@ import Notice from '../../components/common/Notice';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { buscarProductos } from '@nucleo/data/busquedaProductos';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 import {
     GRUPOS_AWARE, VIAS_ANTIBIOTICO, agregarMoleculaAntibiotico, antibioticoAutomatico, asignarAntibiotico,
     fetchMoleculasAware,
@@ -84,7 +85,7 @@ export default function EditarAntibioticoModal({ producto: inicial = null, onClo
         setError(null);
         const r = await agregarMoleculaAntibiotico(nueva);
         setGuardando(false);
-        if (r.error) { setError(r.error); return; }
+        if (r.error) { setError(textoLegible(r.error)); return; }
         setExtra((x) => [...x, { molecula: r.molecula, grupo: nueva.grupo || null }]);
         setMolecula(r.molecula);
         setNueva(null);

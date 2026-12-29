@@ -50,6 +50,7 @@ import { aHora, aMinutos } from '@nucleo/utils/turnoDelDia';
 
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import PorDecidirPanel from '../components/asistencia/PorDecidirPanel';
+import { ordenDeSala } from '@nucleo/constants/erp';
 // ── Constants ─────────────────────────────────────────────────────────────────
 const EMPTY_ARRAY = [];
 const PUNCH_TYPE_LABELS = ROTULO_MARCA;   // núcleo (`auditoriaDeTiempos`)
@@ -88,20 +89,6 @@ function getRoleOrder(role) {
 // Las horas y los bordes de la quincena viven en `utils/quincena.js`, con
 // sus tres hermanas de `data/attendanceAudit.js`: es matemática pura y adentro
 // de esta vista de 1.497 líneas no se podía probar.
-
-// ── Branch sort ───────────────────────────────────────────────────────────────
-function getBranchSortKey(name, id) {
-  if (!id || id === 'sin-sucursal') return 'zz_sin';
-  const n = (name || '').toLowerCase().trim();
-  if (n.includes('popular'))  return '00_popular';
-  if (n.includes('salud')) {
-    const num = (n.match(/\d+/) || ['0'])[0].padStart(3, '0');
-    return `10_salud_${num}`;
-  }
-  if (n.includes('bodega'))   return '80_bodega';
-  if (n.includes('admin'))    return '90_admin';
-  return `50_${n}`;
-}
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 function buildMockData() {
@@ -1102,7 +1089,7 @@ const AttendanceAuditView = () => {
   const sortedBranchOptions = useMemo(() => {
     const opts = branches.map(b => ({ value: String(b.id), label: b.name }));
     opts.sort((a, b) =>
-      getBranchSortKey(a.label, a.value).localeCompare(getBranchSortKey(b.label, b.value))
+      ordenDeSala(a.label) - ordenDeSala(b.label)
     );
     return [{ value: '', label: 'Todas' }, ...opts];
   }, [branches]);
@@ -1337,8 +1324,7 @@ const AttendanceAuditView = () => {
               {/* Por sucursal. Sin las horas no se muestra: a todos les saldrían faltas que no son. */}
               {!sinCuentas && Array.from(employeesByBranch.entries())
                 .sort(([aId], [bId]) =>
-                  getBranchSortKey(branchNameById.get(aId) || '', aId)
-                    .localeCompare(getBranchSortKey(branchNameById.get(bId) || '', bId))
+                  ordenDeSala(branchNameById.get(aId)) - ordenDeSala(branchNameById.get(bId))
                 )
                 .map(([branchId, branchEmployees]) => {
                   const bName = branchNameById.get(branchId) || `Sucursal ${branchId}`;

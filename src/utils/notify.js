@@ -4,6 +4,7 @@
 // la suscripción pertenece al EQUIPO y no a la cuenta, y qué se reintenta.
 import { supabase } from '../supabaseClient';
 import { useToastStore } from '../store/toastStore';
+import { esErrorDeConexion } from './errorDeRed';
 
 // ============================================================================
 // 🔔 Canal de notificaciones — wrappers de los RPC SECURITY DEFINER.
@@ -56,7 +57,7 @@ const esTransitoria = (error) => {
     if (!error) return false;
     const texto  = String(error.message || error.name || '');
     const codigo = String(error.code || '');
-    return /Failed to fetch|NetworkError|Load failed|ECONNRESET|timeout/i.test(texto)
+    return esErrorDeConexion(error) || /timeout/i.test(texto)
         || /^5\d\d$/.test(codigo)
         || codigo === '57014';   // statement timeout de Postgres
 };

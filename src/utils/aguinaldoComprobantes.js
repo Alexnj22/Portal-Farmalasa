@@ -14,6 +14,7 @@
  */
 import { formatMoney } from './formatNumber';
 import { fechaTexto } from './fecha';
+import { ordenDeSala } from '../constants/erp';
 
 const fecha = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 export const esPdf = (url) => /\.pdf(\?|$)/i.test(String(url || ''));
@@ -37,7 +38,7 @@ export function seccionesDeComprobantes(filas, sucursal) {
     const nombre = (x) => String(x.nombre_completo ?? x.nombre ?? '');
     return [...porId.values()]
         .map((s) => ({ ...s, conBoleta: s.conBoleta.sort((a, b) => nombre(a).localeCompare(nombre(b))), sinBoleta: s.sinBoleta.sort((a, b) => nombre(a).localeCompare(nombre(b))) }))
-        .sort((a, b) => a.nombre.localeCompare(b.nombre));
+        .sort((a, b) => ordenDeSala(a.nombre) - ordenDeSala(b.nombre));
 }
 
 /** Cuántos archivos hay que bajar (para el avance). */

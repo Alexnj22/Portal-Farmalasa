@@ -34,6 +34,7 @@ import { dialogoDiferido } from '@nucleo/utils/dialogoDiferido';
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { ordenDeSala } from '@nucleo/constants/erp';
 // El motivo del rechazo se baja al rechazar, no al entrar (2026-10-24).
 const PromptModal = dialogoDiferido(() => import('../components/common/PromptModal'));
 
@@ -232,7 +233,7 @@ const GanttChart = ({ plans, year }) => {
         const sorted = Array.from(map.values()).sort((a, b) => {
             const branchA = a.branch?.name || '';
             const branchB = b.branch?.name || '';
-            if (branchA !== branchB) return branchA.localeCompare(branchB);
+            if (branchA !== branchB) return ordenDeSala(branchA) - ordenDeSala(branchB);
             const roleA = a.emp?.role || a.emp?.position || '';
             const roleB = b.emp?.role || b.emp?.position || '';
             if (roleA !== roleB) return roleA.localeCompare(roleB);
@@ -495,7 +496,7 @@ const VacationPlanView = () => {
                 const empB = employees.find(e => String(e.id) === b.value);
                 const brA = uniqueBranches.find(b => String(b.id) === String(empA?.branch_id || empA?.branchId))?.name || '';
                 const brB = uniqueBranches.find(b => String(b.id) === String(empB?.branch_id || empB?.branchId))?.name || '';
-                if (brA !== brB) return brA.localeCompare(brB);
+                if (brA !== brB) return ordenDeSala(brA) - ordenDeSala(brB);
                 return a.label.localeCompare(b.label);
             });
         const notEligible = employeeOptions

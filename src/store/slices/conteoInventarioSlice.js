@@ -7,6 +7,7 @@ import { esLoteGenerico, planDeLotesReales, reglaDeLoteYVence, textoDeDiferencia
 import { guardarConSumaPendiente } from '../../utils/conteoEnVivo';
 import { signPhotosDeep } from '../../utils/storageFiles';
 import { formatMoney } from '../../utils/formatNumber';
+import { ordenarSucursales } from '../../constants/erp';
 
 // Las RPCs del módulo levantan códigos, no frases. Sin esta traducción el
 // usuario veía el identificador crudo de Postgres en el toast.
@@ -750,7 +751,7 @@ export const createConteoInventarioSlice = (set, get) => ({
     fetchReguladosSinLote: async ({ branchId = null, conteoId = null } = {}) => {
         const { data, error } = await supabase.rpc('get_regulados_sin_lote', { p_branch_id: branchId, p_conteo_id: conteoId });
         if (error) throw traducirError(error);
-        return data;
+        return data?.sucursales ? { ...data, sucursales: ordenarSucursales(data.sucursales, (s) => s.branch_id) } : data;
     },
 
     // `revisado`: la persona confirmó que miró los movimientos del producto.

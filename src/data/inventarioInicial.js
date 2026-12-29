@@ -5,6 +5,7 @@ import { buscarProductos } from './busquedaProductos';
 import { fetchProductPresentacionesForConteo } from './conteoInventario';
 import { esErrorDeRed } from './distribucionSinSenal';
 import { presentacionesParaContar, productosPorCompletar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
+import { ordenarSucursales } from '../constants/erp';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El inventario inicial de una sucursal (2026-12-15). Se cuenta en el portal,
@@ -81,7 +82,7 @@ export async function abrirInventarioInicial(nombre, sucursalId = null) {
  */
 export async function sucursalesDeInventarioInicial(inventarioId = null) {
     const { data, error } = await supabase.rpc('inventario_inicial_sucursales', { p_id: inventarioId });
-    return { sucursales: /** @type {any} */ (data) ?? [], error: fallo(error) };
+    return { sucursales: ordenarSucursales(/** @type {any} */ (data)), error: fallo(error) };
 }
 
 /** Ponerle (o cambiarle) la sucursal, abierto o cerrado. `{ error }`. */

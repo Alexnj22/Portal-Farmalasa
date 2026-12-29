@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
+import { ordenarSucursales } from '../constants/erp';
 
 /* La bitácora de la custodia la anotan estas funciones (D3 del núcleo
  * portable), así la hereda cualquier cliente que haga el recorrido.
@@ -42,7 +43,8 @@ export async function fetchRetiroAbierto() {
         console.error('retiros: retiro_abierto failed:', error.message);
         return { retiro: { retiro_id: null, bultos: [] }, error };
     }
-    return { retiro: data ?? { retiro_id: null, bultos: [] }, error: null };
+    const r = /** @type {any} */ (data);
+    return { retiro: r ? { ...r, sin_firma: ordenarSucursales(r.sin_firma, (s) => s.sala) } : { retiro_id: null, bultos: [] }, error: null };
 }
 
 /**

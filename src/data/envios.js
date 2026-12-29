@@ -2,6 +2,7 @@ import { supabase } from '../supabaseClient';
 import { subirEvidencia as subirEvidenciaEn } from './evidencia';
 import { anotar } from './audit';
 import { rangoDeSemana } from '../utils/semana';
+import { esErrorDeConexion } from '../utils/errorDeRed';
 
 // Enviar producto a otra sala: el traslado al REVÉS.
 //
@@ -233,12 +234,12 @@ export function crearEnvio(payload) {
  * que hay que decir no es el error: es que el envío quedó armado y cómo
  * retomarlo, porque el producto NO salió de la sala.
  */
-const ES_DE_TRANSPORTE = /Edge Function|Failed to (send|fetch)|NetworkError|Load failed|fetch failed/i;
+const DE_LA_FUNCION = /Edge Function|Failed to send/i;
 
 function traducir(msg) {
     const texto = String(msg ?? '').trim();
     if (!texto) return 'No se pudo completar.';
-    if (!ES_DE_TRANSPORTE.test(texto)) return texto;
+    if (!DE_LA_FUNCION.test(texto) && !esErrorDeConexion(texto)) return texto;
     return 'No se pudo completar: se cortó la comunicación. Lo que no salió queda '
          + 'guardado en el envío y se puede volver a intentar.';
 }

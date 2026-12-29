@@ -192,7 +192,7 @@ export default function Metas() {
   }, []));
 
   const salaNombre = useCallback((id) => (sucursales || []).find((b) => String(b.id) === String(id))?.name ?? `Sucursal ${id}`, [sucursales]);
-  const opcionesSala = useMemo(() => SALAS_VENTA.map((id) => ({ id: String(id), label: salaNombre(id) })).sort((a, b) => a.label.localeCompare(b.label)), [salaNombre]);
+  const opcionesSala = useMemo(() => SALAS_VENTA.map((id) => ({ id: String(id), label: salaNombre(id) })), [salaNombre]);
   const salasVisibles = useMemo(() => (todas ? null : new Set([String(user?.branchId)])), [todas, user?.branchId]);
 
   const grupoSala = { id: 'sala', titulo: 'Sucursal', opciones: [{ id: 'todas', label: 'Todas' }, ...opcionesSala], activa: sala, porDefecto: 'todas', onCambiar: setSala };

@@ -34,6 +34,7 @@ import AjustesDePlanilla from '../components/nomina/AjustesDePlanilla';
 import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, filasDeLaQuincena, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
 import { PRINT_CSS, buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
+import { ordenDeSala } from '@nucleo/constants/erp';
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const fmt    = (n) => formatMoney(n || 0);
 const round2 = (n) => parseFloat((n || 0).toFixed(2));
@@ -114,9 +115,7 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
         }
         return [...map.values()]
             .sort((a, b) => {
-                if (!a.branch) return 1;
-                if (!b.branch) return -1;
-                return a.branch.name.localeCompare(b.branch.name);
+                return ordenDeSala(a.branch) - ordenDeSala(b.branch);
             })
             .map(g => ({ ...g, entries: [...g.entries].sort((a, b) => roleOrder(a.employee) - roleOrder(b.employee)) }));
     }, [entries, branches]);

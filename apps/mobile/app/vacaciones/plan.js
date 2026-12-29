@@ -32,6 +32,7 @@ import Hora from '../../componentes/personas/Hora';
 import Avatar from '../../componentes/Avatar';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo } from '../../componentes/Progreso';
+import { ordenDeSala } from '@nucleo/constants/erp';
 
 const TONO = { ok: MARCA.verde, cuidado: MARCA.ambar, adelanto: MARCA.violetaClaro, no: MARCA.rojo };
 const larga = (f) => (f ? fechaTexto(f, { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -77,7 +78,7 @@ export default function PlanDeVacaciones() {
         : !e.hire_date ? 'Sin fecha de ingreso' : !el?.isEligible ? `${el.monthsWorked} meses · falta${12 - el.monthsWorked === 1 ? '' : 'n'} ${12 - el.monthsWorked}` : null;
       return { e, motivo, sala: nombreSala(e.branch_id ?? e.branchId) };
     })
-    .sort((a, b) => (a.motivo ? 1 : 0) - (b.motivo ? 1 : 0) || a.sala.localeCompare(b.sala) || String(a.e.name).localeCompare(String(b.e.name))),
+    .sort((a, b) => (a.motivo ? 1 : 0) - (b.motivo ? 1 : 0) || ordenDeSala(a.sala) - ordenDeSala(b.sala) || String(a.e.name).localeCompare(String(b.e.name))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [empleados, conPlan, anio, hoy, sucursales, salaFija]);
   const persona = useMemo(() => (empleados || []).find((e) => String(e.id) === String(f.empId)), [empleados, f.empId]);

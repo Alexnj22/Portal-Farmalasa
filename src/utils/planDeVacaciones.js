@@ -7,6 +7,7 @@
 import { smartFilter } from './searchUtils';
 import { diasEntre } from './fecha';
 import { motivoSinPrestacion } from './contrato';
+import { ordenDeSala } from '../constants/erp';
 
 /**
  * Los días de vacación de un período. Un extremo con HORA no es un día de
@@ -41,7 +42,7 @@ export function diasUsadosPorPersona(planes, anio) {
 /** Los planes por estado y búsqueda, ordenados por sala, cargo y fecha de inicio. */
 export function planesVisibles(planes, { estado = 'ALL', busqueda = '' } = {}) {
     const porEstado = (planes || []).filter((p) => estado === 'ALL' || p.status === estado);
-    const orden = (a, b) => (a.branch?.name || '').localeCompare(b.branch?.name || '')
+    const orden = (a, b) => ordenDeSala(a.branch) - ordenDeSala(b.branch)
         || (a.employee?.role || a.employee?.position || '').localeCompare(b.employee?.role || b.employee?.position || '')
         || String(a.start_date).localeCompare(String(b.start_date));
     if (!String(busqueda).trim()) return { planes: porEstado.slice().sort(orden), aproximado: false };

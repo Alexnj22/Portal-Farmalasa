@@ -3,6 +3,7 @@ import { diasHasta, hoySV } from './fecha';
 import { mensajeAmigable } from './errorMessages';
 import { tokenMatch } from './searchUtils';
 import { normalizarCargo as normalizarNombre } from './roles';
+import { ordenarSucursales } from '../constants/erp';
 
 /**
  * Promociones — lo que comparten las pestañas.
@@ -449,9 +450,8 @@ export function vendedoresPorSala(vendedores = []) {
         g.unidades += Number(v.unidades) || 0;
         g.bono += v.sin_dueno ? 0 : Number(v.bono) || 0;
     }
-    return [...mapa.values()]
-        .map((g) => ({ ...g, gente: g.gente.sort((a, b) => (b.unidades || 0) - (a.unidades || 0)) }))
-        .sort((a, b) => a.sala.localeCompare(b.sala, 'es', { numeric: true }));
+    return ordenarSucursales(mapa.values(), (g) => g.sala)
+        .map((g) => ({ ...g, gente: g.gente.sort((a, b) => (b.unidades || 0) - (a.unidades || 0)) }));
 }
 
 /** El tono del avance contra el lote: completo, cerca (≥80%) o en curso. */

@@ -38,6 +38,7 @@ import { hora12, fechaHora12 } from '@nucleo/utils/hora';
 import { diasEntre, fechaTexto, hoySV } from '@nucleo/utils/fecha';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { ordenDeSala } from '@nucleo/constants/erp';
 /* El detalle se baja al ABRIR una bolsa, no al entrar a la pestaña: arrastra el
  * motor de impresion y el visor de archivos firmados, y la lista se ve entera
  * sin tocar nada. Mismo criterio que `CorteDetalleModal` en la baldosa del
@@ -1449,14 +1450,13 @@ export default function CircuitoDeBolsas({
     // Ordenadas sólo por fecha, las bolsas de las seis salas quedaban intercaladas
     // —una de Salud 1, una de Salud 4, otra de Salud 1— y quien mira una etapa
     // mira una sala: entregar, recibir y contar se hacen por sala, no por día.
-    // Se ordena por el NOMBRE de la sala y no por su id: el id no es el orden que
-    // ve nadie.
+    // En el orden del negocio (`ordenDeSala`), no por id ni por nombre.
     const porEstado = useCallback(
         (e) => enPantalla.filter((b) => b.estado === e)
-            .sort((a, b) => String(nombreSala[a.branch_id] || '').localeCompare(String(nombreSala[b.branch_id] || ''), 'es')
+            .sort((a, b) => ordenDeSala(a.branch_id) - ordenDeSala(b.branch_id)
                 || String(a.fecha).localeCompare(String(b.fecha))
                 || String(a.hora).localeCompare(String(b.hora))),
-        [enPantalla, nombreSala],
+        [enPantalla],
     );
 
     const enSala     = useMemo(() => porEstado('ABIERTA'), [porEstado]);
@@ -1466,10 +1466,10 @@ export default function CircuitoDeBolsas({
     // DENTRO de cada una: es un archivo, y de un archivo se mira el final.
     // (`.reverse()` sobre la lista entera invertía también el orden de las salas.)
     const contadas   = useMemo(() => porEstado('CONTADA')
-        .sort((a, b) => String(nombreSala[a.branch_id] || '').localeCompare(String(nombreSala[b.branch_id] || ''), 'es')
+        .sort((a, b) => ordenDeSala(a.branch_id) - ordenDeSala(b.branch_id)
             || String(b.fecha).localeCompare(String(a.fecha))
             || String(b.hora).localeCompare(String(a.hora))),
-        [porEstado, nombreSala]);
+        [porEstado]);
 
     /* Sale del servidor y NO de `contadas`, que viene recortada por el período:
      * una diferencia sin resolver de hace tres semanas desaparecía de la tarjeta

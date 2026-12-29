@@ -36,8 +36,7 @@ export default function WidgetPreventa() {
     const todas = getScope('preventa') === 'ALL';
     const miSala = user?.branchId ?? user?.branch_id ?? null;
     const branches = useStaff((s) => s.branches);
-    const salas = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA')
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { numeric: true })), [branches]);
+    const salas = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA'), [branches]);
     const [elegida, setElegida] = useState(null);
     // Quien ve todas arranca en la suya si es farmacia (una oficina no vende).
     const miFarmacia = salas.some((b) => Number(b.id) === Number(miSala)) ? Number(miSala) : null;

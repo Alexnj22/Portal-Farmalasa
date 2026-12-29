@@ -57,7 +57,7 @@ export default function MetaNueva() {
   }, [ymActual]);
   const salas = useMemo(() => SALAS_VENTA.map((id) => ({
     value: String(id), label: (sucursales || []).find((b) => String(b.id) === String(id))?.name ?? `Sucursal ${id}`,
-  })).sort((a, b) => a.label.localeCompare(b.label)), [sucursales]);
+  })), [sucursales]);
 
   // El estado de cada meta existente, una vez: pocas filas.
   useEffect(() => {

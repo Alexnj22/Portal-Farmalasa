@@ -26,6 +26,8 @@
 // Una regla que solo vive en prosa se rompe; ésta vive en las tres.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { TEXTO_DE_RED, esErrorDeConexion } from './errorDeRed';
+
 // El texto lo pidió el usuario (2026-12-21), al ver en Cargar compra el error en
 // inglés de PostgREST durante el cuelgue de la base: «para un usuario normal
 // solo decir que algo falló».
@@ -80,6 +82,10 @@ const MARCAS_TECNICAS = [
     /\bnon-2xx\b|\bedge function\b/i,
     // Rastros de stack y rutas de archivo.
     /\bat [A-Za-z$_][\w$.]*\s*\(|\.(js|jsx|ts|tsx|mjs):\d+|\bstack\b|\bTypeError\b|\bReferenceError\b/,
+    // Lo que lanza el teléfono: el nombre de una excepción (`UnexpectedException`,
+    // `java.net.UnknownHostException`) o su archivo. La frase de iOS viene en
+    // español, así que buscar inglés no la atrapaba (2026-12-28).
+    /[a-z](Exception|Error)\b|\.(swift|kt|java|m|mm):\d+|\bfetch failed\b/,
     // URLs y hosts: nunca van en un mensaje al usuario.
     /https?:\/\/|\b[a-z0-9-]+\.(supabase\.co|com|net|org)\b/i,
 ];
@@ -87,6 +93,9 @@ const MARCAS_TECNICAS = [
 // Las usa `esTextoTecnico`, después de las marcas.
 const CODIGO_SOLO = /^(?=.{4,}$)[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
 const MARCA_ESPANOL = /[áéíóúüñ¿¡]|\b(no|el|la|los|las|de|del|sin|falta|faltan|ya|hay|al|en|se|que|un|una|por|para|con|es)\b/i;
+// Con dos de éstas es inglés aunque lleve un «no» o un «con» que también son
+// español («There is no route…»). Sin preposiciones: van en nombres de producto.
+const INGLES_SEGURO = /\b(the|is|was|were|not|could|cannot|failed|unable|there|must|been|please|occurred|expected)\b/gi;
 const PALABRA_INGLESA = /\b(the|not|is|could|failed|invalid|missing|returned|found|allowed|error|request|object|function|read|load)\b/i;
 
 /**
@@ -109,6 +118,7 @@ export function esTextoTecnico(texto) {
     // Inglés: ninguna marca del español y alguna palabra inglesa común.
     // Revisión lo midió contra 6298 mensajes del portal: 0 falsos positivos.
     if (!MARCA_ESPANOL.test(t) && PALABRA_INGLESA.test(t)) return true;
+    if ((t.match(INGLES_SEGURO) ?? []).length >= 2) return true;
     return false;
 }
 
@@ -327,7 +337,7 @@ const REGLAS = [
         'La consulta tardó demasiado. Intenta de nuevo en un momento.', ['57014']],
     [/signal timed out|timeout|timed out|aborted|ETIMEDOUT/i,
         'La operación tardó demasiado. Revisa tu conexión e intenta de nuevo.'],
-    [/failed to fetch|network|networkerror|ERR_INTERNET|offline|ECONNREFUSED|load failed/i,
+    [new RegExp(`${TEXTO_DE_RED.source}|network|offline`, 'i'),
         'No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.'],
     [/bad gateway|service unavailable|gateway timeout/i,
         'El servidor no está respondiendo. Intenta de nuevo en unos minutos.', ['502', '503', '504']],
@@ -455,6 +465,25 @@ export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {
  */
 export function mensajeSiHay(err, siNoHay = null) {
     return err == null || err === '' ? siNoHay : mensajeAmigable(err);
+}
+
+/**
+ * Para un formulario que se queda abierto con lo escrito: si lo que falló fue la
+ * conexión, dice que no se perdió nada. El resto, como `mensajeAmigable`.
+ */
+export function mensajeAlGuardar(err, fallback = MENSAJE_GENERICO) {
+    const frase = mensajeAmigable(err, fallback);
+    return esErrorDeConexion(err) ? 'Sin internet. Lo que escribiste sigue aquí; inténtalo de nuevo.' : frase;
+}
+
+/**
+ * La red de seguridad de una pieza que pinta un texto que le pasaron: una frase
+ * del portal sale igual; lo técnico o en inglés se cambia, y el original le
+ * llega a Soporte. El largo no se juzga: hay avisos propios de más de 240 letras.
+ */
+export function textoLegible(texto) {
+    if (typeof texto !== 'string' || !texto.trim() || !esTextoTecnico(texto.slice(0, 240))) return texto;
+    return mensajeAmigable(texto);
 }
 
 /**

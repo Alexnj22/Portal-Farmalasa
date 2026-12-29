@@ -1,3 +1,4 @@
+import { ordenarSucursales } from '@nucleo/constants/erp';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookOpen, AlertTriangle, FileText, Receipt, Percent, Download, Ban, ShoppingCart, SearchX, Archive, FileJson } from 'lucide-react';
@@ -709,7 +710,7 @@ export default function LibrosIvaView({ openModal }) {
             ...anulados.map(r => r.branch_id),
             ...compras.map(r => r.branch_id),
         ]);
-        return [...ids].sort((a, b) => a - b)
+        return ordenarSucursales(ids)
             .map(id => ({ value: String(id), label: nombreSucursal(id) }));
     }, [consumidor, contribuyente, anulados, compras, nombreSucursal]);
 

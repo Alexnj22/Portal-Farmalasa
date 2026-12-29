@@ -38,6 +38,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import { colorDeVariante } from '../componentes/colorDeVariante';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { MAYUSCULAS } from '../tema/mayusculas';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 
 const COLOR_OPCION = { A: MARCA.verde, get B() { return MARCA.azulClaro; }, C: MARCA.ambar, D: MARCA.rojo };
 
@@ -224,7 +225,7 @@ export default function Encuesta() {
   // Quien ve todas las salas puede recortar a una (como el portal); quien no,
   // ve sólo la suya.
   const [sala, setSala] = useState('');
-  const salasDeLaEncuesta = useMemo(() => [...new Set((datos?.respuestas || []).map((r) => r.sucursal).filter(Boolean))].sort(), [datos]);
+  const salasDeLaEncuesta = useMemo(() => ordenarSucursales(new Set((datos?.respuestas || []).map((r) => r.sucursal).filter(Boolean))), [datos]);
   const filas = useMemo(() => (datos?.respuestas || []).filter((r) => (todas ? (!sala || r.sucursal === sala) : r.sucursal === salaPropia)), [datos, todas, sala, salaPropia]);
   const inv = useMemo(() => indicesInvertidos(datos?.preguntas), [datos]);
   const global = datos ? puntajeGlobal(filas, datos.bloques, inv) : null;

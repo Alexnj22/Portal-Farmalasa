@@ -129,6 +129,14 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
   const aviso = avisoDeVence(f.vence.trim() ? venceDeCaja(f.vence) : null, hoy);
   const orden = [sinProducto ? 'descripcion' : null, 'lote', 'vence', ...(varias ? visibles.filter((p) => !listas[p.value]).map((p) => `c:${p.value}`) : ['cantidad']), pideVineta ? 'vineta' : null, puedeVerCostos && !sinProducto ? 'costo' : null, pideNuestro ? 'nuestro' : null].filter(Boolean);
   const primera = () => campos.current[orden[orden.indexOf('vence') + 1]]?.focus();
+  const alPrimero = () => campos.current[orden[0]]?.focus();
+  // Android no abre el teclado si el foco llega mientras la hoja se abre.
+  const hayCampos = pres != null && !(pres.length === 0 && !sinProducto);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !hayCampos) return undefined;
+    const t = setTimeout(() => campos.current[sinProducto ? 'descripcion' : 'lote']?.focus(), 350);
+    return () => clearTimeout(t);
+  }, [hayCampos, sinProducto]);
   const usarLote = (l) => {
     setF((x) => ({
       ...x, lote: String(l.lote).toUpperCase(), vence: l.vence ? venceEnCaja(l.vence) : x.vence,
@@ -243,7 +251,8 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     setF((x) => ({ ...x, lote: '', vence: '', cantidad: '', vineta: '', costo: '', nuestro: '', precioDe: '' }));
     onSigue?.({ enEspera });
     lista.current?.scrollTo({ y: 0, animated: true });
-    campos.current.lote?.focus();
+    // Con la hoja ya pintada de nuevo.
+    setTimeout(() => campos.current.lote?.focus(), Platform.OS === 'android' ? 150 : 0);
   };
 
   const textoCosto = `Su costo por ${porPres} $`;
@@ -261,10 +270,11 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
           keyboardVerticalOffset={Platform.OS === 'ios' ? arriba + 6 : 0}>
           {pres == null ? <Cargando /> : (
             <ScrollView ref={lista} contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+              <TopeDeFoco arriba alRecibir={alPrimero} />
               {producto?.foto_url ? <View style={{ alignItems: 'center' }}><FotoDeProducto uri={producto.foto_url} lado={96} /></View> : null}
               {enVivo.abierto ? <Aviso tono="cuidado" texto={enVivo.abierto} /> : null}
               {!recontar && enVivo.textos.length ? <Aviso tono="cuidado" texto={enVivo.textos.slice(0, 4).join('\n')} /> : null}
-              {contadas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{`Ya guardaste:\n${contadas.map((l) => [textoDeLoContado([l]), l.lote ? `lote ${l.lote}` : null, l.vence ? venceEnCaja(l.vence) : null].filter(Boolean).join(' · ')).join('\n')}`}</Text> : null}
+              {contadas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{`${contadas.length > 3 ? `Ya guardaste ${contadas.length}. Lo último:` : 'Ya guardaste:'}\n${contadas.slice(-3).map((l) => [textoDeLoContado([l]), l.lote ? `lote ${l.lote}` : null, l.vence ? venceEnCaja(l.vence) : null].filter(Boolean).join(' · ')).join('\n')}`}</Text> : null}
               {sinPresentacion ? (
                 <View style={{ gap: 12 }}>
                   {error ? <Aviso tono="freno" texto={error} /> : <Text style={{ color: colorSistema.texto, fontSize: 16 }}>Este producto no tiene presentaciones activas. {recontar ? 'Avísale a administración.' : 'Cuéntalo ahora y administración elige el producto después.'}</Text>}
@@ -275,7 +285,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
               ) : (<>
               {sinProducto ? (
                 <Fila rotulo="Qué dice la caja">
-                  <Campo multiline={false} ref={(r) => { campos.current.descripcion = r; }} autoFocus value={f.descripcion}
+                  <Campo multiline={false} ref={(r) => { campos.current.descripcion = r; }} autoFocus={Platform.OS === 'ios'} value={f.descripcion}
                     autoCapitalize="characters" onChangeText={poner('descripcion')} {...conTecla('descripcion')} />
                   {srs ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
@@ -296,7 +306,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
               )}
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 <Fila rotulo={llevaLote ? 'Lote' : 'Lote (si trae)'}>
-                  <Campo multiline={false} ref={(r) => { campos.current.lote = r; }} autoFocus={!sinProducto} value={f.lote}
+                  <Campo multiline={false} ref={(r) => { campos.current.lote = r; }} autoFocus={Platform.OS === 'ios' && !sinProducto} value={f.lote}
                     autoCapitalize="characters" autoCorrect={false} onChangeText={(v) => poner('lote')(v.toUpperCase())} {...conTecla('lote')} />
                 </Fila>
                 <Fila rotulo={vence ? 'Vence (mes/año)' : 'Vence (si trae)'}>
@@ -368,7 +378,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
                 opciones={vinetas.map((v) => ({ k: String(v), valor: v, texto: formatMoney(v) }))} />
               {costoNuestro > 0 ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{`Nuestro costo por ${porPres}: ${formatMoney(costoNuestro)}`}</Text> : null}
               </>)}
-              <TopeDeFoco />
+              <TopeDeFoco alRecibir={alPrimero} />
             </ScrollView>
           )}
           {/* Fijos abajo: con varias casillas y el teclado abierto quedarían tapados. */}

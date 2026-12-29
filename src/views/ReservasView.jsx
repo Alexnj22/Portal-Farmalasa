@@ -56,8 +56,7 @@ export default function ReservasView() {
     const puedeEditar = hasPermission('reservas', 'can_edit');
     const miSala = user?.branchId ?? user?.branch_id ?? null;
     const branches = useStaff((st) => st.branches);
-    const salas = (branches || []).filter((b) => b.type === 'FARMACIA')
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { numeric: true }));
+    const salas = (branches || []).filter((b) => b.type === 'FARMACIA');
     // Con alcance «todas», la sucursal es un filtro de la píldora (§17) y vive
     // en la dirección: F5 o un enlace compartido vuelven a la misma.
     const opciones = [{ value: 'todas', label: 'Sucursales' }, ...salas.map((b) => ({ value: String(b.id), label: b.name }))];

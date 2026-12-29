@@ -1631,6 +1631,11 @@
    "por": "manual",
    "manual": true
   },
+  "orden_de_sucursal": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
+  },
   "pago_de_dia": {
    "area": "nomina",
    "por": "llamada"
@@ -3937,6 +3942,11 @@
    "manual": true
   },
   "error_en_claro": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_aviso_de_regla": {
    "area": "sistema",
    "por": "manual",
    "manual": true

@@ -168,7 +168,7 @@ describe('textoDeHallazgo', () => {
 describe('la sucursal y quién aprueba', () => {
     it('dice qué le falta a la sucursal', () => {
         expect(faltaEnSucursalInicial({ branch_id: null }, [{ id: 1, lista: true }])).toMatch(/falta decir de qué sucursal/);
-        expect(faltaEnSucursalInicial({ branch_id: null }, [])).toMatch(/Ninguna sucursal/);
+        expect(faltaEnSucursalInicial({ branch_id: null }, [])).toMatch(/Todas las sucursales/);
         expect(faltaEnSucursalInicial({ branch_id: 1 }, [{ id: 1, lista: false }])).toMatch(/no está lista/);
         expect(faltaEnSucursalInicial({ branch_id: '1' }, [{ id: 1, lista: true }])).toBeNull();
     });

@@ -37,6 +37,7 @@ import { motivoSinPrestacion, SIN_PRESTACION } from '@nucleo/utils/contrato';
 import {
     leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado, leerQuincena25Esperada,
 } from '@nucleo/data/aguinaldo';
+import { ordenDeSala, ordenarSucursales } from '@nucleo/constants/erp';
 
 /**
  * Nómina → Aguinaldo. Las boletas firmadas, una por empleado, para mostrarlas
@@ -222,7 +223,7 @@ export default function AguinaldoView() {
             const base = esperadoPorId.get(id) ?? { employee_id: id, nombre_corto: e ? shortEmployeeName(e) : '—',
                 nombre: e?.name, cargo: e?.role, branch_id: e?.branch_id ?? e?.branchId, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
             return filaDeInspeccion({ ...base, nombre: base.nombre ?? e?.name }, boletaPorId.get(id) ?? null);
-        }).sort((x, y) => String(x.sucursal).localeCompare(String(y.sucursal)) || String(x.nombre).localeCompare(String(y.nombre)));
+        }).sort((x, y) => ordenDeSala(x.sucursal) - ordenDeSala(y.sucursal) || String(x.nombre).localeCompare(String(y.nombre)));
     }, [lista, esperado, esperadoPorId, boletaPorId, empPorId, sucursal]);
 
     const faltan = filas.filter((f) => f.estado === 'falta');
@@ -261,7 +262,7 @@ export default function AguinaldoView() {
     const salasConFilas = useMemo(() => {
         const m = new Map();
         for (const f of filas) if (f.branch_id != null) m.set(String(f.branch_id), f.sucursal || sucursal(f.branch_id));
-        return [...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+        return ordenarSucursales(m, ([id]) => id).map(([value, label]) => ({ value, label }));
     }, [filas, sucursal]);
     const [salaPdf, setSalaPdf] = useState('todas');
     const [armando, setArmando] = useState(null); // { hechos, total } mientras arma

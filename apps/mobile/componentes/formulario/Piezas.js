@@ -16,6 +16,7 @@ import { colorSistema } from '../Formulario';
 import { FONDO_CONTROL, MARCA, tintaSobre } from '../inicio/marca';
 import IconoFijo from '../IconoFijo';
 import { MAYUSCULAS } from '../../tema/mayusculas';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 
 const ANDROID = Platform.OS === 'android';
 
@@ -83,7 +84,7 @@ export function PantallaSinDato({ titulo = '', texto, detalle, cargando = false,
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: titulo, headerLargeTitle: false }} />
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }}>
-        {cargando ? <Cargando /> : <Vacio titulo={texto} detalle={detalle} icono="Info" />}
+        {cargando ? <Cargando /> : <Vacio titulo={textoLegible(texto)} detalle={textoLegible(detalle)} icono="Info" />}
         {!cargando && onReintentar ? <View style={{ marginHorizontal: 16 }}><BotonGrande borde texto="Volver a intentar" onPress={onReintentar} /></View> : null}
       </ScrollView>
     </>
@@ -267,7 +268,7 @@ export function Dato({ rotulo, valor, primero, fuerte }) {
 /** Un aviso dentro de un formulario: freno (rojo), cuidado (ámbar) o nota. */
 export function Aviso({ texto, tono = 'nota' }) {
   const color = tono === 'freno' ? MARCA.rojo : tono === 'cuidado' ? MARCA.ambar : colorSistema.texto2;
-  return <Text style={{ color, fontSize: 14, fontWeight: tono === 'nota' ? '400' : '600', marginHorizontal: 4 }}>{texto}</Text>;
+  return <Text style={{ color, fontSize: 14, fontWeight: tono === 'nota' ? '400' : '600', marginHorizontal: 4 }}>{tono === 'nota' ? texto : textoLegible(texto)}</Text>;
 }
 
 // Una pantalla que trabaja sobre UN registro (un pedido, una reserva) recibe su

@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { REQUEST_TYPES, esOperativa, adaptarMinMax, DISTRIBUCION_REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
 import { fetchAllMinMaxChangeRequests } from '@nucleo/data/minmaxRequests';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { ERP_NAMES, ERP_ORDEN, BRANCH_A_ERP } from '@nucleo/constants/erp';
+import { ERP_NAMES } from '@nucleo/constants/erp';
 import { familiasDisponibles } from '@nucleo/constants/familiasOperativas';
 import {
   areaQueDecide, buscadorDePersonas, cuandoSeDecidio, desdeHace, esParcial, fmtFechaHora, fmtHora, lineasDe,
@@ -285,9 +285,7 @@ export default function Solicitudes() {
     .sort((a, b) => a.label.localeCompare(b.label));
   const conSala = new Set(visibles.map(salaDeSolicitud).filter(Boolean));
   const salas = (branches ?? []).filter((b) => conSala.has(String(b.id)))
-    .map((b) => ({ id: String(b.id), label: b.name,
-      orden: BRANCH_A_ERP[b.id] != null ? ERP_ORDEN.indexOf(BRANCH_A_ERP[b.id]) : 99 }))
-    .sort((a, b) => a.orden - b.orden);
+    .map((b) => ({ id: String(b.id), label: b.name }));
   useEffect(() => {
     if (familia !== 'todas' && !familias.some((f) => f.id === familia)) setFamilia('todas');
     if (sala !== 'todas' && !salas.some((s) => s.id === sala)) setSala('todas');

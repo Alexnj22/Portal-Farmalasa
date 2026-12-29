@@ -27,7 +27,7 @@ import { imprimirTicketDeTraslado } from '@nucleo/utils/imprimirTraslado';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { LOTE_DE_CAJA_VACIO, faltaDeLaCaja } from '@nucleo/utils/loteDeCaja';
 import LoteDeLaCaja from '../traslados/LoteDeLaCaja';
-import { ERP_NAMES as NOMBRE_SALA, BRANCH_A_ERP as MI_ERP_POR_BRANCH } from '@nucleo/constants/erp';
+import { ERP_NAMES as NOMBRE_SALA, BRANCH_A_ERP as MI_ERP_POR_BRANCH, ERP_ORDEN } from '@nucleo/constants/erp';
 
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Mandarle producto a otra sala sin que te lo pidan.
@@ -669,9 +669,9 @@ export default function EnviarProductoModal({ onClose, onListo, precarga = null 
      * veces, y la de más adentro estaba mal. Hoy toda dirección se puede
      * elegir; lo que cambia según los extremos es QUÉ MOTIVOS se ofrecen. */
     const salasDestino = useMemo(
-        () => Object.entries(NOMBRE_SALA)
-            .filter(([erp]) => alcanceTodo || Number(erp) !== Number(miErp))
-            .map(([erp, nombre]) => ({ value: erp, label: nombre })),
+        () => ERP_ORDEN
+            .filter((erp) => alcanceTodo || erp !== Number(miErp))
+            .map((erp) => ({ value: String(erp), label: NOMBRE_SALA[erp] })),
         [miErp, alcanceTodo],
     );
 

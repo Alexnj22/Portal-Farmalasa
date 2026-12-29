@@ -12,6 +12,7 @@ import { anotar } from './audit';
 import { fetchCortesResumen, fetchCortesDelDiaDeSala, fetchDiasConDiferencia, leerDiferencias } from './cortes';
 import { conTramoPorSalaYDia } from '../utils/cortesDiagnostico';
 import { conEstados, resolucionesDe, unirResoluciones } from '../utils/diferenciasDeCaja';
+import { ordenarSucursales } from '../constants/erp';
 
 // Bolsas de efectivo — el dinero que la sala guarda al confirmar un corte, hasta
 // que administración lo cuenta.
@@ -507,7 +508,7 @@ export async function fetchConteos({ desde, hasta } = {}) {
     // entera —las firmas de la tanda, las de cada sala y las de cada bolsa— y
     // reemplaza in place, así que alcanza con una llamada acá.
     await signPhotosDeep(data || []);
-    return data || [];
+    return (data || []).map((c) => ({ ...c, por_sala: ordenarSucursales(c.por_sala, (s) => s.branch_id) }));
 }
 
 /**
@@ -1087,7 +1088,7 @@ export async function fetchValesPendientes() {
         console.error('bolsas: no se pudieron leer los vales pendientes:', error.message);
         return { filas: [], pude: false };
     }
-    return { filas: data || [], pude: true };
+    return { filas: ordenarSucursales(data, (f) => f.branch_id), pude: true };
 }
 
 /**

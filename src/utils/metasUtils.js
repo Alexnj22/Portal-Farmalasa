@@ -37,11 +37,7 @@ export function ymLabelCorto(ym) {
 // El primer mes con ventas sincronizadas en el portal.
 export const YM_INICIO_HISTORIA = '2025-05';
 
-// Las salas que venden, en el orden del tablero. Es el mismo conjunto que
-// `erp_sucursal_map WHERE NOT es_bodega` y que devuelven todos los RPC del
-// módulo — Bodega no vende, así que no tiene meta. Vive acá porque lo necesitan
-// el módulo Y el widget del Inicio: tenerlo dos veces es tenerlo mal una vez.
-export const SALAS_VENTA = [2, 4, 25, 27, 28, 29];
+export { SALAS_VENTA } from '../constants/erp';
 
 // El histórico agrupado por mes: un punto por mes, sumando las salas que traiga
 // `rows` (si la píldora tiene una sala elegida, ya viene recortado y esto suma

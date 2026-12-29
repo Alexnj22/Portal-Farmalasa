@@ -6,7 +6,7 @@
  * app del teléfono muestre la misma lista.
  */
 import { tokenMatch } from './searchUtils';
-import { deQuienEs, ordenarCola, paraQuien } from './bandejaDeSolicitudes';
+import { deQuienEs, masNuevaPrimero, ordenarCola, paraQuien } from './bandejaDeSolicitudes';
 import { TIPOS_PERSONALES } from './solicitudPersonal';
 import { grupoDeCategoria, nombreDeDocumento } from './documentosDelExpediente';
 
@@ -69,7 +69,8 @@ export function misSolicitudes(filas, miId) {
     return {
         porContestar: ordenarCola(personales.filter((r) => r.type === 'SHIFT_CHANGE' && r.status === 'PENDING'
             && Number(r.current_level ?? 1) === 1 && paraQuien(r) === yo && deQuienEs(r) !== yo)),
-        mias: ordenarCola(personales.filter((r) => deQuienEs(r) === yo)),
+        // La última que pidió, arriba: es la que viene a buscar.
+        mias: personales.filter((r) => deQuienEs(r) === yo).sort(masNuevaPrimero),
     };
 }
 

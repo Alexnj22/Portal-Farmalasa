@@ -72,8 +72,9 @@ async function leer(completa, dias) {
     const ok = await conPlazo(completa ? loadAttendanceLastDays(Math.max(dias, hueco), { releer: true }) : leerMarcasNuevas(DIAS));
     if (mia !== sesionActual()) return false;
     if (ok === false) {
-        // A Soporte, sólo la primera de una racha: no un aviso por vuelta.
-        if (!estado.fallas) mensajeAmigable(new Error('No se pudieron leer las marcas de asistencia'));
+        // A Soporte, una vez por racha y sólo si el reintento tampoco pudo: la
+        // lectura suelta que se recupera no es una falla.
+        if (estado.fallas === 1) mensajeAmigable(new Error('No se pudieron leer las marcas de asistencia'));
         poner({ fallas: estado.fallas + 1, vencida: !cubre(1) || viejas() });
         vigilarEdad();
         return false;

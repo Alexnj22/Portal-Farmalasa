@@ -34,7 +34,7 @@ import { estadoResuelto, hayQuePreguntar, pedirEstado, suscribirse, versionDeEst
 import { getRoleTheme } from '@nucleo/utils/scheduleHelpers';
 import { respondeA as aQuienResponde } from '@nucleo/utils/roles';
 import { repartirSala } from '@nucleo/utils/mandoDeSala';
-import { alertasDePersona, antiguedadDePersona, pesoDeSucursal } from '@nucleo/utils/alertasDePersona';
+import { alertasDePersona, antiguedadDePersona } from '@nucleo/utils/alertasDePersona';
 import { soloPersonalEnPlanilla, soloNoEmpleados, esFichaQueNoEsEmpleado } from '@nucleo/utils/tipoDeFicha';
 import { TIPO_FICHA_PRACTICANTE, PASANTIA_VACIA, pasantiaDe, fichaConPasantia, finDeLaPractica } from '@nucleo/utils/practicanteFormulario';
 import { fetchHorasDePracticantes } from '@nucleo/data/practicantes';
@@ -55,6 +55,7 @@ import { SIN_ASIGNAR } from '../../components/common/catalogos/constantes';
 import { fetchPoliza, fetchPagoDelAnio } from '@nucleo/data/seguroDeVida';
 import { periodoVigente, estadoEnElSeguro } from '@nucleo/utils/seguroDeVida';
 import IconoEnCaja from '../../components/common/IconoEnCaja';
+import { ordenDeSala, ordenarSucursales } from '@nucleo/constants/erp';
 
 /*
  * Equipos por sucursal — BOCETO (2026-08-26).
@@ -999,10 +1000,7 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
       .sort((a, b) => {
         // La ficha sin sede va al final: es un pendiente, no una sala.
         if (a.sinSede !== b.sinSede) return a.sinSede ? 1 : -1;
-        const pa = pesoDeSucursal(a.sucursal);
-        const pb = pesoDeSucursal(b.sucursal);
-        if (pa !== pb) return pa - pb;
-        return a.sucursal.localeCompare(b.sucursal);
+        return ordenDeSala(a.sucursal) - ordenDeSala(b.sucursal);
       });
   }, [visibles, plantilla, roles, nombreDeSucursal, salaDe]);
 
@@ -1042,10 +1040,7 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
     });
     return [...m.entries()]
       .map(([id, lista]) => ({ id, sucursal: nombreDeSucursal.get(id) || SIN_ASIGNAR, lista }))
-      .sort((a, b) => {
-        const pa = pesoDeSucursal(a.sucursal), pb = pesoDeSucursal(b.sucursal);
-        return pa !== pb ? pa - pb : a.sucursal.localeCompare(b.sucursal);
-      });
+      .sort((a, b) => ordenDeSala(a.sucursal) - ordenDeSala(b.sucursal));
   }, [practicantesVisibles, nombreDeSucursal]);
 
   const abrir = (emp) => navigate(`/personal/empleado/${emp.id}`);
@@ -1189,8 +1184,7 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
 
   const opcionesDeSucursal = useMemo(() => ([
     { value: 'ALL', label: 'Todas las sucursales' },
-    ...(branches || []).map(b => ({ value: String(b.id), label: b.name })),
-    ...historicos,
+    ...ordenarSucursales([...(branches || []).map(b => ({ value: String(b.id), label: b.name })), ...historicos], (o) => o.label),
   ]), [branches, historicos]);
   const elegirSucursal = (val) => {
     const esHistorico = historicos.some(h => h.value === val);

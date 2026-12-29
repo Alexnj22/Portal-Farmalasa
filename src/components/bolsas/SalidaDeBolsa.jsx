@@ -188,6 +188,12 @@ export default function SalidaDeBolsa({
     // ese hueco un doble toque arranca dos envíos. Ver `unaSolaVez`.
     const guardandoRef = useRef(false);
     const [error, setError] = useState(null);
+    const avisoDeError = useRef(null);
+    // Al registrar, el botón se apaga y el foco se pierde. Vuelve al aviso, no
+    // al botón: un Enter de más no puede sacar dinero otra vez.
+    useEffect(() => {
+        if (error && document.activeElement === document.body) avisoDeError.current?.focus();
+    }, [error]);
     /* ── Las reglas del cajón (auditoría 2026-10-21) ────────────────────────
      *
      * El catálogo de la caja dice qué tipo pide comprobante o autorización
@@ -1822,14 +1828,17 @@ export default function SalidaDeBolsa({
                         )}
                     </>
                 )}
-
-                {error && (
-                    <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>
-                )}
             </LiquidModal.Body>
 
             <LiquidModal.Footer>
                 <div className="flex items-center justify-between gap-3 w-full flex-wrap">
+                    {/* El motivo va en el pie, junto al botón: al final del
+                        formulario quedaba bajo el borde a 1024×768. */}
+                    {error && (
+                        <div ref={avisoDeError} tabIndex={-1} className="basis-full rounded-card">
+                            <Notice variant="danger" icon={AlertTriangle} role="alert">{error}</Notice>
+                        </div>
+                    )}
                     {/* Lo que falta: completo (antes se cortaba) y, si tiene
                         campo, lleva hasta él. */}
                     {falta ? <AvisoDeFalta motivo={falta} onIr={campoDeLaFalta ? () => irAlCampo(campoDeLaFalta) : null} /> : (

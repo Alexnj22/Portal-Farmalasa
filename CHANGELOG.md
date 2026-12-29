@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.21 — Sacar efectivo: el motivo del rechazo queda a la vista
+
+- Al sacar efectivo, si la caja rechaza la salida, el motivo sale junto al botón. En pantallas bajas quedaba al final del formulario y no se veía.
+- El lector de pantalla lo lee en cuanto aparece, y el teclado sigue desde ahí.
+
+Gemelo: cortes_caja — la app ya lo muestra en un aviso encima de la pantalla
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.20 — Una venta de reserva que la caja no confirmó se busca antes de enviarla otra vez
 
 - Si la caja no contesta al enviar una reserva, la pantalla dice «La caja no confirmó» y ya no «No se envió».

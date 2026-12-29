@@ -11,6 +11,7 @@
 import { supabase } from '../supabaseClient';
 import { subirArchivo } from '../utils/storageFiles';
 import { aBase64Reducido } from '@plataforma/fotoParaLeer';
+import { ordenarSucursales } from '../constants/erp';
 
 // Lo que devuelve la base, dicho para quien sube la boleta.
 const EXTENSIONES = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
@@ -103,7 +104,7 @@ export async function leerBoletasAguinaldo(anio, concepto = 'aguinaldo') {
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
-            boletas: data?.filas ?? [], activos: (data?.activos ?? []).map(String),
+            boletas: ordenarSucursales(data?.filas, (f) => f.branch_id), activos: (data?.activos ?? []).map(String),
             puedeCargar: data?.puede_cargar === true, alcance: data?.alcance ?? 'red', branchId: data?.branch_id ?? null,
         },
         error: null,
@@ -124,7 +125,7 @@ export async function leerAguinaldoEsperado(anio) {
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
-            filas: data?.filas ?? [], salieron: data?.salieron ?? [], salieronSinAguinaldo: data?.salieron_sin_aguinaldo ?? [], fuentes: data?.fuentes ?? {},
+            filas: ordenarSucursales(data?.filas, (f) => f.branch_id), salieron: data?.salieron ?? [], salieronSinAguinaldo: data?.salieron_sin_aguinaldo ?? [], fuentes: data?.fuentes ?? {},
             extras: data?.extras ?? null, corte: data?.corte ?? null, ley: data?.ley ?? null,
             ve_salario: data?.ve_salario === true,
         },
@@ -146,7 +147,7 @@ export async function leerQuincena25Esperada(anio) {
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
-            filas: data?.filas ?? [], salieron: data?.salieron ?? [], salieronSinQuincena25: data?.salieron_sin_quincena25 ?? [],
+            filas: ordenarSucursales(data?.filas, (f) => f.branch_id), salieron: data?.salieron ?? [], salieronSinQuincena25: data?.salieron_sin_quincena25 ?? [],
             fuentes: data?.fuentes ?? {}, corte: data?.corte ?? null, desde: data?.desde ?? null, ley: data?.ley ?? null,
             ve_salario: data?.ve_salario === true,
         },

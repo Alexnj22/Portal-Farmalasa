@@ -32,6 +32,7 @@ import AvatarConEstado from '../components/common/AvatarConEstado';
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import PuntoDeEstado from '../components/common/PuntoDeEstado';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 // Jefe inmediato de cada sucursal: `SUPERVISOR_DE_JEFE` vive en el núcleo
 // (`climaLaboral`), el mismo que lee la app.
 
@@ -363,7 +364,7 @@ export default function EncuestaView() {
         });
     }, [tab, loading, RESPUESTAS, selectedSurveyId, savedSummariesLoading]);
 
-    const sucursales = useMemo(() => [...new Set(RESPUESTAS.map(r => r.sucursal))].sort(), [RESPUESTAS]);
+    const sucursales = useMemo(() => ordenarSucursales(new Set(RESPUESTAS.map(r => r.sucursal))), [RESPUESTAS]);
 
     const invertedIndices = useMemo(() => indicesInvertidos(PREGUNTAS), [PREGUNTAS]);
 

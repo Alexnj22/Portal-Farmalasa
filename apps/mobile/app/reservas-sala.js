@@ -98,8 +98,7 @@ export default function ReservasDeSala() {
   const branches = useStaffStore((s) => s.branches);
   // Con alcance «todas», la sucursal es un filtro (como la píldora del portal).
   const [salaFija, setSalaFija] = useState('todas');
-  const salasDeVenta = (branches || []).filter((b) => b.type === 'FARMACIA')
-    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { numeric: true }));
+  const salasDeVenta = (branches || []).filter((b) => b.type === 'FARMACIA');
   const sala = todas ? (salaFija === 'todas' ? null : Number(salaFija)) : miSala;
   const verTodas = todas && sala == null;
   const nombreSala = (branches || []).find((b) => String(b.id) === String(sala))?.name || '';

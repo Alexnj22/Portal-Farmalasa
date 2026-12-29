@@ -1631,6 +1631,11 @@
    "por": "manual",
    "manual": true
   },
+  "orden_de_sucursal": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
+  },
   "pago_de_dia": {
    "area": "nomina",
    "por": "llamada"

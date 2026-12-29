@@ -39,6 +39,7 @@ import { MARCA } from '../../componentes/inicio/marca';
 import { leerComoArchivo } from '../../componentes/sucursal/elegirArchivo';
 import { compartirPdf } from '../../componentes/pdf';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
+import { ordenDeSala, ordenarSucursales } from '@nucleo/constants/erp';
 
 // Aguinaldo o Quincena 25: mismas boletas, otro `concepto` (2026-12-19).
 const CONCEPTOS = Object.keys(PAGOS_DE_LEY);
@@ -255,7 +256,7 @@ export default function Aguinaldo() {
       const base = esperadoPorId.get(id) ?? { employee_id: id, nombre_corto: e ? shortEmployeeName(e) : '—',
         nombre: e?.name, cargo: e?.role, branch_id: e?.branch_id ?? e?.branchId, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
       return { ...filaDeInspeccion({ ...base, nombre: base.nombre ?? e?.name }, boletaPorId.get(id) ?? null), emp: e };
-    }).sort((x, y) => String(x.sucursal).localeCompare(String(y.sucursal)) || String(x.nombre).localeCompare(String(y.nombre)));
+    }).sort((x, y) => ordenDeSala(x.sucursal) - ordenDeSala(y.sucursal) || String(x.nombre).localeCompare(String(y.nombre)));
   }, [lista, esperado, esperadoPorId, boletaPorId, porId, sucursal]);
 
   const faltan = filas.filter((f) => f.estado === 'falta');
@@ -283,7 +284,7 @@ export default function Aguinaldo() {
   const salasConFilas = useMemo(() => {
     const m = new Map();
     for (const f of filas) if (f.branch_id != null) m.set(String(f.branch_id), f.sucursal || '—');
-    return [...m].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label));
+    return ordenarSucursales(m, ([id]) => id).map(([id, label]) => ({ id, label }));
   }, [filas]);
   const [eligiendoSala, setEligiendoSala] = useState(false);
   const [salaPdf, setSalaPdf] = useState('todas');

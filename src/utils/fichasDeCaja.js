@@ -6,6 +6,7 @@
 // está en el encabezado de ese componente.
 import { formatMoney } from './formatNumber';
 import { diaSV, relojSV } from './fecha';
+import { ordenDeSala } from '../constants/erp';
 
 /** «06:55:49» y una marcación → cuántos minutos antes (o después) se marcó. */
 export function minutosAntes(abiertaA, marcaIso) {
@@ -63,7 +64,7 @@ export function aperturasOrdenadas(aperturas, salas, tope = 12) {
     return [...(aperturas || [])]
         .sort((a, b) => (Number(!!a.cerrada_at) - Number(!!b.cerrada_at))
             || String(b.abierta_el).localeCompare(String(a.abierta_el))
-            || String(salas?.get(a.branch_id) || '').localeCompare(String(salas?.get(b.branch_id) || ''), 'es'))
+            || (ordenDeSala(a.branch_id) - ordenDeSala(b.branch_id)))
         .slice(0, tope);
 }
 

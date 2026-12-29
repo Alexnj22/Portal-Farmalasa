@@ -17,6 +17,7 @@ import { fetchBolsas, fetchSaldos, fetchPersonasDeBolsas, fetchDiferenciasDeCort
 import { rotuloDeCaja } from '@nucleo/utils/bolsasTexto';
 import { ESTADO_DIFERENCIA_ROTULO } from '@nucleo/utils/diferenciasDeCaja';
 import { ESTADO_DE_BOLSA, FILTROS_TODAS_BOLSAS } from '@nucleo/constants/bolsas';
+import { ordenDeSala } from '@nucleo/constants/erp';
 
 /* ── «Todas»: cada bolsa de un rango, en la etapa que esté ───────────────────
  *
@@ -155,14 +156,14 @@ export default function TodasLasBolsas({
         const s = orden.dir === 'asc' ? 1 : -1;
         const cmp = {
             fecha: (a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.hora).localeCompare(String(b.hora)),
-            sala: (a, b) => String(nombreSala[a.branch_id] || '').localeCompare(String(nombreSala[b.branch_id] || ''), 'es'),
+            sala: (a, b) => ordenDeSala(a.branch_id) - ordenDeSala(b.branch_id),
             monto: (a, b) => saldoDeBolsa(a) - saldoDeBolsa(b),
             dif: (a, b) => (diferenciaDeBolsa(a) ?? 0) - (diferenciaDeBolsa(b) ?? 0),
             corte: (a, b) => (difDelCorte(a) ?? 0) - (difDelCorte(b) ?? 0),
             estado: (a, b) => ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado],
         }[orden.key];
         return [...f].sort((a, b) => s * cmp(a, b) || String(b.fecha).localeCompare(String(a.fecha)));
-    }, [delAlcance, filtro, orden, nombreSala, conDif, conDifCorte, difDelCorte, corteSinResolver]);
+    }, [delAlcance, filtro, orden, conDif, conDifCorte, difDelCorte, corteSinResolver]);
 
     // Las cifras del rango. Las anuladas no suman: no son dinero.
     const resumen = useMemo(() => {

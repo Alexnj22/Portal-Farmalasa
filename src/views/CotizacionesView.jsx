@@ -35,6 +35,7 @@ import {
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import IconoEnCaja from '../components/common/IconoEnCaja';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 // ─── Constantes ───────────────────────────────────────────────────────────────
 // Las tasas y la aritmética: `cotizacion` (núcleo, la misma de la app).
 const RETENTION_THRESHOLD = UMBRAL_RETENCION;
@@ -228,7 +229,7 @@ export default function CotizacionesView() {
             // Branches: tabla pequeña, carga rápida
             const { data: branchData, error: branchErr } = await fetchBranchesBasic();
             if (branchErr) console.error('CotizacionesView: fetch branches failed:', branchErr.message);
-            setBranches(branchData || []);
+            setBranches(ordenarSucursales(branchData));
 
         };
         load();

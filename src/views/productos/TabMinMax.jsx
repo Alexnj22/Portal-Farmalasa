@@ -66,6 +66,7 @@ import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { HISTORIAL_MINMAX_META } from '@nucleo/constants/minmax';
 import PuntoDeEstado from '../../components/common/PuntoDeEstado';
 import FotoMiniatura from '../../components/common/FotoMiniatura';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 // ─── Animation presets ────────────────────────────────────────────────────────
 // easeOutExpo — snappy entry, silky exit. Standard for Apple/Liquid Glass UIs.
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1];
@@ -582,7 +583,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                                 <FilterBar.Sucursal
                                     value={String(selectedErp)}
                                     onChange={v => { if (String(v).startsWith(CLAVE_HISTORICO)) { onHistorico(v.slice(CLAVE_HISTORICO.length)); return; } if (v) { setSelectedErp(Number(v)); setFilterAbc('all'); setFilterXyz('all'); setFilterAlert('all'); setSortBy('laboratorio'); setSortDir('asc'); setFilterDraft(false); setFilterHidden(false); } }}
-                                    options={[...erpOptions, ...historicos.filter(h => !extras.some(e => String(e.branch_id) === h.value)).map(h => ({ value: CLAVE_HISTORICO + h.value, label: h.label }))]}
+                                    options={ordenarSucursales([...erpOptions, ...historicos.filter(h => !extras.some(e => String(e.branch_id) === h.value)).map(h => ({ value: CLAVE_HISTORICO + h.value, label: h.label }))], (o) => o.label)}
                                 />
                             </FilterBar.Section>
                         )}

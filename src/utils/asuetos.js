@@ -2,6 +2,7 @@
 // nacional vale en todas las sucursales; uno local (la fiesta patronal), sólo
 // en las de `branch_ids`. El cálculo de horas usa el gemelo de esta regla en la
 // base, `asuetos_de_sucursales(fecha)`.
+import { ordenarSucursales } from '../constants/erp';
 
 /** ¿Es una fiesta local y no un feriado nacional? */
 export const esAsuetoLocal = (h) => (h?.type ? h.type !== 'NATIONAL' : !!h?.municipality);
@@ -14,7 +15,7 @@ export const valeEnSucursal = (h, sucursalId) =>
 export const asuetosDeSucursal = (asuetos, sucursalId) => (asuetos || []).filter((h) => valeEnSucursal(h, sucursalId));
 
 /** «Salud 1, Salud 2»: en qué sucursales vale una fiesta local. */
-export const sucursalesDelAsueto = (h, sucursales = []) => (h?.branch_ids || [])
+export const sucursalesDelAsueto = (h, sucursales = []) => ordenarSucursales(h?.branch_ids)
     .map((id) => (sucursales || []).find((b) => String(b.id) === String(id))?.name)
     .filter(Boolean).join(', ');
 

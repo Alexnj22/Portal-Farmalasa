@@ -17,6 +17,7 @@ import { salaDeHoy } from '@nucleo/data/puntos';
 import { leer, guardar } from '../../plataforma/almacen';
 import { leerPosicion, ubicacionNegada } from '../../plataforma/ubicacion';
 import FormularioEncuesta from './FormularioEncuesta';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 
 /**
  * Aplicar una encuesta: entrevistar a un cliente desde el portal (en una sala
@@ -86,7 +87,7 @@ export default function AplicarEncuestaView() {
             if (!e.canales.includes('entrevista') && !e.canales.includes('kiosco')) continue;
             for (const s of e.sucursales) m.set(s.branch_id, s.nombre);
         }
-        return [...m].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+        return ordenarSucursales([...m].map(([id, nombre]) => ({ id, nombre })));
     }, [encuestas]);
     const hayCampo = encuestas.some((e) => e.canales.includes('campo'));
 

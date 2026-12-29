@@ -49339,6 +49339,7 @@ export type Database = {
       nuevo_folio_de_bolsa: { Args: { p_branch_id: number }; Returns: string }
       numeros_de_caja: { Args: { p: Json }; Returns: string }
       oferta_imagen_publicada: { Args: { p_name: string }; Returns: boolean }
+      orden_de_sucursal: { Args: { p_nombre: string }; Returns: number }
       pago_de_dia: {
         Args: { p_dia: Json; p_tarifa_dia: number }
         Returns: {

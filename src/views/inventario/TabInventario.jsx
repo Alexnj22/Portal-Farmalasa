@@ -23,15 +23,13 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { hoySV } from '@nucleo/utils/fecha';
 import { loteAMostrar, unidadesDeUbicacion, unidadesVencidasPorProducto, vencimientoDe } from '@nucleo/utils/inventarioDeSala';
 
-import { ERP_NAMES } from '@nucleo/constants/erp';
+import { ERP_NAMES, ERP_ORDEN as ERP_ORDER } from '@nucleo/constants/erp';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { LoadingState } from '../../components/common/StateViews';
 
 // Pedirle a una o varias salas que cuenten el producto (Consultas de
 // existencia). Diferido: sólo hace falta al apretar el botón.
 const NuevaConsultaExistencia = lazy(() => import('../../components/inventario/NuevaConsultaExistencia'));
-// Orden numérico a propósito en esta pestaña (no el de despacho de `ERP_ORDEN`).
-const ERP_ORDER  = [1, 2, 3, 4, 5, 7, 6];
 // Guarda el NOMBRE de la variante, no tres clases (2026-07-28, D3.5).
 const ERP_VARIANTE = {
     1: 'neutral',

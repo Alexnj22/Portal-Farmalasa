@@ -11,6 +11,7 @@ import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { fetchMetasHistorico } from '@nucleo/data/metas';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { agruparHistoricoPorMes, ymLabelCorto, TRAMO_CFG } from '@nucleo/utils/metasUtils';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 
 // Las dos gráficas arrastran `recharts` (95 kB gzip) y esta es la última de las
 // cinco pestañas de Metas, así que viajan en su propio chunk. Leer el encabezado
@@ -63,9 +64,7 @@ export default function TabHistorico({ salaNombre, canEdit, onAgregarMeta, reloa
     }, [reloadKey, intento]);
 
     const salaOpts = useMemo(() => {
-        const ids = [...new Set(rows.map((r) => r.branch_id))];
-        return ids.map((id) => ({ value: String(id), label: salaNombre(id) }))
-            .sort((a, b) => a.label.localeCompare(b.label));
+        return ordenarSucursales(new Set(rows.map((r) => r.branch_id))).map((id) => ({ value: String(id), label: salaNombre(id) }));
     }, [rows, salaNombre]);
 
     const filtered = useMemo(() => {

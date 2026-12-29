@@ -36,6 +36,7 @@ import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
+import { ordenarSucursales, ordenDeSala } from '@nucleo/constants/erp';
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 // Puntaje por persona y su promedio: `climaLaboral` (núcleo, lo mismo de la app).
 const blockScore = puntajeDePersona;
@@ -236,7 +237,7 @@ export default function EncuestaAdminView() {
         setPreguntas(pData);
         const sorted = (await signPhotosDeep(rRes.data || [])).sort((a, b) => {
             if (a.is_jefe !== b.is_jefe) return a.is_jefe ? -1 : 1;
-            return (a.employee?.branch?.name || '').localeCompare(b.employee?.branch?.name || '');
+            return ordenDeSala(a.employee?.branch) - ordenDeSala(b.employee?.branch);
         });
         setRespuestas(sorted);
         const open = { general: true };
@@ -458,7 +459,7 @@ export default function EncuestaAdminView() {
             if (!groups[b]) groups[b] = { jefes: [], colabs: [] };
             if (r.is_jefe) groups[b].jefes.push(r); else groups[b].colabs.push(r);
         });
-        return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
+        return ordenarSucursales(Object.entries(groups), ([sala]) => sala);
     }, [respuestas]);
 
     const pendingEmployees = useMemo(() => pendientesDelAlcance(selectedSurvey, employees, respondedIds), [selectedSurvey, employees, respondedIds]);

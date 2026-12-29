@@ -25,7 +25,6 @@ export default function KioscoEnPortalView() {
     const miSala = user?.branchId ?? user?.branch_id ?? null;
     const branches = useStaff((st) => st.branches);
     const opciones = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA')
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { numeric: true }))
         .map((b) => ({ value: String(b.id), label: b.name })), [branches]);
     const [salaUrl, setSalaUrl] = usePestanaEnUrl(opciones, String(miSala ?? opciones[0]?.value ?? ''), 'sala');
     const sala = todas ? Number(salaUrl) || null : miSala;

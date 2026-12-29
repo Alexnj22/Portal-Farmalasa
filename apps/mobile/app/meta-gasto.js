@@ -58,8 +58,7 @@ export default function MetaGasto() {
   const mesOpciones = useMemo(() => mesesParaArrancarGasto(ymActual), [ymActual]);
   const salaOpciones = useMemo(() => {
     const ids = new Set(SALAS_VENTA);
-    return (branches || []).filter((b) => ids.has(b.id)).map((b) => ({ value: String(b.id), label: b.name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+    return (branches || []).filter((b) => ids.has(b.id)).map((b) => ({ value: String(b.id), label: b.name }));
   }, [branches]);
 
   const [b] = useState(() => loadDraft(BORRADOR));

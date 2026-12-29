@@ -23,7 +23,7 @@ import { useDecidirSolicitud } from '@nucleo/hooks/useDecidirSolicitud';
 import GlassViewLayout from '../components/GlassViewLayout';
 import { REQUEST_TYPES, esOperativa, adaptarMinMax, DISTRIBUCION_REQUEST_TYPES, rotuloDeSolicitud } from '@nucleo/store/slices/requestsSlice';
 import { fetchAllMinMaxChangeRequests } from '@nucleo/data/minmaxRequests';
-import { ERP_NAMES, ERP_ORDEN, BRANCH_A_ERP } from '@nucleo/constants/erp';
+import { ERP_NAMES } from '@nucleo/constants/erp';
 import { ICONO_POR_TIPO } from '../components/common/catalogos/tiposDeAviso';
 import { salaDeSolicitud, reglasDeBandeja, ordenarCola, deQuienEs as deQuienEsLaSolicitud, sePuedeCancelarPropia, leTocaVer } from '@nucleo/utils/bandejaDeSolicitudes';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
@@ -468,12 +468,7 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
         .map(b => ({
             value: String(b.id),
             label: b.name,
-            // El orden con que el negocio nombra las salas —La Popular primero,
-            // Bodega al final—, no el del maestro. Lo que no esté en el mapa
-            // (Administración) va al fondo en vez de colarse al principio.
-            orden: BRANCH_A_ERP[b.id] != null ? ERP_ORDEN.indexOf(BRANCH_A_ERP[b.id]) : 99,
-        }))
-        .sort((a, b) => a.orden - b.orden);
+        }));
 
     const pendingCount = delAmbito.filter(r => r.status === 'PENDING' && enFiltro(r)).length;
 

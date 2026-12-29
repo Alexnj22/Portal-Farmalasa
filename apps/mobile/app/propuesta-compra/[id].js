@@ -116,7 +116,7 @@ export default function PropuestaDeCompra() {
   // El mismo permiso que la web (CargarCompraView): quien carga tiene `cargar_compra`.
   const puedeEditar = hasPermission('cargar_compra', 'can_edit') || hasPermission('compras', 'can_edit');
   const salas = useStaffStore((s) => s.branches);
-  const salasReparto = useMemo(() => (salas ?? []).filter((b) => b.type === 'FARMACIA').sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })), [salas]);
+  const salasReparto = useMemo(() => (salas ?? []).filter((b) => b.type === 'FARMACIA'), [salas]);
 
   const [p, setP] = useState(null);
   // La nota de descuento que encontró la revisión NO es de esta factura.

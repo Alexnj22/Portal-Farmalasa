@@ -17,6 +17,8 @@ import { marcarAvisoLeido, fetchBranchesBasic } from '../../data/system';
 import * as almacen from '@plataforma/almacen';
 import { irA } from '@plataforma/navegacion';
 import { hoySV, lunesDe } from '../../utils/fecha';
+import { persistBranches } from './branchArranque';
+import { ordenarSucursales } from '../../constants/erp';
 
 export const createSystemArranque = (set, get) => ({
     // 🚨 1. INICIALIZAMOS HOLIDAYS Y EL RESTO (Desde LocalStorage si existe)
@@ -141,8 +143,7 @@ export const createSystemArranque = (set, get) => ({
                                     rent: /** @type {any} */ (b.settings)?.rent || null,
                                     type: b.type || 'FARMACIA',
                                 }));
-                            set({ branches: mappedBranches });
-                            almacen.guardar(CACHE_KEYS.BRANCHES, JSON.stringify(mappedBranches));
+                            set({ branches: persistBranches(mappedBranches) });
                         }
 
                         // Roles
@@ -601,8 +602,7 @@ export const createSystemArranque = (set, get) => ({
         try {
             const { data: bData } = await fetchBranchesBasic();
             if (bData) {
-                set({ branches: bData });
-                almacen.guardar(CACHE_KEYS.BRANCHES, JSON.stringify(bData));
+                set({ branches: persistBranches(bData) });
             }
 
             const kioskConfigStr = almacen.leer('kiosk_config');
@@ -629,7 +629,7 @@ export const createSystemArranque = (set, get) => ({
                 // se pierde nada.
                 if (!data.branches) {
                     const { data: bData } = await fetchBranchesBasic();
-                    if (bData) set({ branches: bData });
+                    if (bData) set({ branches: ordenarSucursales(bData) });
                 }
 
                 // 🚨 CARGAMOS LOS ASUETOS PARA EL KIOSCO TAMBIÉN
@@ -692,7 +692,7 @@ export const createSystemArranque = (set, get) => ({
                     shifts: mappedShifts,
                     announcements: mappedAnnouncements,
                     employees: mappedEmployees,
-                    branches: data.branches || [],
+                    branches: ordenarSucursales(data.branches),
                     attendanceLoaded: false,
                     marcasDelMarcador: true,
                 });

@@ -6,15 +6,11 @@ export const ERP_NAMES = {
     4: 'Salud 4', 5: 'La Popular', 6: 'Bodega', 7: 'Salud 5',
 };
 
-/**
- * El orden en que el negocio nombra las salas — La Popular primero, Bodega al
- * final. No es el del maestro ni el numérico: es el de despacho, y es el que
- * usan todos los selectores de sucursal del portal.
- */
-export const ERP_ORDEN = [5, 1, 2, 3, 4, 7, 6];
-
 /** La sucursal del sistema de origen que es la Bodega. */
 export const ERP_BODEGA = 6;
+
+/** Administración no está en el sistema de origen: se reconoce por su id. */
+const BRANCH_ADMINISTRACION = 32;
 
 /** branch_id del portal → sucursal del sistema de origen. */
 export const BRANCH_A_ERP = { 2: 5, 4: 1, 25: 2, 27: 3, 28: 4, 29: 7, 30: 6 };
@@ -69,17 +65,57 @@ export const ERP_CODIGOS = { 1: 'S1', 2: 'S2', 3: 'S3', 4: 'S4', 5: 'PO', 6: 'BO
 // cuarto código de sala sin saber que el módulo que imprime la hoja de despacho
 // ya tenía el suyo, idéntico. Se mudaron acá el mismo día.
 
+const valorDeSala = (sala) => (sala && typeof sala === 'object' ? (sala.name ?? sala.nombre ?? sala.id) : sala);
+
 /**
- * La posición de una sala (por su `branch_id` del portal) en el orden en que
- * el negocio las nombra: La Popular, Salud 1 … Salud 5 y Bodega al final. Lo
- * que no está en el mapa (Administración) va al fondo.
+ * EL ORDEN DE LAS SUCURSALES, y el único sitio donde se decide (regla del
+ * usuario, 2026-12-28: «el orden debe salir bodega siempre abajo»): La Popular,
+ * Salud 1, 2, 3…, cualquier otra, Bodega, Administración, Externos y lo que no
+ * tiene sucursal.
  *
- * Pedido del usuario el 2026-09-30, sobre el Inicio de la app que las ponía
- * por venta: «siempre se debe ordenar por La Popular y luego de Salud 1 a
- * Salud n». Para ordenar: `lista.sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id))`.
+ * Es una regla y no una lista escrita: `tests/unit/ordenDeSucursales.test.js`
+ * falla si alguien escribe otra a mano. No es el reparto de Pedidos
+ * (`SUCURSALES`, `orden_despacho`): ése decide a quién le toca primero lo que
+ * no alcanza.
+ *
+ * Su gemela en la base es `public.orden_de_sucursal(text)`: si cambia una,
+ * cambia la otra.
+ *
+ * Recibe el id del portal, el nombre o la fila de la sucursal.
  */
-export const ordenDeSala = (branchId) => {
-    const erp = BRANCH_A_ERP[Number(branchId)];
-    const i = erp != null ? ERP_ORDEN.indexOf(erp) : -1;
-    return i >= 0 ? i : 99;
+export const ordenDeSala = (sala) => {
+    const valor = valorDeSala(sala);
+    if (valor == null || valor === '') return 9999;
+    const esId = !Number.isNaN(Number(valor));
+    if (esId && Number(valor) === BRANCH_ADMINISTRACION) return 950;
+    const nombre = String(esId ? (ERP_NAMES[BRANCH_A_ERP[Number(valor)]] ?? '') : valor).toLowerCase();
+    if (nombre.includes('popular')) return 0;
+    const salud = /^salud (\d+)/.exec(nombre);
+    if (salud) return Number(salud[1]);
+    if (nombre.startsWith('bodega')) return 900;
+    if (nombre.startsWith('admin')) return 950;
+    if (nombre.includes('externo')) return 960;
+    if (nombre.startsWith('sin ')) return 9999;
+    return 500;
 };
+
+/**
+ * Una copia de `lista` en ese orden. `leer` saca de cada fila el id, el nombre
+ * o la sucursal. Dos que no están en la regla se ordenan entre sí por su
+ * nombre; las filas de una misma sucursal conservan el orden que traían.
+ */
+export const ordenarSucursales = (lista, leer = (x) => x) =>
+    [...(lista || [])].sort((a, b) => ordenDeSala(leer(a)) - ordenDeSala(leer(b))
+        || String(valorDeSala(leer(a)) ?? '').localeCompare(String(valorDeSala(leer(b)) ?? ''), 'es', { numeric: true }));
+
+/** Las sucursales por su número del sistema de origen, en el mismo orden. */
+export const ERP_ORDEN = ordenarSucursales(Object.keys(ERP_NAMES).map(Number), (id) => ERP_NAMES[id]);
+
+/**
+ * Las sucursales que venden, por su id del portal: todas las del sistema de
+ * origen menos Bodega, que no vende y no tiene meta.
+ */
+export const SALAS_VENTA = ordenarSucursales(Object.keys(BRANCH_A_ERP).map(Number).filter((id) => BRANCH_A_ERP[id] !== ERP_BODEGA));
+
+/** Compara dos números del sistema de origen por ese orden; el desconocido, antes de Bodega. */
+export const porOrdenErp = (a, b) => ordenDeSala(ERP_NAMES[a] ?? 'otra') - ordenDeSala(ERP_NAMES[b] ?? 'otra');

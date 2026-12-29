@@ -39,6 +39,7 @@ import { leerPosicion, ubicacionNegada } from '../plataforma/ubicacion';
 import Formulario from '../componentes/encuestas/Formulario';
 
 import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 // La misma clave que el portal: lo elegido vale para HOY.
 const CLAVE = 'encuestas.aplicar.donde';
 function leerDonde() {
@@ -88,7 +89,7 @@ export default function EncuestasAplicar() {
       if (!e.canales.includes('entrevista') && !e.canales.includes('kiosco')) continue;
       for (const s of e.sucursales) m.set(s.branch_id, s.nombre);
     }
-    return [...m].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    return ordenarSucursales([...m].map(([id, nombre]) => ({ id, nombre })));
   }, [encuestas]);
   const hayCampo = (encuestas || []).some((e) => e.canales.includes('campo'));
 

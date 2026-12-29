@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { Target, Plus, History, AlertTriangle, RefreshCw, Search } from 'lucide-react';
 import Badge from '../../components/common/Badge';
@@ -9,9 +9,12 @@ import { DataTable, DataRow, DataCell } from '../../components/common/DataTable'
 import { Skeleton, SkeletonText, EmptyState } from '../../components/common/StateViews';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { fetchMetasHistorico } from '@nucleo/data/metas';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { agruparHistoricoPorMes, ymLabelCorto, TRAMO_CFG } from '@nucleo/utils/metasUtils';
 import { ordenarSucursales } from '@nucleo/constants/erp';
+import AvisoSinActualizar from './AvisoSinActualizar';
+
+const NINGUNO = [];
 
 // Las dos gráficas arrastran `recharts` (95 kB gzip) y esta es la última de las
 // cinco pestañas de Metas, así que viajan en su propio chunk. Leer el encabezado
@@ -45,23 +48,12 @@ const COLS = [
 const fmtPct = (v) => formatPct(v);
 
 export default function TabHistorico({ salaNombre, canEdit, onAgregarMeta, reloadKey, searchTerm, onClearSearch , alcanceTodas = false}) {
-    const [rows, setRows] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const { datos, cargando: loading, error, sinActualizar, releer } = useCargaEnSuSitio(
+        fetchMetasHistorico, { vuelta: reloadKey, fallo: 'Error al cargar el histórico' },
+    );
+    const rows = datos ?? NINGUNO;
     const [salaFilter, setSalaFilter] = useState('');
     const [soloConMeta, setSoloConMeta] = useState(false);
-    // Ver la nota del mismo contador en TabTablero: es la salida del error.
-    const [intento, setIntento] = useState(0);
-
-    useEffect(() => {
-        let alive = true;
-        setLoading(true); // eslint-disable-line react-hooks/set-state-in-effect -- reset del skeleton antes de re-fetch tras guardar una meta
-        setError(null);
-        fetchMetasHistorico()
-            .then((data) => { if (alive) { setRows(data); setLoading(false); } })
-            .catch((err) => { if (alive) { setError(mensajeAmigable(err, 'Error al cargar el histórico')); setLoading(false); } });
-        return () => { alive = false; };
-    }, [reloadKey, intento]);
 
     const salaOpts = useMemo(() => {
         return ordenarSucursales(new Set(rows.map((r) => r.branch_id))).map((id) => ({ value: String(id), label: salaNombre(id) }));
@@ -132,9 +124,10 @@ export default function TabHistorico({ salaNombre, canEdit, onAgregarMeta, reloa
                     iconClass="text-danger" glowClass="bg-danger/30"
                     title="No se pudo cargar el histórico"
                     subtitle={error}
-                    action={<Button variant="secondary" icon={RefreshCw} onClick={() => setIntento((n) => n + 1)}>Reintentar</Button>}
+                    action={<Button variant="secondary" icon={RefreshCw} onClick={releer}>Reintentar</Button>}
                 />
             )}
+            <AvisoSinActualizar motivo={sinActualizar} onReintentar={releer} />
 
             {/* Las gráficas van ENCIMA de la tabla: contestan «cómo venimos» de
                 un vistazo, y la tabla está para buscar un mes concreto. Leen las

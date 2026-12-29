@@ -26,7 +26,7 @@ import { fetchBonoActivo, fetchMesEnCurso, fetchMetasConfig, fetchMetasDashboard
 import { useNombreDeSucursal } from '@nucleo/hooks/useHistoricos';
 import { SALAS_VENTA, YM_INICIO_HISTORIA, resumenDeMetas, tramoLabel, ymHoySV, ymLabel, ymSumar } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import Semestral from '../componentes/metas/Semestral';
 import Gastos from '../componentes/metas/Gastos';
 import Segmentos from '../componentes/Segmentos';
@@ -45,38 +45,29 @@ import Bono from '../componentes/metas/Bono';
 import Historico from '../componentes/metas/Historico';
 import PasoYm from '../componentes/metas/PasoYm';
 import Confirmacion from '../componentes/metas/Confirmacion';
+import SinActualizar from '../componentes/metas/SinActualizar';
 import { TrasLaTransicion } from '../componentes/trasLaTransicion';
 
-function Tablero({ ym, setYm, sala, todas, user, salaNombre }) {
+const NINGUNA = [];
+const SIN_DESGLOSE = {};
+
+function Tablero({ ym, setYm, sala, todas, user, salaNombre, vuelta = 0 }) {
   const ymActual = ymHoySV();
-  const [rows, setRows] = useState(null);
-  const [desglose, setDesglose] = useState({});
-  const [bono, setBono] = useState(false);
-  const [mes, setMes] = useState(undefined);
-  const [error, setError] = useState(null);
   const esActual = ym === ymActual;
   const cerrado = ym < ymActual;
 
-  const cargar = useCallback(async () => {
-    try {
-      const [d, filas, b] = await Promise.all([fetchMetasDashboard(ym), fetchMetasRows([ym]).catch(() => []), fetchBonoActivo(ym).catch(() => null)]);
-      setRows(todas ? d : (d || []).filter((r) => String(r.branch_id) === String(user?.branchId)));
-      if (b !== null) setBono(b);
-      const x = {};
-      for (const f of filas) if (Number(f.monto_recuperacion) > 0) x[f.branch_id] = { base: Number(f.monto_base), recuperacion: Number(f.monto_recuperacion) };
-      setDesglose(x);
-      setError(null);
-    } catch (e) { setError(mensajeAmigable(e, 'Error al cargar las metas')); setRows([]); }
-  }, [ym, todas, user?.branchId]);
-  useEffect(() => { setRows(null); cargar(); }, [cargar]);
-  useEffect(() => {
-    if (!esActual) { setMes(undefined); return undefined; }
-    let vivo = true;
-    setMes(undefined);
-    fetchMesEnCurso(sala || (todas ? null : user?.branchId) || null)
-      .then((d) => { if (vivo) setMes(d); }).catch(() => { if (vivo) setMes(null); });
-    return () => { vivo = false; };
-  }, [esActual, sala, todas, user?.branchId]);
+  const { datos, error, sinActualizar, releer } = useCargaEnSuSitio(async () => {
+    const [d, filas, b] = await Promise.all([fetchMetasDashboard(ym), fetchMetasRows([ym]).catch(() => []), fetchBonoActivo(ym).catch(() => null)]);
+    const x = {};
+    for (const f of filas) if (Number(f.monto_recuperacion) > 0) x[f.branch_id] = { base: Number(f.monto_base), recuperacion: Number(f.monto_recuperacion) };
+    return { rows: todas ? (d || []) : (d || []).filter((r) => String(r.branch_id) === String(user?.branchId)), desglose: x, bono: b };
+  }, { clave: `${ym}|${todas}|${user?.branchId}`, vuelta, fallo: 'Error al cargar las metas' });
+  const rows = error ? NINGUNA : datos?.rows ?? null;
+  const desglose = datos?.desglose ?? SIN_DESGLOSE;
+  const bono = datos?.bono ?? false;
+  const salaDelMes = sala || (todas ? null : user?.branchId) || null;
+  const { datos: mes, cargando: cargandoMes, sinActualizar: mesSinActualizar, releer: releerMes } = useCargaEnSuSitio(
+    async () => (esActual ? fetchMesEnCurso(salaDelMes) : null), { clave: `${esActual}|${salaDelMes}`, vuelta });
 
   const visibles = useMemo(() => (rows || []).filter((r) => !sala || String(r.branch_id) === String(sala)), [rows, sala]);
   const r = useMemo(() => resumenDeMetas(rows || []), [rows]);
@@ -104,6 +95,7 @@ function Tablero({ ym, setYm, sala, todas, user, salaNombre }) {
         </>
       ) : null}
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+      <SinActualizar motivo={sinActualizar || mesSinActualizar} onReintentar={() => { releer(); releerMes(); }} />
       {rows == null ? <Cargando /> : visibles.map((f) => {
         const sinMeta = f.monto_meta == null;
         const color = COLOR_TRAMO[f.bono_tier] ?? MARCA.azul;
@@ -157,7 +149,7 @@ function Tablero({ ym, setYm, sala, todas, user, salaNombre }) {
       {esActual ? (
         <View style={{ gap: 10, marginTop: 6 }}>
           <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '800', marginHorizontal: 20 }}>{`Cómo va ${ymLabel(ym).toLowerCase()}`}</Text>
-          {mes === undefined ? <Indicador /> : mes ? (
+          {cargandoMes ? <Indicador /> : mes ? (
             <View style={{ marginHorizontal: 16, gap: 10 }}>
               <GraficaDelMes data={mes} />
               <Ranking data={mes} />
@@ -227,21 +219,21 @@ export default function Metas() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={() => { setRecargando(true); setLlave((k) => k + 1); setTimeout(() => setRecargando(false), 600); }} />}>
         <FiltrosActivos grupos={grupos} />
         {pestana === 'tablero' ? (
-          <Tablero key={llave} ym={ym} setYm={setYm} sala={sala === 'todas' ? null : sala} todas={todas} user={user} salaNombre={salaNombre} />
+          <Tablero vuelta={llave} ym={ym} setYm={setYm} sala={sala === 'todas' ? null : sala} todas={todas} user={user} salaNombre={salaNombre} />
         ) : pestana === 'bono' ? (
           <>
             <PasoYm ym={ymBono} onCambiar={setYmBono} min={YM_INICIO_HISTORIA} max={ymActual} actual={ymActual} />
-            <Bono key={llave} sala={todas ? salaBono : String(user?.branchId)} salaNombre={salaNombre} ym={ymBono} esMesActual={ymBono === ymActual} config={config}
+            <Bono vuelta={llave} sala={todas ? salaBono : String(user?.branchId)} salaNombre={salaNombre} ym={ymBono} esMesActual={ymBono === ymActual} config={config}
               canEdit={puedeEditar} onCambioBono={() => setLlave((k) => k + 1)} />
           </>
         ) : pestana === 'semestral' ? (
-          <Semestral key={llave} canApprove={puedeAprobar} />
+          <Semestral vuelta={llave} canApprove={puedeAprobar} />
         ) : pestana === 'gastos' ? (
-          <Gastos key={llave} canEdit={puedeEditar} onCambio={() => setLlave((k) => k + 1)} />
+          <Gastos vuelta={llave} canEdit={puedeEditar} onCambio={() => setLlave((k) => k + 1)} />
         ) : pestana === 'confirmacion' ? (
-          <Confirmacion key={llave} salaNombre={salaNombre} canEdit={puedeEditar} canApprove={puedeAprobar} onCambio={() => setLlave((k) => k + 1)} />
+          <Confirmacion vuelta={llave} salaNombre={salaNombre} canEdit={puedeEditar} canApprove={puedeAprobar} onCambio={() => setLlave((k) => k + 1)} />
         ) : (
-          <Historico key={llave} sala={sala === 'todas' ? null : sala} soloConMeta={conMeta === 'con_meta'} salaNombre={salaNombre} salasVisibles={salasVisibles} />
+          <Historico vuelta={llave} sala={sala === 'todas' ? null : sala} soloConMeta={conMeta === 'con_meta'} salaNombre={salaNombre} salasVisibles={salasVisibles} />
         )}
       </ScrollView>
       </TrasLaTransicion>

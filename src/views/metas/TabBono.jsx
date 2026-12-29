@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Coins, Users, AlertTriangle, RefreshCw, Wallet, UserMinus, Crown } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -15,8 +15,10 @@ import { SkeletonText, EmptyState } from '../../components/common/StateViews';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { fetchBonoMetaSala, setBonificaciones } from '@nucleo/data/metas';
 import { useToastStore } from '@nucleo/store/toastStore';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { ymHoySV, ymSumar, ymLabel, YM_INICIO_HISTORIA, SALAS_VENTA, TRAMO_CFG } from '@nucleo/utils/metasUtils';
+import AvisoSinActualizar from './AvisoSinActualizar';
 
 const COLS_BASE = [
     { key: 'persona', label: 'Persona' },
@@ -47,21 +49,10 @@ export default function TabBono({
     const showToast = useToastStore((s) => s.showToast);
     const [ym, setYm] = useState(ymActual);
     const [sala, setSala] = useState(() => String(defaultBranchId ?? SALAS_VENTA[0]));
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    // Igual que en las otras pestañas: es la salida del estado de error (§18.1).
-    const [intento, setIntento] = useState(0);
-
-    useEffect(() => {
-        let alive = true;
-        setLoading(true);   // reset del skeleton antes de re-fetch al cambiar de mes o de sala
-        setError(null);
-        fetchBonoMetaSala(sala, ym)
-            .then((d) => { if (alive) { setData(d); setLoading(false); } })
-            .catch((err) => { if (alive) { setError(mensajeAmigable(err, 'Error al cargar el bono')); setLoading(false); } });
-        return () => { alive = false; };
-    }, [sala, ym, reloadKey, intento]);
+    const { datos: data, cargando: loading, error, sinActualizar, releer } = useCargaEnSuSitio(
+        () => fetchBonoMetaSala(sala, ym),
+        { clave: `${sala}|${ym}`, vuelta: reloadKey, fallo: 'Error al cargar el bono' },
+    );
 
     const esMesActual = ym === ymActual;
     const personas = useMemo(() => data?.personas ?? [], [data]);
@@ -235,9 +226,10 @@ export default function TabBono({
                     iconClass="text-danger" glowClass="bg-danger/30"
                     title="No se pudo cargar el bono"
                     subtitle={error}
-                    action={<Button variant="secondary" icon={RefreshCw} onClick={() => setIntento((n) => n + 1)}>Reintentar</Button>}
+                    action={<Button variant="secondary" icon={RefreshCw} onClick={releer}>Reintentar</Button>}
                 />
             )}
+            <AvisoSinActualizar motivo={sinActualizar} onReintentar={releer} />
 
             {!loading && !error && metaSinAprobar && (
                 <Notice variant="warning" icon={AlertTriangle}>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { CheckCircle2, Undo2, Sparkles, CalendarCheck, AlertTriangle, RefreshCw, Search, Minus, Plus, ShieldCheck, TrendingUp, TrendingDown, Store, Target, RotateCcw } from 'lucide-react';
 import Badge from '../../components/common/Badge';
@@ -21,11 +21,14 @@ import {
     aprobarMetasLote, aprobarMetasPorAutorizacionLote,
 } from '@nucleo/data/metas';
 import ExplicacionMeta from './ExplicacionMeta';
+import AvisoSinActualizar from './AvisoSinActualizar';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
     ymHoySV, ymSumar, ymLabel, ymLabelCorto, diaHoySV, TRAMO_CFG,
     PASOS_MAX_META, baseDeMeta, montoAjustadoDeMeta, ESTADO_DE_META,
     EVENTO_DE_META, EVENTO_DE_META_SIN_MONTO, cambiosPorMeta,
+    ajustesQueSiguen, metasDelMesEnCurso, seguirPendientes,
 } from '@nucleo/utils/metasUtils';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -59,6 +62,8 @@ const RELLENO_TRAMO = { completo: 'bg-success', medio: 'bg-warning', nada: 'bg-d
 const COLORES_SALA = ['bg-chart-1', 'bg-chart-3', 'bg-chart-4', 'bg-chart-6', 'bg-chart-9', 'bg-content-2'];
 
 const ESTADO_CFG = ESTADO_DE_META;
+const NINGUNA = [];
+const SIN_CALCULO = {};
 
 // El ciclo del mes siguiente: el supervisor ajusta y confirma, el gerente
 // aprueba o devuelve con nota. También muestra el mes en curso si quedó
@@ -68,14 +73,6 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
     const ymActual = ymHoySV();
     const ymSig = ymSumar(ymActual, 1);
 
-    const [rows, setRows] = useState([]);
-    const [historico, setHistorico] = useState([]);
-    // El cálculo de la propuesta por mes y por sala: `{ [ym]: { [branch_id]: … } }`.
-    // Es la MISMA fuente que el panel «De dónde sale», y por eso el contexto de
-    // la tarjeta no puede decir un mes distinto del que usó la fórmula.
-    const [calc, setCalc] = useState({});
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
     // id → pasos de ajuste sobre la propuesta. Se guardan los PASOS y no el
     // monto: el supervisor no teclea una cifra, corre la exigencia.
     const [ajustes, setAjustes] = useState({});
@@ -96,44 +93,73 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
     const empPorId = useMemo(() => new Map((empleados || []).map((e) => [e.id, e])), [empleados]);
     const [busy, setBusy] = useState(null);       // id (o 'generar') en vuelo
 
-    const cargar = () => {
-        let alive = true;
-        setLoading(true);  
-        setError(null);
+    // Lo que se guardó y todavía no se relee: esas tarjetas esperan con sus
+    // botones apagados, porque lo que muestran ya no es lo que hay.
+    const [porReleer, setPorReleer] = useState(() => new Map());   // id → qué se hizo
+    const [haciendo, setHaciendo] = useState(null);                // 'devolver' | 'autorizar' | null
+    // Las del mes en curso que se oficializan en esta visita se quedan a la vista.
+    const [seguidas, setSeguidas] = useState(() => new Set());
+    // El botón que se tocó desaparece al cambiar de estado: el foco del teclado
+    // pasa a su tarjeta (o a la meta general, si fue una acción del grupo).
+    const enfocar = useRef(null);
+    const sitios = useRef(new Map());
+    const sitio = (clave) => (el) => { if (el) sitios.current.set(clave, el); else sitios.current.delete(clave); };
+    const lecturaDeCambios = useRef(0);
+
+    // Al guardar se relee SIN quitar la lista: antes se cambiaba entera por el
+    // esqueleto y la página se iba arriba (reporte del usuario, 2026-12-29).
+    const { datos, cargando: loading, error, sinActualizar, releer } = useCargaEnSuSitio(async () => {
         // Dos meses y dos llamadas: el cálculo de un mes depende del mes, así
         // que el contexto de una tarjeta de agosto y el de una de septiembre no
         // son el mismo objeto ni miran los mismos meses base.
-        Promise.all([
+        const [r, h, cAct, cSig] = await Promise.all([
             fetchMetasRows([ymActual, ymSig]),
             fetchMetasHistorico(),
             explicarMetasPropuestas(ymActual),
             explicarMetasPropuestas(ymSig),
-        ])
-            .then(([r, h, cAct, cSig]) => {
-                if (!alive) return;
-                const porMes = {};
-                for (const [ym, lista] of [[ymActual, cAct], [ymSig, cSig]]) {
-                    porMes[ym] = Object.fromEntries((lista || []).map((x) => [x.branch_id, x]));
-                }
-                setRows(r); setHistorico(h); setCalc(porMes); setAjustes({});
-                // Los paneles abiertos apuntan a filas que acaban de cambiar de
-                // estado: dejarlos abiertos sería ofrecer una acción sobre algo
-                // que ya no está.
-                setLoteAut(null); setAutorizando(null); setDevolviendo(null);
-                setLoading(false);
-                // El historial va después y aparte: depende de los ids, y si
-                // falla la pantalla sigue sirviendo para confirmar.
-                fetchMetasCambios(r.map((x) => x.id))
-                    .then((lista) => {
-                        if (!alive) return;
-                        setCambios(cambiosPorMeta(lista));
-                    })
-                    .catch(() => { if (alive) setCambios(null); });
-            })
-            .catch((err) => { if (alive) { setError(mensajeAmigable(err, 'No se pudieron cargar las metas')); setLoading(false); } });
-        return () => { alive = false; };
-    };
-    useEffect(cargar, [reloadKey, ymActual, ymSig]);
+        ]);
+        const porMes = {};
+        for (const [ym, lista] of [[ymActual, cAct], [ymSig, cSig]]) {
+            porMes[ym] = Object.fromEntries((lista || []).map((x) => [x.branch_id, x]));
+        }
+        return { rows: r, historico: h, calc: porMes };
+    }, {
+        clave: ymActual, vuelta: reloadKey, fallo: 'No se pudieron cargar las metas',
+        alLlegar: ({ rows: nuevas }, antes) => {
+            // De los ajustes sin confirmar se va sólo el de la meta que cambió.
+            setAjustes((a) => ajustesQueSiguen(a, antes?.rows, nuevas));
+            setSeguidas((v) => seguirPendientes(antes ? v : null, nuevas, ymActual));
+            setPorReleer(new Map());
+            // Un panel abierto sobre una meta que ya no espera aprobación
+            // ofrecería una acción que ya no existe. Los demás siguen abiertos.
+            const espera = new Set(nuevas.filter((x) => x.estado === 'confirmada_supervisor').map((x) => x.id));
+            setLoteAut((l) => (l?.ids.every((id) => espera.has(id)) ? l : null));
+            setAutorizando((id) => (espera.has(id) ? id : null));
+            setDevolviendo((id) => (espera.has(id) ? id : null));
+            // El historial va después y aparte: depende de los ids, y si
+            // falla la pantalla sigue sirviendo para confirmar.
+            const n = ++lecturaDeCambios.current;
+            fetchMetasCambios(nuevas.map((x) => x.id))
+                .then((lista) => { if (n === lecturaDeCambios.current) setCambios(cambiosPorMeta(lista)); })
+                .catch(() => { if (n === lecturaDeCambios.current) setCambios(null); });
+        },
+    });
+    const rows = datos?.rows ?? NINGUNA;
+    const historico = datos?.historico ?? NINGUNA;
+    // El cálculo de la propuesta por mes y por sala: `{ [ym]: { [branch_id]: … } }`.
+    // Es la MISMA fuente que el panel «De dónde sale», y por eso el contexto de
+    // la tarjeta no puede decir un mes distinto del que usó la fórmula.
+    const calc = datos?.calc ?? SIN_CALCULO;
+
+    useEffect(() => {
+        const clave = enfocar.current;
+        if (clave == null || busy != null || (porReleer.size > 0 && !sinActualizar)) return;
+        enfocar.current = null;
+        // Sólo si el foco se perdió: quien ya siguió con otra cosa no se mueve.
+        if (document.activeElement && document.activeElement !== document.body) return;
+        sitios.current.get(clave)?.focus({ preventScroll: true });
+    }, [busy, porReleer, sinActualizar, datos]);
+    const reintentar = (foco) => { enfocar.current = foco; releer(); };
 
     // La lista de gerentes se pide una vez: alimenta el selector de «quién
     // autorizó» y también resuelve el nombre en las metas ya asentadas.
@@ -172,7 +198,8 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
     // El aviso cuenta TODAS las pendientes del mes: es un hecho del mes, no del
     // filtro. Las tarjetas de abajo sí siguen al buscador.
     const pendientesTodas = rows.filter((r) => r.year_month === ymActual && r.estado !== 'oficial');
-    const pendientesActual = pendientesTodas.filter(coincide);
+    const todasDelActual = metasDelMesEnCurso(rows, ymActual, seguidas);
+    const delMesActual = todasDelActual.filter(coincide);
     // Sin filtrar: distingue «no hay propuestas» de «el buscador las escondió».
     const hayDelMesSig = rows.some((r) => r.year_month === ymSig);
 
@@ -209,13 +236,17 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
 
     // La bitácora la anota cada función de datos al guardar (D3): acá sólo van
     // los detalles legibles como su `contexto`.
-    const accion = async (fn, id, okTitle, okBody) => {
+    // `ids`: las metas que toca, para apagar sólo sus tarjetas hasta releer.
+    // `foco`: a dónde vuelve el teclado.
+    const accion = async (fn, id, okTitle, okBody, { ids = [id], foco = id, que = null } = {}) => {
+        setHaciendo(que);
         setBusy(id);
+        enfocar.current = foco;
         try {
             await fn();
             showToast(okTitle, okBody, 'success');
-            onChanged?.();
-            cargar();
+            setPorReleer((v) => new Map([...v, ...ids.map((x) => /** @type {[any, any]} */ ([x, que]))]));
+            if (onChanged) onChanged(); else releer();
         } catch (err) {
             showToast('Error', mensajeAmigable(err), 'error');
         } finally {
@@ -251,12 +282,14 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
             salas: porAprobar.map((r) => salaEnBitacora(r.branch_id)).join(', '),
         };
 
+        const espera = busy != null || filas.some((r) => porReleer.has(r.id));
+
         return (
             <>
                 <div className="flex flex-wrap items-center gap-2 justify-end">
                     {verConfirmar && (
                         <Button
-                            variant="primary" icon={CheckCircle2} disabled={busy != null}
+                            variant="primary" icon={CheckCircle2} disabled={espera}
                             onClick={() => accion(
                                 () => confirmarMetasLote(porConfirmar.map((r) => ({ id: r.id, monto: montoDe(r) })),
                                     { mes, total: totalConfirmar,
@@ -264,6 +297,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                 'lote-confirmar',
                                 'Metas confirmadas',
                                 `${porConfirmar.length} sucursales · ${formatMoney(totalConfirmar)}. Al confirmar todas, le llegan al gerente general.`,
+                                { ids: porConfirmar.map((r) => r.id), foco: mes },
                             )}
                         >
                             {busy === 'lote-confirmar'
@@ -273,12 +307,13 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                     )}
                     {verAprobar && (
                         <Button
-                            variant="primary" icon={CheckCircle2} disabled={busy != null}
+                            variant="primary" icon={CheckCircle2} disabled={espera}
                             onClick={() => accion(
                                 () => aprobarMetasLote(idsAprobar, detalleAprobar),
                                 'lote-aprobar',
                                 'Metas aprobadas',
                                 `${porAprobar.length} sucursales quedaron oficiales. Cada una ve la suya.`,
+                                { ids: idsAprobar, foco: mes },
                             )}
                         >
                             {busy === 'lote-aprobar'
@@ -288,7 +323,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                     )}
                     {verAutorizar && (
                         <Button
-                            variant="secondary" icon={ShieldCheck} disabled={busy != null}
+                            variant="secondary" icon={ShieldCheck} disabled={espera}
                             onClick={() => {
                                 setAutorizando(null);
                                 setLoteAut(loteAut?.mes === mes ? null : { mes, ids: idsAprobar, cuantas: porAprobar.length, total: totalAprobar });
@@ -319,7 +354,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                         />
                         <Button
                             variant="primary" icon={ShieldCheck}
-                            disabled={busy != null || !quienAut || !notaAut.trim()}
+                            disabled={espera || !quienAut || !notaAut.trim()}
                             onClick={() => accion(
                                 () => aprobarMetasPorAutorizacionLote({
                                     ids: loteAut.ids, autorizoPor: quienAut, nota: notaAut.trim(),
@@ -328,6 +363,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                 'lote-autorizar',
                                 'Metas oficiales',
                                 `${loteAut.cuantas} sucursales quedaron oficiales con esa autorización. A quien autorizó le llegó el aviso.`,
+                                { ids: loteAut.ids, foco: mes },
                             )}
                         >
                             {busy === 'lote-autorizar'
@@ -398,7 +434,8 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
             ? Math.round((confirmadas.reduce((s, r) => s + baseDe(r), 0) - propuestoTotal) * 100) / 100 : null;
 
         return (
-            <div data-surface="card" className="p-5 md:p-6 space-y-5">
+            <div ref={sitio(mes)} tabIndex={-1} role="group" aria-label={`Meta general de ${ymLabel(mes).toLowerCase()}`}
+                data-surface="card" className="p-5 md:p-6 space-y-5">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div className="min-w-0">
                         <p className="flex items-center gap-2 text-micro font-black uppercase tracking-widest text-content-3">
@@ -489,6 +526,10 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
 
     const filaMeta = (r) => {
         const es = ESTADO_CFG[r.estado] || ESTADO_CFG.propuesta;
+        const atrasada = porReleer.has(r.id);
+        const espera = busy != null || atrasada;
+        const guardando = busy === r.id || (atrasada && !sinActualizar);
+        const que = busy === r.id ? haciendo : porReleer.get(r.id);
         // El cálculo de ESTA tarjeta: el de su mes y su sala.
         const c = calc[r.year_month]?.[r.branch_id] || null;
         const anioPasado = histIdx.get(`${r.branch_id}|${ymSumar(r.year_month, -12)}`);
@@ -579,7 +620,8 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
         };
 
         return (
-            <article key={r.id} data-surface="card" className="p-5 flex flex-col gap-4">
+            <article key={r.id} ref={sitio(r.id)} tabIndex={-1} aria-label={`${salaNombre(r.branch_id)}: ${es.label}`}
+                aria-busy={guardando || undefined} data-surface="card" className="p-5 flex flex-col gap-4">
                 <header className="flex items-center gap-3">
                     <span className="size-10 shrink-0 rounded-xl bg-chart-1/10 text-chart-1-text grid place-items-center">
                         <Store size={18} aria-hidden />
@@ -707,12 +749,12 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                     <div className="space-y-2.5">
                         <div className="grid grid-cols-2 gap-2">
                             <Button variant="secondary" size="sm" icon={Minus} className="w-full"
-                                disabled={busy != null || pasos <= -PASOS_MAX}
+                                disabled={espera || pasos <= -PASOS_MAX}
                                 onClick={() => mover(-1)}>
                                 Bajar 1%
                             </Button>
                             <Button variant="secondary" size="sm" icon={Plus} className="w-full"
-                                disabled={busy != null || pasos >= PASOS_MAX}
+                                disabled={espera || pasos >= PASOS_MAX}
                                 onClick={() => mover(1)}>
                                 Subir 1%
                             </Button>
@@ -738,7 +780,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                             <input
                                 type="range" min={-PASOS_MAX} max={PASOS_MAX} step={1}
                                 value={pasos}
-                                disabled={busy != null}
+                                disabled={espera}
                                 onChange={(e) => setAjustes((a) => ({ ...a, [r.id]: Number(e.target.value) }))}
                                 aria-label="Ajuste sobre la propuesta del sistema"
                                 aria-valuetext={pasos === 0 ? 'Igual a la propuesta' : `${pasos > 0 ? 'más' : 'menos'} ${Math.abs(pasos)} por ciento`}
@@ -764,7 +806,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                 </p>
                             )}
                             {pasos !== 0 && (
-                                <Button variant="ghost" size="sm" icon={RotateCcw} className="shrink-0"
+                                <Button variant="ghost" size="sm" icon={RotateCcw} className="shrink-0" disabled={espera}
                                     onClick={() => setAjustes((x) => ({ ...x, [r.id]: 0 }))}>
                                     Restablecer
                                 </Button>
@@ -838,11 +880,17 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                     </div>
                 )}
 
+                {atrasada && (
+                    <AvisoSinActualizar motivo={sinActualizar} onReintentar={() => reintentar(r.id)}>
+                        Quedó guardado, pero no se pudo actualizar.
+                    </AvisoSinActualizar>
+                )}
+
                 <div className="flex flex-wrap gap-2 mt-auto pt-1">
                     {editable && (
                         <Button
                             variant="primary" icon={CheckCircle2} className="flex-1"
-                            disabled={busy != null || !Number.isFinite(montoNum) || montoNum <= 0}
+                            disabled={espera || !Number.isFinite(montoNum) || montoNum <= 0}
                             onClick={() => accion(
                                 () => confirmarMeta({ id: r.id, monto: montoNum },
                                     { sala: salaEnBitacora(r.branch_id), mes: r.year_month }),
@@ -850,13 +898,13 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                 'Meta confirmada', `${salaNombre(r.branch_id)} · ${formatMoney(montoNum)}. Al confirmar todas, le llegan al gerente general.`,
                             )}
                         >
-                            {busy === r.id ? 'Confirmando…' : 'Confirmar'}
+                            {guardando ? 'Confirmando…' : 'Confirmar'}
                         </Button>
                     )}
                     {canApprove && r.estado === 'confirmada_supervisor' && (
                         <>
                             <Button
-                                variant="primary" icon={CheckCircle2} disabled={busy != null}
+                                variant="primary" icon={CheckCircle2} disabled={espera}
                                 onClick={() => accion(
                                     // Solo se manda el monto si de verdad se movió: mandarlo
                                     // siempre haría que el servidor lo lea como un ajuste y
@@ -871,9 +919,9 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                         : `${salaNombre(r.branch_id)} quedó oficial.`,
                                 )}
                             >
-                                {busy === r.id ? 'Aprobando…' : 'Aprobar'}
+                                {guardando && !que ? 'Aprobando…' : 'Aprobar'}
                             </Button>
-                            <Button variant="secondary" icon={Undo2} disabled={busy != null}
+                            <Button variant="secondary" icon={Undo2} disabled={espera}
                                 onClick={() => { setDevolviendo(devolviendo === r.id ? null : r.id); setNotaDev(''); }}>
                                 Devolver
                             </Button>
@@ -883,7 +931,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                         entra al portal. Solo aparece a quien NO puede aprobar:
                         el que sí puede, aprueba y listo. */}
                     {!canApprove && canEdit && r.estado === 'confirmada_supervisor' && (
-                        <Button variant="secondary" icon={ShieldCheck} disabled={busy != null}
+                        <Button variant="secondary" icon={ShieldCheck} disabled={espera}
                             onClick={() => {
                                 setLoteAut(null);   // dos paneles abiertos a la vez piden lo mismo dos veces
                                 setAutorizando(autorizando === r.id ? null : r.id);
@@ -912,7 +960,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                         />
                         <Button
                             variant="primary" icon={ShieldCheck}
-                            disabled={busy != null || !quienAut || !notaAut.trim()}
+                            disabled={espera || !quienAut || !notaAut.trim()}
                             onClick={() => accion(
                                 () => aprobarMetaPorAutorizacion({
                                     id: r.id, autorizoPor: quienAut, nota: notaAut.trim(),
@@ -925,9 +973,10 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                                 pasos !== 0
                                     ? `Quedó en ${formatMoney(montoNum + recuperacion)} con esa autorización. Al supervisor de ventas le llegó el aviso del cambio.`
                                     : 'Quedó oficial con esa autorización. A quien autorizó le llegó el aviso.',
+                                { que: 'autorizar' },
                             )}
                         >
-                            Dejar oficial con esta autorización
+                            {guardando && que === 'autorizar' ? 'Guardando…' : 'Dejar oficial con esta autorización'}
                         </Button>
                     </div>
                 )}
@@ -950,15 +999,16 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                         />
                         <Button
                             variant="destructive" icon={Undo2}
-                            disabled={busy != null || !notaDev.trim()}
+                            disabled={espera || !notaDev.trim()}
                             onClick={() => accion(
                                 () => devolverMeta({ id: r.id, nota: notaDev.trim() },
                                     { sala: salaEnBitacora(r.branch_id), mes: r.year_month }),
                                 r.id,
                                 'Meta devuelta', 'Le llega la nota al supervisor de ventas.',
+                                { que: 'devolver' },
                             )}
                         >
-                            Devolver con esta nota
+                            {guardando && que === 'devolver' ? 'Devolviendo…' : 'Devolver con esta nota'}
                         </Button>
                     </div>
                 )}
@@ -980,33 +1030,36 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                 iconClass="text-danger" glowClass="bg-danger/30"
                 title="No se pudieron cargar las metas"
                 subtitle={error}
-                action={<Button variant="secondary" icon={RefreshCw} onClick={cargar}>Reintentar</Button>}
+                action={<Button variant="secondary" icon={RefreshCw} onClick={releer}>Reintentar</Button>}
             />
         );
     }
 
     return (
         <div className="space-y-6">
-            {pendientesTodas.length > 0 && (
+            <AvisoSinActualizar motivo={sinActualizar} onReintentar={() => reintentar(delMesSig.length ? ymSig : ymActual)} />
+            {todasDelActual.length > 0 && (
                 <section className="space-y-3">
-                    <Notice variant="warning" icon={CalendarCheck}>
-                        {ymLabel(ymActual)} ya empezó y {pendientesTodas.length === 1
-                            ? 'una meta sigue sin oficializar'
-                            : `${pendientesTodas.length} metas siguen sin oficializar`}. Las sucursales la ven como pendiente.
-                    </Notice>
-                    {pendientesActual.length > 0 && resumenGeneral(pendientesActual, ymActual)}
-                    {pendientesActual.length === 0 ? (
+                    {pendientesTodas.length > 0 && (
+                        <Notice variant="warning" icon={CalendarCheck}>
+                            {ymLabel(ymActual)} ya empezó y {pendientesTodas.length === 1
+                                ? 'una meta sigue sin oficializar'
+                                : `${pendientesTodas.length} metas siguen sin oficializar`}. Las sucursales la ven como pendiente.
+                        </Notice>
+                    )}
+                    {delMesActual.length > 0 && resumenGeneral(delMesActual, ymActual)}
+                    {delMesActual.length === 0 ? (
                         <EmptyState
                             compact icon={Search}
                             title="Sin resultados"
-                            subtitle={`Ninguna de las ${pendientesTodas.length} metas sin oficializar coincide con "${searchTerm?.trim()}".`}
+                            subtitle={`Ninguna de las ${todasDelActual.length} metas coincide con "${searchTerm?.trim()}".`}
                             action={onClearSearch && (
                                 <Button variant="secondary" onClick={onClearSearch}>Limpiar la búsqueda</Button>
                             )}
                         />
                     ) : (
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                            {pendientesActual.map(filaMeta)}
+                            {delMesActual.map(filaMeta)}
                         </div>
                     )}
                 </section>
@@ -1042,11 +1095,12 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
                             subtitle={`El día ${diaPropuesta} el portal las propone solo, con el ritmo de los últimos 3 meses.`}
                             action={canEdit && (
                                 <Button
-                                    variant="primary" icon={Sparkles} disabled={busy != null}
+                                    variant="primary" icon={Sparkles} disabled={busy != null || porReleer.has('generar')}
                                     onClick={() => accion(
                                         async () => { const n = await generarPropuestas({ mes: ymSig }); if (!n) throw new Error('No había nada que proponer'); },
                                         'generar',
                                         'Propuestas listas', 'Revisa cada sucursal, ajusta el monto si hace falta y confirma.',
+                                        { foco: ymSig },
                                     )}
                                 >
                                     {busy === 'generar' ? 'Calculando…' : 'Generar propuestas ahora'}
@@ -1065,7 +1119,7 @@ export default function TabConfirmacion({ salaNombre, canEdit, canApprove, reloa
             {/* Antes del día de la propuesta y sin nada pendiente del mes en
                 curso, la pestaña quedaría en blanco. Decir cuándo aparece algo
                 es la respuesta a la pregunta que uno se hace mirándola. */}
-            {!mostrarMesSig && pendientesTodas.length === 0 && (
+            {!mostrarMesSig && todasDelActual.length === 0 && (
                 <EmptyState
                     compact icon={CalendarCheck}
                     title="Sin metas por confirmar"

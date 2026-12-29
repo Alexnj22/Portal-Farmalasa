@@ -268,6 +268,32 @@ export function montoAjustadoDeMeta(r, pasos = 0) {
     return base > 0 ? Math.round(base * (1 + PASO_AJUSTE_META * pasos) * 100) / 100 : 0;
 }
 
+/**
+ * Los ajustes sin confirmar que siguen valiendo tras releer: los de las metas
+ * que no cambiaron. La que se confirmó cambió de estado, y si otra persona le
+ * movió la base, esos pasos ya no dan el monto que se veía.
+ */
+export function ajustesQueSiguen(ajustes, antes, ahora) {
+    const previa = new Map((antes || []).map((r) => [String(r.id), r]));
+    const nueva = new Map((ahora || []).map((r) => [String(r.id), r]));
+    return Object.fromEntries(Object.entries(ajustes || {}).filter(([id]) => {
+        const a = previa.get(id), b = nueva.get(id);
+        return a && b && a.estado === b.estado && baseDeMeta(a) === baseDeMeta(b);
+    }));
+}
+
+/**
+ * Las metas del mes en curso que se muestran en Confirmación: las que faltan
+ * por oficializar y las que se oficializaron en esta visita (`seguidas`), para
+ * que la tarjeta cambie en su sitio en vez de desaparecer.
+ */
+export const metasDelMesEnCurso = (rows, ym, seguidas) =>
+    (rows || []).filter((r) => r.year_month === ym && (r.estado !== 'oficial' || seguidas?.has(r.id)));
+
+/** `seguidas` más las que en esta lectura faltan por oficializar. */
+export const seguirPendientes = (seguidas, rows, ym) =>
+    new Set([...(seguidas || []), ...metasDelMesEnCurso(rows, ym).map((r) => r.id)]);
+
 export const ESTADO_DE_META = {
     propuesta: { label: 'Propuesta', variante: 'chart-1' },
     confirmada_supervisor: { label: 'Espera aprobación', variante: 'warning' },

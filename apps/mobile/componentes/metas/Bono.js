@@ -7,7 +7,7 @@
 // Encender, apagar y la vigencia de las bonificaciones (Este mes / Indefinido),
 // con `metas` editar, con la MISMA llamada del portal (`setBonificaciones`). Es
 // un interruptor de toda la red: cada cambio pide confirmación.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import Interruptor from '../Interruptor';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -15,6 +15,7 @@ import { fetchBonoMetaSala, setBonificaciones } from '@nucleo/data/metas';
 import { TRAMO_CFG, ymHoySV, ymLabel } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { Aviso, Cargando } from '../formulario/Piezas';
 import { Pildora } from '../avisos/Piezas';
@@ -26,17 +27,13 @@ import { MARCA } from '../inicio/marca';
 import { COLOR_TRAMO } from './Mes';
 import { fallo, listo, trabajando } from '../Progreso';
 import Tocable from '../Tocable';
+import SinActualizar from './SinActualizar';
 
-export default function Bono({ sala, salaNombre, ym, esMesActual, config, canEdit = false, onCambioBono }) {
+export default function Bono({ sala, salaNombre, ym, esMesActual, config, canEdit = false, vuelta = 0, onCambioBono }) {
   const empleados = useStaffStore((s) => s.employees);
   const porId = useMemo(() => new Map((empleados || []).map((e) => [String(e.id), e])), [empleados]);
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const cargar = useCallback(async () => {
-    try { setData(await fetchBonoMetaSala(sala, ym)); setError(null); }
-    catch (e) { setError(mensajeAmigable(e, 'Error al cargar el bono')); setData(null); }
-  }, [sala, ym]);
-  useEffect(() => { setData(null); cargar(); }, [cargar]);
+  const { datos: data, error, sinActualizar, releer } = useCargaEnSuSitio(() => fetchBonoMetaSala(sala, ym),
+    { clave: `${sala}|${ym}`, vuelta, fallo: 'Error al cargar el bono' });
 
   const personas = data?.personas ?? [];
   const sinMeta = data != null && data.meta == null;
@@ -100,6 +97,7 @@ export default function Bono({ sala, salaNombre, ym, esMesActual, config, canEdi
         </Vidrio>
       </View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+      <SinActualizar motivo={sinActualizar} onReintentar={releer} />
       {data == null && !error ? <Cargando /> : null}
       {data ? (
         <>

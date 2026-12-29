@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { Target, TrendingUp, Gauge, BarChart3, Plus, AlertTriangle, RefreshCw, Search, Eye, EyeOff } from 'lucide-react';
 import Badge from '../../components/common/Badge';
@@ -13,10 +13,13 @@ import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import GraficaMes from './GraficaMes';
 import RankingVendedores from './RankingVendedores';
 import { fetchMetasDashboard, fetchMetasRows, fetchMesEnCurso, fetchBonoActivo } from '@nucleo/data/metas';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { ymHoySV, ymSumar, ymLabel, YM_INICIO_HISTORIA, TRAMO_CFG, tramoLabel, resumenDeMetas } from '@nucleo/utils/metasUtils';
+import AvisoSinActualizar from './AvisoSinActualizar';
 
 const fmtPct = (v) => formatPct(v);
+const NINGUNA = [];
+const SIN_DESGLOSE = {};
 
 // Lo que se pinta en lugar de un monto con el ojo cerrado — el mismo de Ventas.
 const MONTO_OCULTO = '••••••';
@@ -25,34 +28,43 @@ export default function TabTablero({ salaNombre, canEdit, onAgregarMeta, reloadK
     const ymActual = ymHoySV();
     const ymMax = ymSumar(ymActual, 1);
     const [ym, setYm] = useState(ymActual);
-    const [rows, setRows] = useState([]);
     // Las dos mitades de la meta (venta y recuperación de gastos) para poder
     // mostrar el desglose. Vienen aparte y no de `get_metas_dashboard` porque
     // cambiarle las columnas a ese RPC obliga a recrearlo, y lo consumen además
     // el widget de la sala y el bono.
-    const [desglose, setDesglose] = useState({});
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    // Contador de reintentos: es lo que le da SALIDA al estado de error (§18.1
-    // — un vacío sin acción es una pantalla muerta). Solo cambia de valor para
-    // re-disparar el efecto.
-    const [intento, setIntento] = useState(0);
+    const { datos, cargando: loading, error, sinActualizar, releer } = useCargaEnSuSitio(async () => {
+        const [data, filas, bono] = await Promise.all([
+            fetchMetasDashboard(ym),
+            fetchMetasRows([ym]).catch(() => []),
+            // Si esta falla no se cae el tablero: se queda con lo que la vista
+            // ya sabía. Un rótulo con el nombre viejo es mucho menos que una
+            // pantalla en blanco.
+            fetchBonoActivo(ym).catch(() => null),
+        ]);
+        const d = {};
+        for (const f of filas) {
+            if (Number(f.monto_recuperacion) > 0) {
+                d[f.branch_id] = { base: Number(f.monto_base), recuperacion: Number(f.monto_recuperacion) };
+            }
+        }
+        return { rows: data, desglose: d, bono };
+    }, { clave: ym, vuelta: reloadKey, fallo: 'Error al cargar las metas' });
+    const rows = datos?.rows ?? NINGUNA;
+    const desglose = datos?.desglose ?? SIN_DESGLOSE;
 
     // ¿El bono estaba activo en el mes que se está mirando? La pregunta es por
     // MES —se puede encender «sólo este mes»— así que no alcanza con el
     // booleano de la vista, que no sabe qué mes tiene puesto el stepper. La
     // contesta la base, que es donde vive la regla.
     //
-    // Se siembra con lo que la vista ya sabe para que la primera pintada no
-    // parpadee de un juego de nombres al otro.
-    const [bonoActivo, setBonoActivo] = useState(!!bonificacionesActivas);
+    // Mientras llega vale lo que la vista ya sabe, para que la primera pintada
+    // no parpadee de un juego de nombres al otro.
+    const bonoActivo = datos?.bono ?? !!bonificacionesActivas;
 
     // El mes en curso: cómo va y quién vende. Vive aparte del tablero porque
     // responde otra pregunta y se pide por sala — '' es todas juntas.
     const [salaMes, setSalaMes] = useState('');
     const [vistaMes, setVistaMes] = useState('dias');
-    const [mes, setMes] = useState(null);
-    const [cargandoMes, setCargandoMes] = useState(true);
 
     // El ojo de la píldora, como en Ventas: con los montos ocultos el tablero
     // se lee sólo en porcentajes, para mostrarlo en pantalla sin decir cuánto
@@ -60,56 +72,18 @@ export default function TabTablero({ salaNombre, canEdit, onAgregarMeta, reloadK
     const [ocultarMontos, setOcultarMontos] = useState(false);
     const dinero = (v) => (ocultarMontos ? MONTO_OCULTO : formatMoney(v));
 
-    useEffect(() => {
-        let alive = true;
-        setLoading(true); // eslint-disable-line react-hooks/set-state-in-effect -- reset del skeleton antes de re-fetch al cambiar de mes
-        setError(null);
-        Promise.all([
-            fetchMetasDashboard(ym),
-            fetchMetasRows([ym]).catch(() => []),
-            // Si esta falla no se cae el tablero: se queda con lo que la vista
-            // ya sabía. Un rótulo con el nombre viejo es mucho menos que una
-            // pantalla en blanco.
-            fetchBonoActivo(ym).catch(() => null),
-        ])
-            .then(([data, filas, bono]) => {
-                if (!alive) return;
-                setRows(data);
-                if (bono !== null) setBonoActivo(bono);
-                const d = {};
-                for (const f of filas) {
-                    if (Number(f.monto_recuperacion) > 0) {
-                        d[f.branch_id] = { base: Number(f.monto_base), recuperacion: Number(f.monto_recuperacion) };
-                    }
-                }
-                setDesglose(d);
-                setLoading(false);
-            })
-            .catch((err) => { if (alive) { setError(mensajeAmigable(err, 'Error al cargar las metas')); setLoading(false); } });
-        return () => { alive = false; };
-    }, [ym, reloadKey, intento]);
-
     const esMesActual = ym === ymActual;
     const cerrado = ym < ymActual;
 
     // Solo tiene sentido para el mes en curso: «cómo va» y «quién está
     // vendiendo» son preguntas del presente. En un mes cerrado la respuesta ya
     // está en la tarjeta y en el Histórico.
-    useEffect(() => {
-        // No hace falta limpiar `mes` al salir del mes en curso: la sección
-        // entera está detrás de `esMesActual`, y al volver el skeleton se
-        // enciende antes del fetch. O sea que el dato viejo no se ve nunca —
-        // y borrarlo era un setState sincrónico dentro del efecto.
-        if (!esMesActual) return;
-        let alive = true;
-        setCargandoMes(true); // eslint-disable-line react-hooks/set-state-in-effect -- reset del skeleton al cambiar de sala
-        fetchMesEnCurso(salaMes || null)
-            .then((d) => { if (alive) { setMes(d); setCargandoMes(false); } })
-            // Sin esto la sección no aparece y el resto del tablero sigue vivo:
-            // es un agregado, no el contenido principal.
-            .catch(() => { if (alive) { setMes(null); setCargandoMes(false); } });
-        return () => { alive = false; };
-    }, [esMesActual, salaMes, reloadKey, intento]);
+    // Si falla, la sección no aparece y el resto del tablero sigue vivo: es un
+    // agregado, no el contenido principal.
+    const { datos: mes, cargando: cargandoMes, sinActualizar: mesSinActualizar, releer: releerMes } = useCargaEnSuSitio(
+        async () => (esMesActual ? fetchMesEnCurso(salaMes || null) : null),
+        { clave: `${esMesActual}|${salaMes}`, vuelta: reloadKey },
+    );
 
     // El filtro de sala de la píldora recorta la vista ENTERA: las tarjetas y
     // las gráficas de abajo. Un filtro que solo tocara una sección dejaría a la
@@ -264,9 +238,10 @@ export default function TabTablero({ salaNombre, canEdit, onAgregarMeta, reloadK
                     iconClass="text-danger" glowClass="bg-danger/30"
                     title="No se pudieron cargar las metas"
                     subtitle={error}
-                    action={<Button variant="secondary" icon={RefreshCw} onClick={() => setIntento((n) => n + 1)}>Reintentar</Button>}
+                    action={<Button variant="secondary" icon={RefreshCw} onClick={() => { releer(); releerMes(); }}>Reintentar</Button>}
                 />
             )}
+            <AvisoSinActualizar motivo={sinActualizar || mesSinActualizar} onReintentar={() => { releer(); releerMes(); }} />
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {loading

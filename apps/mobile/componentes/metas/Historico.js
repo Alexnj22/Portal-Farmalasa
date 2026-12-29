@@ -3,12 +3,12 @@
 // tramo; arriba dos gráficas (cumplimiento por mes contra el 95% y el 100%, y
 // la meta como listón sobre la venta de cada mes). Las gráficas leen las MISMAS
 // filas ya filtradas (núcleo: `agruparHistoricoPorMes`).
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { fetchMetasHistorico } from '@nucleo/data/metas';
 import { TRAMO_CFG, agruparHistoricoPorMes, ymLabelCorto } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatMoneyCorto, formatPct } from '@nucleo/utils/formatNumber';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { Aviso, Cargando, Vacio } from '../formulario/Piezas';
 import { Pildora } from '../avisos/Piezas';
 import Vidrio from '../Vidrio';
@@ -17,19 +17,14 @@ import { MARCA } from '../inicio/marca';
 import Grafica from './Graficas';
 import { COLOR_TRAMO } from './Mes';
 import { MAYUSCULAS } from '../../tema/mayusculas';
+import SinActualizar from './SinActualizar';
 
 const Titulo = ({ children }) => (
   <Text style={{ color: colorSistema.texto2, fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: MAYUSCULAS }}>{children}</Text>
 );
 
-export default function Historico({ sala, soloConMeta, salaNombre, salasVisibles }) {
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState(null);
-  const cargar = useCallback(async () => {
-    try { setRows(await fetchMetasHistorico()); setError(null); }
-    catch (e) { setError(mensajeAmigable(e, 'Error al cargar el histórico')); setRows([]); }
-  }, []);
-  useEffect(() => { cargar(); }, [cargar]);
+export default function Historico({ sala, soloConMeta, salaNombre, salasVisibles, vuelta = 0 }) {
+  const { datos: rows, cargando, error, sinActualizar, releer } = useCargaEnSuSitio(fetchMetasHistorico, { vuelta, fallo: 'Error al cargar el histórico' });
 
   const filtradas = useMemo(() => (rows || []).filter((r) => {
     if (salasVisibles && !salasVisibles.has(String(r.branch_id))) return false;
@@ -39,7 +34,7 @@ export default function Historico({ sala, soloConMeta, salaNombre, salasVisibles
   }), [rows, sala, soloConMeta, salasVisibles]);
   const meses = useMemo(() => agruparHistoricoPorMes(filtradas), [filtradas]);
 
-  if (rows == null) return <Cargando />;
+  if (cargando) return <Cargando />;
   const pcts = meses.map((m) => m.pct).filter((v) => v != null);
   const mejor = meses.length ? meses.reduce((a, b) => (b.pct > a.pct ? b : a)) : null;
   const peor = meses.length ? meses.reduce((a, b) => (b.pct < a.pct ? b : a)) : null;
@@ -47,6 +42,7 @@ export default function Historico({ sala, soloConMeta, salaNombre, salasVisibles
   return (
     <View style={{ gap: 10 }}>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+      <SinActualizar motivo={sinActualizar} onReintentar={releer} />
       {meses.length >= 2 ? (
         <>
           <View style={{ marginHorizontal: 16 }}>

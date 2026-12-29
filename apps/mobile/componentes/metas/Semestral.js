@@ -9,7 +9,7 @@
 // Quien ya no trabaja no se paga ni se niega solo: gerencia decide, con motivo.
 // Sin esas decisiones no se aprueba. Aprobar congela la hoja; reabrir pide
 // motivo. La cuenta es del núcleo (`resumenDelSemestre`), la misma del portal.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -18,6 +18,7 @@ import {
   ESTADO_MES_SEMESTRAL, ROTULO_DE_BAJA, SEMESTRE_INICIO, csvDelSemestre, resumenDelSemestre,
   semestreDe, semestreLabel, semestrePagoLabel, semestreSumar, ymHoySV, ymLabelCorto,
 } from '@nucleo/utils/metasUtils';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
@@ -33,6 +34,7 @@ import { colorDeVariante } from '../colorDeVariante';
 import { fallo, listo } from '../Progreso';
 import { compartirCsv } from '../fiscal/csv';
 import Tocable from '../Tocable';
+import SinActualizar from './SinActualizar';
 
 function Paso({ sem, onCambiar }) {
   const actual = semestreDe(ymHoySV());
@@ -58,28 +60,21 @@ function Paso({ sem, onCambiar }) {
   );
 }
 
-export default function Semestral({ canApprove }) {
+export default function Semestral({ canApprove, vuelta = 0 }) {
   const ymActual = ymHoySV();
   const [sem, setSem] = useState(semestreDe(ymActual));
-  const [hoja, setHoja] = useState(null);
-  const [error, setError] = useState(null);
-  const [intento, setIntento] = useState(0);
   const [ocupado, setOcupado] = useState(false);
   const empleados = useStaffStore((s) => s.employees);
 
-  useEffect(() => {
-    let vivo = true;
-    setHoja(null); setError(null);
-    fetchBonoSemestral(sem)
-      .then((d) => { if (vivo) setHoja(d ?? { meses: [], personas: [] }); })
-      .catch((err) => {
-        if (!vivo) return;
-        setError(err?.code === '42501'
-          ? 'Tu cargo no puede ver las metas de todas las sucursales.'
-          : mensajeAmigable(err, 'No se pudo cargar el pago semestral'));
-      });
-    return () => { vivo = false; };
-  }, [sem, intento]);
+  const { datos: hoja, error, sinActualizar, releer, poner } = useCargaEnSuSitio(
+    async () => (await fetchBonoSemestral(sem)) ?? { meses: [], personas: [] },
+    {
+      clave: sem, vuelta,
+      fallo: (err) => (err?.code === '42501'
+        ? 'Tu cargo no puede ver las metas de todas las sucursales.'
+        : mensajeAmigable(err, 'No se pudo cargar el pago semestral')),
+    },
+  );
 
   const r = useMemo(() => resumenDelSemestre(hoja, ymActual), [hoja, ymActual]);
   // Como el portal: los totales cuentan a TODOS; la búsqueda sólo recorta la lista.
@@ -92,7 +87,7 @@ export default function Semestral({ canApprove }) {
 
   const correr = async (fn, titulo) => {
     setOcupado(true);
-    try { setHoja(await fn()); listo(titulo, ''); return true; }
+    try { poner(await fn()); listo(titulo, ''); return true; }
     catch (err) { fallo('No se pudo guardar', mensajeAmigable(err, 'Vuelve a intentarlo.')); return false; }
     finally { setOcupado(false); }
   };
@@ -122,10 +117,11 @@ export default function Semestral({ canApprove }) {
   return (
     <View style={{ gap: 12 }}>
       <Paso sem={sem} onCambiar={setSem} />
+      <SinActualizar motivo={sinActualizar} onReintentar={releer} />
       {error ? (
         <View style={{ marginHorizontal: 16, gap: 8 }}>
           <Aviso tono="freno" texto={error} />
-          <BotonGrande texto="Reintentar" borde onPress={() => setIntento((n) => n + 1)} />
+          <BotonGrande texto="Reintentar" borde onPress={releer} />
         </View>
       ) : !hoja ? <Cargando /> : (
         <>

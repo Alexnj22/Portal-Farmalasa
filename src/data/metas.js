@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
+import { ordenarSucursales } from '../constants/erp';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { signPhotosDeep } from '../utils/storageFiles';
 
@@ -96,7 +97,8 @@ export async function fetchMetasRows(yearMonths) {
         .select('id, branch_id, year_month, monto_meta, monto_base, monto_recuperacion, monto_propuesto, estado, nota, nota_devolucion, supervisor_at, gerente_at, autorizado_por, autorizado_nota')
         .in('year_month', yearMonths);
     if (error) throw error;
-    return data ?? [];
+    // Sin un orden, la fila recién guardada vuelve de última y su tarjeta se mueve de lugar.
+    return ordenarSucursales(data, (r) => r.branch_id);
 }
 
 // Anota su propia entrada en la bitácora (D3, 2026-09-28): cualquier cliente

@@ -3,12 +3,13 @@
 // Acá NO se calcula nada: las cuotas vienen como el servidor las guardó, con el
 // residuo del redondeo en el último mes. Agregar un gasto abre `meta-gasto`;
 // quitarlo pide motivo y deja los meses ya arrancados como estaban.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { anularMetaGasto, fetchMetasGastos } from '@nucleo/data/metas';
 import { resumenDeGastos, ymHoySV, ymLabel, ymLabelCorto } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { Aviso, BotonGrande, Cargando, Vacio } from '../formulario/Piezas';
 import { Pildora } from '../avisos/Piezas';
@@ -17,24 +18,17 @@ import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
 import { MARCA } from '../inicio/marca';
 import { fallo, listo } from '../Progreso';
+import SinActualizar from './SinActualizar';
 
-export default function Gastos({ canEdit, onCambio }) {
+const NINGUNO = [];
+
+export default function Gastos({ canEdit, vuelta = 0, onCambio }) {
   const ymActual = ymHoySV();
-  const [gastos, setGastos] = useState(null);
-  const [error, setError] = useState(null);
-  const [intento, setIntento] = useState(0);
+  const { datos, cargando, error, sinActualizar, releer } = useCargaEnSuSitio(fetchMetasGastos, { vuelta, fallo: 'Error al cargar los gastos' });
+  const gastos = datos ?? NINGUNO;
   const [ocupado, setOcupado] = useState(null);
 
-  useEffect(() => {
-    let vivo = true;
-    setError(null);
-    fetchMetasGastos()
-      .then((gs) => { if (vivo) setGastos(gs); })
-      .catch((err) => { if (vivo) { setError(mensajeAmigable(err, 'Error al cargar los gastos')); setGastos([]); } });
-    return () => { vivo = false; };
-  }, [intento]);
-
-  const resumen = useMemo(() => resumenDeGastos(gastos || []), [gastos]);
+  const resumen = useMemo(() => resumenDeGastos(gastos), [gastos]);
 
   const quitar = (g) => Alert.prompt('Quitar este gasto',
     'Los meses que todavía no arrancaron vuelven a su meta anterior. Los que ya empezaron conservan su parte. ¿Por qué se quita?', [
@@ -48,8 +42,7 @@ export default function Gastos({ canEdit, onCambio }) {
           listo('Gasto quitado', res?.cuotas_anuladas
             ? `Las metas de ${res.cuotas_anuladas} mes(es) que no arrancaron volvieron a su monto anterior.`
             : 'No quedaban meses por delante. Ninguna meta cambió.');
-          onCambio?.();
-          setIntento((n) => n + 1);
+          if (onCambio) onCambio(); else releer();
         } catch (err) {
           fallo('No se pudo quitar', mensajeAmigable(err));
         } finally {
@@ -58,15 +51,16 @@ export default function Gastos({ canEdit, onCambio }) {
       } },
     ], 'plain-text');
 
-  if (gastos == null) return <Cargando />;
+  if (cargando) return <Cargando />;
   return (
     <View style={{ gap: 12 }}>
       {error ? (
         <View style={{ marginHorizontal: 16, gap: 8 }}>
           <Aviso tono="freno" texto={error} />
-          <BotonGrande texto="Reintentar" borde onPress={() => setIntento((n) => n + 1)} />
+          <BotonGrande texto="Reintentar" borde onPress={releer} />
         </View>
       ) : null}
+      <SinActualizar motivo={sinActualizar} onReintentar={releer} />
       {gastos.length ? (
         <>
           <FilaDeKpis>

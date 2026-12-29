@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.14 — Metas: confirmar una no mueve la pantalla
+
+- En Metas, confirmar, aprobar, devolver o autorizar una meta la cambia en su sitio. La página ya no se va arriba.
+- Los ajustes sin confirmar de las demás se conservan.
+- Si no se puede actualizar, la lista sigue ahí con un aviso para reintentar.
+- Igual al guardar un gasto, una meta o el bono.
+
+Portal y app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.13 — Metas: el nombre de cada sucursal sale de un solo sitio
 
 En Metas, el portal y la app toman el nombre de cada sucursal de la misma función.

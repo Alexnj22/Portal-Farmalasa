@@ -9,7 +9,7 @@
 // las del mes de golpe—. Queda asentado quién autorizó y a esa persona le
 // llega el aviso. Cada tarjeta lleva su historial: quién la movió y cuánto
 // (`cambioDeMeta`, núcleo, el mismo del portal).
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import * as Haptics from 'expo-haptics';
@@ -18,13 +18,15 @@ import {
   fetchAutorizadores, fetchMetasCambios, fetchMetasRows, generarPropuestas,
 } from '@nucleo/data/metas';
 import {
-  ESTADO_DE_META, PASOS_MAX_META, baseDeMeta, cambioDeMeta, cambiosPorMeta, diaHoySV, montoAjustadoDeMeta, ymHoySV, ymLabel, ymSumar,
+  ESTADO_DE_META, PASOS_MAX_META, ajustesQueSiguen, baseDeMeta, cambioDeMeta, cambiosPorMeta, diaHoySV, metasDelMesEnCurso, montoAjustadoDeMeta,
+  seguirPendientes, ymHoySV, ymLabel, ymSumar,
 } from '@nucleo/utils/metasUtils';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { nombreDeLaLista } from '@nucleo/hooks/useHistoricos';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaHora12 } from '@nucleo/utils/hora';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Cargando } from '../formulario/Piezas';
@@ -34,6 +36,7 @@ import { MARCA } from '../inicio/marca';
 import { colorDeVariante } from '../colorDeVariante';
 import { fallo, listo } from '../Progreso';
 import { MAYUSCULAS } from '../../tema/mayusculas';
+import SinActualizar from './SinActualizar';
 
 const DIA_PROPUESTA = 28;
 
@@ -57,11 +60,9 @@ function Boton({ texto, color = MARCA.azul, borde, onPress, desactivado }) {
   );
 }
 
-export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio }) {
+export default function Confirmacion({ salaNombre, canEdit, canApprove, vuelta = 0, onCambio }) {
   const ymActual = ymHoySV();
   const ymSig = ymSumar(ymActual, 1);
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState(null);
   const [ajustes, setAjustes] = useState({});
   const [autorizadores, setAutorizadores] = useState([]);
   const [ocupado, setOcupado] = useState(null);
@@ -73,25 +74,41 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
   const salaEnBitacora = useCallback((id) => nombreDeLaLista(sucursales, id), [sucursales]);
   const porId = useMemo(() => new Map((empleados || []).map((e) => [e.id, e])), [empleados]);
 
-  const cargar = useCallback(async () => {
-    try {
-      const r = await fetchMetasRows([ymActual, ymSig]);
-      setRows(r); setAjustes({}); setError(null);
+  // Lo que se guardó y todavía no se relee: esas tarjetas esperan apagadas.
+  const [porReleer, setPorReleer] = useState(() => new Map());   // id → qué se hizo
+  const [haciendo, setHaciendo] = useState(null);                // 'devolver' | 'autorizar' | null
+  // Las del mes en curso que se oficializan en esta visita se quedan a la vista.
+  const [seguidas, setSeguidas] = useState(() => new Set());
+  const lecturaDeCambios = useRef(0);
+
+  // Al guardar se relee SIN quitar la lista, como en el portal: antes se
+  // rearmaba entera y la pantalla se iba arriba.
+  const { datos: rows, error, sinActualizar, releer } = useCargaEnSuSitio(() => fetchMetasRows([ymActual, ymSig]), {
+    clave: ymActual, vuelta, fallo: 'No se pudieron cargar las metas',
+    alLlegar: (nuevas, antes) => {
+      setAjustes((a) => ajustesQueSiguen(a, antes, nuevas));
+      setSeguidas((v) => seguirPendientes(antes ? v : null, nuevas, ymActual));
+      setPorReleer(new Map());
       // El historial va después y aparte: si falla, la pantalla sigue sirviendo para confirmar.
-      fetchMetasCambios(r.map((x) => x.id)).then((l) => setCambios(cambiosPorMeta(l))).catch(() => setCambios(null));
-    }
-    catch (e) { setError(mensajeAmigable(e, 'No se pudieron cargar las metas')); setRows([]); }
-  }, [ymActual, ymSig]);
-  useEffect(() => { cargar(); }, [cargar]);
+      const n = ++lecturaDeCambios.current;
+      fetchMetasCambios(nuevas.map((x) => x.id))
+        .then((l) => { if (n === lecturaDeCambios.current) setCambios(cambiosPorMeta(l)); })
+        .catch(() => { if (n === lecturaDeCambios.current) setCambios(null); });
+    },
+  });
   useEffect(() => { fetchAutorizadores().then(setAutorizadores).catch(() => {}); }, []);
 
   const montoDe = useCallback((r) => montoAjustadoDeMeta(r, ajustes[r.id] ?? 0), [ajustes]);
   const recup = (r) => Number(r.monto_recuperacion || 0);
   const confirmable = (r) => canEdit && ['propuesta', 'devuelta'].includes(r.estado) && montoDe(r) > 0;
 
-  const accion = async (clave, fn, titulo, cuerpo) => {
-    setOcupado(clave);
-    try { await fn(); listo(titulo, cuerpo); onCambio?.(); await cargar(); }
+  const accion = async (clave, fn, titulo, cuerpo, ids = [clave], que = null) => {
+    setOcupado(clave); setHaciendo(que);
+    try {
+      await fn(); listo(titulo, cuerpo);
+      setPorReleer((v) => new Map([...v, ...ids.map((x) => [x, que])]));
+      if (onCambio) onCambio(); else releer();
+    }
     catch (e) { fallo('No se pudo', mensajeAmigable(e)); }
     finally { setOcupado(null); }
   };
@@ -114,19 +131,27 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
 
   const grupos = useMemo(() => {
     if (!rows) return [];
-    const actual = rows.filter((r) => r.year_month === ymActual && r.estado !== 'oficial');
+    const actual = metasDelMesEnCurso(rows, ymActual, seguidas);
     const sig = rows.filter((r) => r.year_month === ymSig);
     const g = [];
-    if (actual.length) g.push({ ym: ymActual, filas: actual, titulo: `${ymLabel(ymActual)} · sin oficializar` });
+    if (actual.length) g.push({ ym: ymActual, filas: actual, titulo: `${ymLabel(ymActual)}${actual.some((r) => r.estado !== 'oficial') ? ' · sin oficializar' : ''}` });
     if (sig.length || diaHoySV() >= DIA_PROPUESTA) g.push({ ym: ymSig, filas: sig, titulo: ymLabel(ymSig) });
     return g;
-  }, [rows, ymActual, ymSig]);
+  }, [rows, ymActual, ymSig, seguidas]);
 
+  if (error) {
+    return (
+      <View style={{ marginHorizontal: 16, gap: 8 }}>
+        <Aviso tono="freno" texto={error} />
+        <BotonGrande texto="Reintentar" borde onPress={releer} />
+      </View>
+    );
+  }
   if (rows == null) return <Cargando />;
 
   return (
     <View style={{ gap: 12 }}>
-      {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+      <SinActualizar motivo={sinActualizar} onReintentar={releer} />
       {!grupos.length ? (
         <Text style={{ color: colorSistema.texto2, fontSize: 15, textAlign: 'center', marginTop: 20, marginHorizontal: 24 }}>
           {`Nada por confirmar. Las propuestas de ${ymLabel(ymSig)} se arman a partir del día ${DIA_PROPUESTA}.`}
@@ -135,6 +160,7 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
       {grupos.map((g) => {
         const porConfirmar = g.filas.filter(confirmable);
         const porAprobar = g.filas.filter((r) => r.estado === 'confirmada_supervisor');
+        const espera = ocupado != null || g.filas.some((r) => porReleer.has(r.id));
         const totConf = porConfirmar.reduce((s, r) => s + montoDe(r) + recup(r), 0);
         const totApr = porAprobar.reduce((s, r) => s + Number(r.monto_meta || 0), 0);
         return (
@@ -142,13 +168,17 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
             <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '700', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginHorizontal: 20 }}>{g.titulo}</Text>
             {!g.filas.length && canEdit ? (
               <View style={{ marginHorizontal: 16 }}>
-                <BotonGrande texto={ocupado === 'generar' ? 'Generando…' : `Generar las propuestas de ${ymLabel(g.ym)}`} deshabilitado={ocupado != null}
+                <BotonGrande texto={ocupado === 'generar' ? 'Generando…' : `Generar las propuestas de ${ymLabel(g.ym)}`} deshabilitado={ocupado != null || porReleer.has('generar')}
                   onPress={() => accion('generar', async () => { const n = await generarPropuestas({ mes: g.ym }); if (!n) throw new Error('No había nada que proponer'); },
                     'Propuestas listas', 'Cada sucursal tiene su propuesta para ajustar y confirmar.')} />
               </View>
             ) : null}
             {g.filas.map((r) => {
               const pasos = ajustes[r.id] ?? 0;
+              const atrasada = porReleer.has(r.id);
+              const esperaEsta = ocupado != null || atrasada;
+              const guardando = ocupado === r.id || (atrasada && !sinActualizar);
+              const que = ocupado === r.id ? haciendo : porReleer.get(r.id);
               const ajustable = ['propuesta', 'devuelta'].includes(r.estado) ? canEdit : r.estado === 'confirmada_supervisor' && (canApprove || canEdit);
               const monto = montoDe(r);
               const est = ESTADO_DE_META[r.estado] ?? { label: r.estado, variante: 'neutral' };
@@ -164,7 +194,7 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
                         <Pildora texto={est.label} color={colorDeVariante(est.variante)} />
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        {ajustable ? <Paso texto="−" onPress={() => mover(-1)} desactivado={pasos <= -PASOS_MAX_META} /> : null}
+                        {ajustable ? <Paso texto="−" onPress={() => mover(-1)} desactivado={esperaEsta || pasos <= -PASOS_MAX_META} /> : null}
                         <View style={{ flex: 1, alignItems: 'center' }}>
                           <Text style={{ color: colorSistema.texto, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatMoney(monto + recup(r))}</Text>
                           <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>
@@ -172,31 +202,32 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
                               recup(r) ? `+ ${formatMoney(recup(r))} de gastos` : null].filter(Boolean).join(' · ')}
                           </Text>
                         </View>
-                        {ajustable ? <Paso texto="+" onPress={() => mover(1)} desactivado={pasos >= PASOS_MAX_META} /> : null}
+                        {ajustable ? <Paso texto="+" onPress={() => mover(1)} desactivado={esperaEsta || pasos >= PASOS_MAX_META} /> : null}
                       </View>
                       {r.estado === 'devuelta' && r.nota_devolucion ? <Aviso tono="cuidado" texto={`Devuelta: ${r.nota_devolucion}`} /> : null}
+                      {atrasada ? <SinActualizar motivo={sinActualizar} onReintentar={releer} margen={0} texto="Quedó guardado, pero no se pudo actualizar." /> : null}
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         {confirmable(r) ? (
-                          <Boton texto={ocupado === r.id ? 'Confirmando…' : 'Confirmar'} desactivado={ocupado != null}
+                          <Boton texto={guardando ? 'Confirmando…' : 'Confirmar'} desactivado={esperaEsta}
                             onPress={() => accion(r.id, () => confirmarMeta({ id: r.id, monto }, ctx), 'Meta confirmada', `${sala} · ${formatMoney(monto)}. Al confirmar todas, le llegan al gerente general.`)} />
                         ) : null}
                         {canApprove && r.estado === 'confirmada_supervisor' ? (
                           <>
-                            <Boton texto={ocupado === r.id ? 'Aprobando…' : 'Aprobar'} color={MARCA.verde} desactivado={ocupado != null}
+                            <Boton texto={guardando && !que ? 'Aprobando…' : 'Aprobar'} color={MARCA.verde} desactivado={esperaEsta}
                               onPress={() => accion(r.id, () => aprobarMeta({ id: r.id, monto: pasos !== 0 ? monto : null }, { ...ctx, monto: monto + recup(r), ajustado: pasos !== 0 ? `${pasos}%` : undefined }),
                                 'Meta aprobada', `${sala} quedó oficial.`)} />
-                            <Boton texto="Devolver" color={MARCA.rojo} borde desactivado={ocupado != null}
+                            <Boton texto={guardando && que === 'devolver' ? 'Devolviendo…' : 'Devolver'} color={MARCA.rojo} borde desactivado={esperaEsta}
                               onPress={() => Alert.prompt('¿Por qué se devuelve?', 'Ej. la meta quedó baja para la temporada', [
                                 { text: 'Cancelar', style: 'cancel' },
-                                { text: 'Devolver', style: 'destructive', onPress: (nota) => { if (nota?.trim()) accion(r.id, () => devolverMeta({ id: r.id, nota: nota.trim() }, ctx), 'Meta devuelta', `${sala} vuelve al supervisor de ventas.`); } },
+                                { text: 'Devolver', style: 'destructive', onPress: (nota) => { if (nota?.trim()) accion(r.id, () => devolverMeta({ id: r.id, nota: nota.trim() }, ctx), 'Meta devuelta', `${sala} vuelve al supervisor de ventas.`, [r.id], 'devolver'); } },
                               ], 'plain-text')} />
                           </>
                         ) : null}
                         {!canApprove && canEdit && r.estado === 'confirmada_supervisor' ? (
-                          <Boton texto="Registrar autorización del gerente general" borde desactivado={ocupado != null}
+                          <Boton texto={guardando && que === 'autorizar' ? 'Guardando…' : 'Registrar autorización del gerente general'} borde desactivado={esperaEsta}
                             onPress={() => pedirAutorizacion((quien, nota) => accion(r.id,
                               () => aprobarMetaPorAutorizacion({ id: r.id, autorizoPor: quien.id, nota, monto: pasos !== 0 ? monto : null }, { ...ctx, monto: monto + recup(r), autorizo: quien.name }),
-                              'Meta oficial', 'Quedó oficial con esa autorización. A quien autorizó le llegó el aviso.'))} />
+                              'Meta oficial', 'Quedó oficial con esa autorización. A quien autorizó le llegó el aviso.', [r.id], 'autorizar'))} />
                         ) : null}
                       </View>
                       {r.estado === 'oficial' && r.autorizado_por ? (
@@ -232,35 +263,35 @@ export default function Confirmacion({ salaNombre, canEdit, canApprove, onCambio
             })}
             {porConfirmar.length >= 2 ? (
               <View style={{ marginHorizontal: 16 }}>
-                <BotonGrande texto={ocupado === `c${g.ym}` ? 'Confirmando…' : `Confirmar las ${porConfirmar.length} · ${formatMoney(totConf)}`} deshabilitado={ocupado != null}
+                <BotonGrande texto={ocupado === `c${g.ym}` ? 'Confirmando…' : `Confirmar las ${porConfirmar.length} · ${formatMoney(totConf)}`} deshabilitado={espera}
                   onPress={() => Alert.alert('Confirmar todas', `${porConfirmar.length} sucursales por ${formatMoney(totConf)}. Al confirmar todas, le llegan al gerente general.`, [
                     { text: 'Cancelar', style: 'cancel' },
                     { text: 'Confirmar', onPress: () => accion(`c${g.ym}`, () => confirmarMetasLote(porConfirmar.map((r) => ({ id: r.id, monto: montoDe(r) })),
                       { mes: g.ym, total: totConf, salas: porConfirmar.map((r) => `${salaEnBitacora(r.branch_id)}=${montoDe(r)}`).join(', '), desde: 'app' }),
-                      'Metas confirmadas', `${porConfirmar.length} sucursales · ${formatMoney(totConf)}.`) },
+                      'Metas confirmadas', `${porConfirmar.length} sucursales · ${formatMoney(totConf)}.`, porConfirmar.map((r) => r.id)) },
                   ])} />
               </View>
             ) : null}
             {!canApprove && canEdit && porAprobar.length >= 2 ? (
               <View style={{ marginHorizontal: 16 }}>
-                <BotonGrande texto={ocupado === `la${g.ym}` ? 'Registrando…' : `Registrar la autorización de las ${porAprobar.length}`} borde color={MARCA.verde} deshabilitado={ocupado != null}
+                <BotonGrande texto={ocupado === `la${g.ym}` ? 'Registrando…' : `Registrar la autorización de las ${porAprobar.length}`} borde color={MARCA.verde} deshabilitado={espera}
                   onPress={() => pedirAutorizacion((quien, nota) => Alert.alert('Dejar oficiales todas',
                     `Las ${porAprobar.length} metas (${formatMoney(totApr)}) quedan oficiales a la vez. Queda registrado que lo hiciste tú con la autorización de ${shortEmployeeName(quien)}. A esa persona le llega el aviso.`, [
                       { text: 'Cancelar', style: 'cancel' },
                       { text: 'Dejar oficiales', onPress: () => accion(`la${g.ym}`, () => aprobarMetasPorAutorizacionLote({ ids: porAprobar.map((r) => r.id), autorizoPor: quien.id, nota },
                         { mes: g.ym, cuantas: porAprobar.length, total: totApr, salas: porAprobar.map((r) => salaEnBitacora(r.branch_id)).join(', '), autorizo: quien.name, desde: 'app' }),
-                        'Metas oficiales', `${porAprobar.length} sucursales quedaron oficiales con esa autorización. A quien autorizó le llegó el aviso.`) },
+                        'Metas oficiales', `${porAprobar.length} sucursales quedaron oficiales con esa autorización. A quien autorizó le llegó el aviso.`, porAprobar.map((r) => r.id)) },
                     ]))} />
               </View>
             ) : null}
             {canApprove && porAprobar.length >= 2 ? (
               <View style={{ marginHorizontal: 16 }}>
-                <BotonGrande texto={ocupado === `a${g.ym}` ? 'Aprobando…' : `Aprobar las ${porAprobar.length} · ${formatMoney(totApr)}`} color={MARCA.verde} deshabilitado={ocupado != null}
+                <BotonGrande texto={ocupado === `a${g.ym}` ? 'Aprobando…' : `Aprobar las ${porAprobar.length} · ${formatMoney(totApr)}`} color={MARCA.verde} deshabilitado={espera}
                   onPress={() => Alert.alert('Aprobar todas', `${porAprobar.length} sucursales quedan oficiales.`, [
                     { text: 'Cancelar', style: 'cancel' },
                     { text: 'Aprobar', onPress: () => accion(`a${g.ym}`, () => aprobarMetasLote(porAprobar.map((r) => r.id),
                       { mes: g.ym, cuantas: porAprobar.length, total: totApr, salas: porAprobar.map((r) => salaEnBitacora(r.branch_id)).join(', '), desde: 'app' }),
-                      'Metas aprobadas', `${porAprobar.length} sucursales quedaron oficiales.`) },
+                      'Metas aprobadas', `${porAprobar.length} sucursales quedaron oficiales.`, porAprobar.map((r) => r.id)) },
                   ])} />
               </View>
             ) : null}

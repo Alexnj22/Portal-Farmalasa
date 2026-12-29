@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { Receipt, Plus, Coins, TrendingUp, Percent, AlertTriangle, RefreshCw, Search, Undo2 } from 'lucide-react';
 import Badge from '../../components/common/Badge';
@@ -12,10 +12,14 @@ import { SkeletonText, EmptyState } from '../../components/common/StateViews';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
 import { fetchMetasGastos, anularMetaGasto } from '@nucleo/data/metas';
+import { useCargaEnSuSitio } from '@nucleo/hooks/useCargaEnSuSitio';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { resumenDeGastos, ymHoySV, ymLabel, ymLabelCorto } from '@nucleo/utils/metasUtils';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import AvisoSinActualizar from './AvisoSinActualizar';
+
+const NINGUNO = [];
 const COLS = [
     { key: 'mes',   label: 'Mes' },
     { key: 'sala',  label: 'Sucursal' },
@@ -31,23 +35,13 @@ const COLS = [
 export default function TabGastos({ canEdit, reloadKey, onChanged, onAgregarGasto, searchTerm, onClearSearch }) {
     const { showToast } = useToastStore();
     const ymActual = ymHoySV();
-    const [gastos, setGastos] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [intento, setIntento] = useState(0);
+    const { datos, cargando: loading, error, sinActualizar, releer } = useCargaEnSuSitio(
+        fetchMetasGastos, { vuelta: reloadKey, fallo: 'Error al cargar los gastos' },
+    );
+    const gastos = datos ?? NINGUNO;
     const [quitando, setQuitando] = useState(null);  // id → abre el campo del motivo
     const [notaQuitar, setNotaQuitar] = useState('');
     const [busy, setBusy] = useState(null);
-
-    useEffect(() => {
-        let alive = true;
-        setLoading(true);   // reset del skeleton antes de re-fetch
-        setError(null);
-        fetchMetasGastos()
-            .then((gs) => { if (alive) { setGastos(gs); setLoading(false); } })
-            .catch((err) => { if (alive) { setError(mensajeAmigable(err, 'Error al cargar los gastos')); setLoading(false); } });
-        return () => { alive = false; };
-    }, [reloadKey, intento]);
 
     const visibles = useMemo(() => {
         if (!searchTerm?.trim()) return gastos;
@@ -68,8 +62,7 @@ export default function TabGastos({ canEdit, reloadKey, onChanged, onAgregarGast
                     : 'No quedaban meses por delante. Ninguna meta cambió.',
                 'success');
             setQuitando(null); setNotaQuitar('');
-            onChanged?.();
-            setIntento((n) => n + 1);
+            if (onChanged) onChanged(); else releer();
         } catch (err) {
             showToast('Error', mensajeAmigable(err), 'error');
         } finally {
@@ -92,13 +85,14 @@ export default function TabGastos({ canEdit, reloadKey, onChanged, onAgregarGast
                 iconClass="text-danger" glowClass="bg-danger/30"
                 title="No se pudieron cargar los gastos"
                 subtitle={error}
-                action={<Button variant="secondary" icon={RefreshCw} onClick={() => setIntento((n) => n + 1)}>Reintentar</Button>}
+                action={<Button variant="secondary" icon={RefreshCw} onClick={releer}>Reintentar</Button>}
             />
         );
     }
 
     return (
         <div className="space-y-4">
+            <AvisoSinActualizar motivo={sinActualizar} onReintentar={releer} />
             {gastos.length > 0 && (
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
                     <CarrilCards className="flex-1" ariaLabel="Resumen de gastos">

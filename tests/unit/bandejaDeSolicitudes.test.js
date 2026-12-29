@@ -62,6 +62,22 @@ describe('ordenarCola', () => {
         expect(ordenarCola([p2, p1])).toEqual([p1, p2]);
         expect(ordenarCola([a1, a2])).toEqual([a2, a1]);
     });
+    it('mezcladas da siempre lo mismo, entren como entren', () => {
+        const f = (id, status, created_at) => ({ id, status, created_at });
+        const bien = [
+            f('p-sin-fecha', 'PENDING', null), f('p1', 'PENDING', '2026-08-01T10:00:00Z'),
+            f('p2a', 'PENDING', '2026-08-03T10:00:00Z'), f('p2b', 'PENDING', '2026-08-03T10:00:00Z'), f('p3', 'PENDING', '2026-08-09T10:00:00Z'),
+            f('c3', 'CANCELLED', '2026-08-08T10:00:00Z'), f('c2b', 'REJECTED', '2026-08-04T10:00:00Z'), f('c2a', 'APPROVED', '2026-08-04T10:00:00Z'),
+            f('c1', 'APPROVED', '2026-08-02T10:00:00Z'), f('c-sin-fecha', 'APPROVED', undefined),
+        ];
+        let semilla = 7;
+        const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+        for (let v = 0; v < 200; v++) {
+            const l = [...bien];
+            for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+            expect(ordenarCola(l).map((r) => r.id)).toEqual(bien.map((r) => r.id));
+        }
+    });
 });
 
 // H3 (2026-10-23): cancelar pasa por `cancelar_mi_solicitud`, que rechaza los

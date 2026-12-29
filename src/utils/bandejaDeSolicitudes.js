@@ -251,14 +251,23 @@ export function puedeDecidirSolicitud(req, { miId, miSala = null, hasPermission,
         canApprove: hasPermission(modulo, 'can_approve') && !soloMio }).puedeDecidir(req);
 }
 
+/** De la más nueva a la más vieja. Sin fecha cuenta como la más vieja; con la
+ *  misma, decide el id, para que la lista no baile entre una lectura y otra. */
+export const masNuevaPrimero = (a, b) =>
+    (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || String(b.id).localeCompare(String(a.id));
+
 /* El orden de la cola.
  *
  * Lo pendiente va con **lo más viejo arriba**: es una cola que alguien vacía,
  * y con el orden que traía la consulta (lo más nuevo primero, que es el de un
  * muro de novedades) lo que más llevaba esperando se hundía justo por haber
  * esperado. Lo ya resuelto va al revés, porque ahí uno busca lo que acaba de
- * pasar. Es además el orden que ya usa Traslados en sus tres pestañas. */
-export const ordenarCola = (lista) => [...lista].sort((a, b) =>
-    a.status === 'PENDING' && b.status === 'PENDING'
-        ? new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-        : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+ * pasar. Es además el orden que ya usa Traslados en sus tres pestañas.
+ *
+ * Mezcladas, lo pendiente va primero: comparar cada par por su cuenta se
+ * contradecía, y una recién pedida podía salir de última. */
+export const ordenarCola = (lista) => [...lista].sort((a, b) => {
+    const pa = a.status === 'PENDING', pb = b.status === 'PENDING';
+    if (pa !== pb) return pa ? -1 : 1;
+    return pa ? -masNuevaPrimero(a, b) : masNuevaPrimero(a, b);
+});

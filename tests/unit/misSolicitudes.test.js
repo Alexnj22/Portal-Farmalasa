@@ -29,6 +29,15 @@ describe('mis solicitudes', () => {
         expect(ids(r.mias)).toEqual(['mi-cambio', 'mia', 'mia-cerrada']);
         expect(ids(r.porContestar)).toEqual(['me-toca']);
     });
+    it('lo último que pedí sale arriba, esté como esté', () => {
+        const r = misSolicitudes([
+            s('vieja-pendiente', { created_at: '2026-12-20T10:00:00Z' }),
+            s('cancelada', { status: 'CANCELLED', created_at: '2026-12-27T10:00:00Z' }),
+            s('recien-pedida', { created_at: '2026-12-28T17:00:00Z' }),
+            s('rechazada', { status: 'REJECTED', created_at: '2026-12-26T10:00:00Z' }),
+        ], YO);
+        expect(r.mias.map((x) => x.id)).toEqual(['recien-pedida', 'cancelada', 'rechazada', 'vieja-pendiente']);
+    });
     it('sin saber quién mira no muestra nada', () => {
         expect(misSolicitudes(filas, null)).toEqual({ porContestar: [], mias: [] });
         expect(misSolicitudes(null, YO)).toEqual({ porContestar: [], mias: [] });

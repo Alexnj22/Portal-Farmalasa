@@ -55,7 +55,7 @@ export const TEXTO_DE_FALTANTE = {
 export function faltaEnSucursalInicial(inventario, sucursales) {
     if (!inventario?.branch_id) {
         return sucursales && !sucursales.length
-            ? 'Ninguna sucursal lo puede recibir todavía. Avisa a Soporte.'
+            ? 'Todas las sucursales ya tienen su inventario. Si falta una, avisa a Soporte.'
             : 'Para aprobarlo falta decir de qué sucursal es.';
     }
     const suya = (sucursales ?? []).find((x) => Number(x.id) === Number(inventario.branch_id));

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.11 — Inventario inicial: detalles de la página y de la app
+
+- En la app, la sucursal, cerrar y aprobar van arriba en «Revisar», y al abrir otro el título lo dice.
+- En la computadora, los botones van a la derecha, «Aprobado» sale una sola vez y el teclado sigue donde estaba.
+- Si no quedan sucursales para elegir, lo dice.
+- «Mis solicitudes»: la última que pediste sale arriba. En Solicitudes, lo pendiente va siempre antes que lo cerrado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.10 — Ningún error en inglés cuando falla el internet
 
 - Sin internet, la app y el portal lo dicen en palabras simples. En la app podía salir un texto técnico, parte en inglés.

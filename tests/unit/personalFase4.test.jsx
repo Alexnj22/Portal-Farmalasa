@@ -20,6 +20,9 @@ vi.mock('@nucleo/data/employees', async (orig) => ({ ...(await orig()), fetchUlt
 
 vi.mock('@nucleo/data/historico', () => ({ leerHistoricos: async () => ({ data: [], error: null }), leerVendedoresHistoricos: vi.fn() }));
 
+// Los carnés sin estrenar son otra lectura, con su propia prueba.
+vi.mock('@nucleo/data/carnes', () => ({ fetchCarnesSinEstrenar: async () => [] }));
+
 const practicantesData = { fetchPracticantes: vi.fn() };
 vi.mock('@nucleo/data/practicantes', () => ({
     upsertInstitucionCatalogEntry: vi.fn(() => Promise.resolve({})),

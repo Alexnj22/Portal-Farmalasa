@@ -17,6 +17,7 @@ import { irAlCampo } from '../plataforma/irAlCampo';
 import AvisoDeFalta from './common/AvisoDeFalta';
 import { mensajeAmigable, mensajeConPrefijo, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { fetchCredenciales } from '@nucleo/data/employees';
 import { CATEGORIAS_DOCUMENTO } from './common/catalogos/constantes';
 import { clearDraft } from '@nucleo/utils/draftUtils';
 import useBorrador from '@nucleo/hooks/useBorrador';
@@ -589,6 +590,9 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
                          * contraseña en pantalla: es la única copia que queda, y
                          * callarla sería perderla por haber desmarcado una
                          * casilla. */
+                        // El valor del carné lo genera la base al guardar.
+                        const valorDelCarne = quiereDocumento && created?.id
+                            ? (await fetchCredenciales([created.id])).get(created.id)?.kiosk_pin || null : null;
                         const { descargarDocumentoDeBienvenida } = await import('../plataforma/documentoDeBienvenida');
                         const doc = quiereDocumento ? await descargarDocumentoDeBienvenida({
                             nombre: `${finalData.first_names || ''} ${finalData.last_names || ''}`.trim(),
@@ -609,7 +613,7 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
                             fechaDeInicio: finalData.hire_date || null,
                             usuario: created.username,
                             contrasenaTemporal: created.tempPassword,
-                            valorDelCarne: finalData.kiosk_pin || null,
+                            valorDelCarne,
                             /* La hoja del carné va sólo si se marcó «Todavía no
                                tiene carné»: es exactamente esa pregunta —¿hay
                                que darle uno?— y no una segunda casilla que
@@ -636,7 +640,7 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
                                 ? (enlazado ? "Datos enlazados" : "Empleado creado")
                                 : (enlazado ? "Datos enlazados · Documento de bienvenida" : "Empleado creado · Documento de bienvenida"),
                             doc.ok
-                                ? `${enlazado ? enlazado + ' ' : ''}Se descargó el documento con sus accesos y su carné para recortar. Entrégaselo o imprímelo.`
+                                ? `${enlazado ? enlazado + ' ' : ''}Se descargó el documento con sus accesos${finalData.carne_pendiente ? ' y su carné para recortar' : ''}. Entrégaselo o imprímelo.`
                                 /* Sin contraseña temporal no se la nombra: al enlazar
                                    la persona conserva la suya, y escribir «Contraseña:
                                    undefined» convertiría un caso normal en una alarma. */

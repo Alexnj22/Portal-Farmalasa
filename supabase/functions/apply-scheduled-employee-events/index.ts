@@ -127,7 +127,6 @@ Deno.serve(async (req: Request) => {
         if (!c) applyError = "MISSING_CODE";
         else {
           updates.code = c;
-          if (meta.newKioskPin) updates.kiosk_pin = meta.newKioskPin;
         }
       } else {
         skipped++;
@@ -144,7 +143,8 @@ Deno.serve(async (req: Request) => {
 
       // Snapshot previo para poder revertir al cancelar (mismo formato que el frontend)
       const previousValues: Record<string, unknown> = {};
-      Object.keys(updates).forEach(k => { previousValues[k] = emp[k] ?? null; });
+      // El carné no se guarda como valor previo: no vuelve a servir.
+      Object.keys(updates).forEach(k => { if (k !== "kiosk_pin") previousValues[k] = emp[k] ?? null; });
       if (ev.type === "TERMINATION") {
         const { data: eb, error: ebErr } = await admin.from("employee_branches").select("branch_id").eq("employee_id", ev.employee_id);
         // Sin la foto de las salas, cancelar la baja no podría devolvérselas.

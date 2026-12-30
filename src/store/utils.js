@@ -43,9 +43,8 @@ export const SENSITIVE_FIELDS = ['code', 'kiosk_pin', 'dui', 'alt_identity_docum
 //
 // `code` NO está en la lista: su llave siempre fue `staff_list.can_edit`, que es
 // justo lo que la policy de fila exige, y además es NOT NULL —sacarlo del INSERT
-// dejaría el alta sin poder crear a nadie—. `kiosk_pin` tampoco: hoy lo deriva un
-// trigger de Postgres a partir del código, así que mandarlo es inofensivo y
-// además inútil.
+// dejaría el alta sin poder crear a nadie—. `kiosk_pin` tampoco: lo pone
+// la base, y lo que mande una pantalla no cuenta.
 export const CAMPOS_TRAS_LLAVE = [
     'base_salary', 'bank_name', 'account_number',
     'dui', 'alt_identity_document', 'isss_number', 'afp_number',

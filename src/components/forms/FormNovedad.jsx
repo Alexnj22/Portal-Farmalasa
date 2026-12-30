@@ -14,7 +14,6 @@ import RangeDatePicker from '../common/RangeDatePicker';
 import { EVENT_TYPES, DISABILITY_TYPES, opcionesDeCatalogo, tipoDeIncapacidad } from '@nucleo/data/constants';
 import { formatDate } from '@nucleo/utils/helpers';
 import { plazaOcupada, asuetoDelDia, asuetosDeLaNovedad, finPorLey, diasDelPeriodo, validarNovedad, opcionesDeNovedad, antiguedad, respaldoObligatorio } from '@nucleo/utils/novedadDePersonal';
-import { pinDeKiosco } from '@nucleo/utils/pinDeKiosco';
 import { documentoDeBaja } from '@nucleo/utils/bajaLegal';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -80,7 +79,8 @@ const FormNovedad = ({ formData, setFormData, branches, activeEmployee, onValida
     const headcountWarning = useMemo(
         () => plazaOcupada({ type, formData, empleado: activeEmployee, empleados: employees, roles }),
         [type, formData, activeEmployee, employees, roles]);
-    const getHolidayInfo = useMemo(() => asuetoDelDia(formData?.date, holidays), [formData?.date, holidays]);
+    const fechaElegida = formData?.date;
+    const getHolidayInfo = useMemo(() => asuetoDelDia(fechaElegida, holidays), [fechaElegida, holidays]);
     useEffect(() => {
         if (!formData?.date || formData?.manualEndDateOverride) return;
         const endStr = finPorLey(type, formData.date, formData?.disabilityType);
@@ -92,9 +92,7 @@ const FormNovedad = ({ formData, setFormData, branches, activeEmployee, onValida
     }, [type, formData?.date, isDisability, formData?.disabilityType, formData?.manualEndDateOverride, formData?.disabilityDays, formData.endDate, setFormData]);
     useEffect(() => {
         if (!formData?.newCode) return;
-        // El pin sale del núcleo (`pinDeKiosco`), el mismo que calcula la app.
-        const pin = pinDeKiosco(formData.newCode);
-        setFormData(prev => (prev.newKioskPin === pin && prev.date ? prev : { ...prev, newKioskPin: pin, date: prev.date || hoySV() }));
+        setFormData(prev => (prev.date ? prev : { ...prev, date: hoySV() }));
     }, [formData?.newCode, setFormData]);
     useEffect(() => {
         if (type !== 'DISABILITY') return;
@@ -556,38 +554,7 @@ const FormNovedad = ({ formData, setFormData, branches, activeEmployee, onValida
                             </div>
                         )}
 
-                        {formData?.newKioskPin && (
-                            <Button
-                                tone="chart-8"
-                                className="mt-3 w-full"
-                                icon={Printer}
-                                disabled={!!codeConflict}
-                                // La MISMA tarjeta de pie que sale al crear al
-                                // empleado (`descargarHojaDeCarnes`), con el
-                                // código nuevo: dos dibujos del carné se
-                                // desincronizan y el lector lee dos carnés.
-                                onClick={async () => {
-                                    const { showToast } = useToastStore.getState();
-                                    const sede = (branches || []).find(b => String(b.id) === String(activeEmployee?.branchId || activeEmployee?.branch_id));
-                                    const { descargarHojaDeCarnes } = await import('../../plataforma/documentoDeBienvenida');
-                                    const r = await descargarHojaDeCarnes([{
-                                        nombre: activeEmployee?.name || '',
-                                        cargo: activeEmployee?.role || activeEmployee?.main_role?.name || '',
-                                        sala: sede?.name || '',
-                                        tipoDeSede: sede?.type || '',
-                                        cargoId: activeEmployee?.role_id ?? activeEmployee?.roleId ?? null,
-                                        fechaDeInicio: activeEmployee?.hire_date || activeEmployee?.hireDate || null,
-                                        valorDelCarne: formData.newKioskPin || '',
-                                        foto: activeEmployee?.photo || null,
-                                    }], { archivo: 'carne.pdf' });
-                                    // Sin esto un carné que no sale se ve
-                                    // exactamente igual que uno que sí.
-                                    if (!r.ok) showToast('No se pudo imprimir el carné', r.motivo || 'Intenta de nuevo.', 'error');
-                                }}
-                            >
-                                Imprimir Nuevo Carné
-                            </Button>
-                        )}
+                        <p className="mt-3 text-label font-medium text-content-2">El carné no cambia: sigue sirviendo el mismo.</p>
                     </div>
                 )}
 

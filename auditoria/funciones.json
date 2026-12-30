@@ -596,6 +596,51 @@
    "area": "asistencia",
    "por": "código"
   },
+  "carne_activar": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_anotar": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_apagar_anterior": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_cuenta": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_estrenar": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_nuevo": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_puede_cambiar": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carne_valor_nuevo": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "carnes_sin_estrenar": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
   "contar_ingreso_en_vacaciones": {
    "area": "asistencia",
    "por": "manual",

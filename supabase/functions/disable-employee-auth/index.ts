@@ -1,7 +1,8 @@
 // supabase/functions/disable-employee-auth/index.ts
 // Desactiva (ban) o reactiva las cuentas Auth de un empleado:
 // 1) la cuenta principal username@farmalasa.app (id = employees.id)
-// 2) las cuentas de carné/kiosco {code}@staff.local y {kiosk_pin}@staff.local
+// 2) las cuentas ligadas a su ficha (`employee_auth_accounts`)
+// 3) el carné de papel del día
 // Se invoca en la baja (TERMINATION), la recontratación (REHIRE), la cancelación
 // de una baja, y desde el cron apply-scheduled-employee-events (vía ADMIN_INVOKE_SECRET).
 
@@ -20,9 +21,8 @@ const json = (body: unknown) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-// Mismo algoritmo que generateHashCorto en el frontend: el kiosk_pin se deriva
-// del código, así podemos localizar la cuenta @staff.local aunque el update de
-// la baja ya haya puesto kiosk_pin = null.
+// Las cuentas de carné más viejas se buscan por este correo: no todas quedaron
+// ligadas a su ficha.
 async function kioskPinFromCode(code: string): Promise<string | null> {
   try {
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
@@ -135,29 +135,54 @@ Deno.serve(async (req: Request) => {
     const { data: empRows, error: empErr } = await admin.from("employees").select("code, kiosk_pin").eq("id", employeeId).limit(1);
     if (empErr) fallidas.push(`ficha: ${empErr.message}`);
     const code = empRows?.[0]?.code?.trim();
-    const pin = empRows?.[0]?.kiosk_pin?.trim() || (code ? await kioskPinFromCode(code) : null);
-    // La cuenta `<número>@staff.local` se CIERRA con la baja pero no se
-    // vuelve a abrir al recontratar: desde el 2026-10-14 nadie entra con el
-    // número a secas (ver `ensure_user_by_code`), y reabrirla devolvería una
-    // cuenta cuya contraseña es el número de vendedor.
-    const emails = [...new Set([
-      code && action === "disable" ? `${code.toLowerCase()}@staff.local` : null,
-      pin ? `${pin.toLowerCase()}@staff.local` : null,
-    ].filter(Boolean))] as string[];
+    const pin = empRows?.[0]?.kiosk_pin?.trim();
+    const { data: vigente, error: errVigente } = await admin.rpc("carne_cuenta", { p_employee_id: employeeId });
+    if (errVigente && errVigente.code !== "PGRST202") fallidas.push(`cuenta del carné: ${errVigente.message}`);
 
-    for (const email of emails) {
+    // Al cerrar, TODAS las ligadas a la ficha más las viejas por su correo. Al
+    // reabrir, sólo la del carné vigente: las de carnés anteriores y la
+    // `<número>@staff.local` se quedan cerradas.
+    const cuentas = new Map<string, string>(); // uid → cómo se nombra en un aviso
+    if (action === "disable") {
+      const { data: ligadas, error: errLigadas } = await admin.from("employee_auth_accounts")
+        .select("auth_user_id").eq("employee_id", employeeId);
+      if (errLigadas) fallidas.push(`cuentas ligadas: ${errLigadas.message}`);
+      for (const l of (ligadas ?? []) as { auth_user_id: string }[]) {
+        if (l.auth_user_id === employeeId) continue;
+        // La del carné de papel la apaga el paso 3. Bloqueada aquí, el papel
+        // que se le imprima al volver no abriría: emitirlo no quita el bloqueo.
+        const { data: suya, error: errSuya } = await admin.auth.admin.getUserById(l.auth_user_id);
+        if (errSuya?.status === 404) continue;
+        if (errSuya) { fallidas.push(`cuenta ligada: ${errSuya.message}`); continue; }
+        if (suya?.user?.email?.startsWith("carne-")) continue;
+        cuentas.set(l.auth_user_id, "cuenta ligada");
+      }
+    }
+    const derivado = code ? await kioskPinFromCode(code) : null;
+    const correos = action === "disable"
+      ? [vigente as string | null, code && `${code.toLowerCase()}@staff.local`, pin && `${pin.toLowerCase()}@staff.local`, derivado && `${derivado.toLowerCase()}@staff.local`]
+      : [(vigente as string | null) ?? (pin ? `${pin.toLowerCase()}@staff.local` : null)];
+    for (const correo of new Set(correos.filter(Boolean) as string[])) {
+      const { data: uid, error: errUid } = await admin.rpc("cuenta_de_carne_temporal", { p_email: correo });
+      if (errUid) { fallidas.push(`cuenta de carné: ${errUid.message}`); continue; }
+      if (!uid || cuentas.has(uid as string)) continue;
+      // Un correo viejo puede ser hoy de otra persona: sólo se toca si no está
+      // ligado a nadie más.
+      const { data: deQuien, error: errDeQuien } = await admin.from("employee_auth_accounts")
+        .select("employee_id").eq("auth_user_id", uid as string).maybeSingle();
+      if (errDeQuien) { fallidas.push(`cuenta de carné: ${errDeQuien.message}`); continue; }
+      if (deQuien && deQuien.employee_id !== employeeId) continue;
+      cuentas.set(uid as string, "cuenta de carné");
+    }
+
+    for (const [uid, nombre] of cuentas) {
       try {
-        const res = await fetch(`${supabaseUrl}/auth/v1/admin/users?filter=${encodeURIComponent(email)}`, { headers: adminHeaders });
-        if (!res.ok) { fallidas.push(`${email}: búsqueda ${res.status}`); continue; }
-        const list = await res.json().catch(() => null);
-        const match = (list?.users || []).find((u: { email?: string }) => u.email === email);
-        if (!match?.id) continue;
-        const { error: banErr } = await admin.auth.admin.updateUserById(match.id, { ban_duration: banDuration });
-        if (banErr) { fallidas.push(`${email}: ${banErr.message}`); continue; }
-        if (action === "disable") await revokeSessions(match.id);
+        const { error: banErr } = await admin.auth.admin.updateUserById(uid, { ban_duration: banDuration });
+        if (banErr) { fallidas.push(`${nombre}: ${banErr.message}`); continue; }
+        if (action === "disable") await revokeSessions(uid);
         touched++;
       } catch (e) {
-        fallidas.push(`${email}: ${String((e as Error)?.message ?? e)}`);
+        fallidas.push(`${nombre}: ${String((e as Error)?.message ?? e)}`);
       }
     }
 

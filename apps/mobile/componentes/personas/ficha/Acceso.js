@@ -8,14 +8,13 @@
 //    guardarlo lo renombra con la cuenta (`updateEmployee`), nunca a secas.
 //    «Todavía no tiene carné» habilita imprimirle uno de papel.
 //  · Seguridad del kiosco: el código de carné (sólo números; «Generar» pide
-//    al servidor uno libre) y el PIN de las barras, que se deriva del código
-//    (`pinDeKiosco`, núcleo — el mismo cálculo del trigger) y se puede copiar.
+//    al servidor uno libre) y el PIN de las barras, que pone la base al
+//    guardar: acá se lee y se puede copiar.
 import { Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { BANCOS } from '@nucleo/constants/bancos';
 import { ACCOUNT_TYPE_OPTIONS, proponerCodigoDeCarne } from '@nucleo/utils/fichaDelEmpleado';
 import { codigoDeCarneLibre } from '@nucleo/data/employees';
-import { pinDeKiosco } from '@nucleo/utils/pinDeKiosco';
 import { colorSistema } from '../../Formulario';
 import { Seccion } from '../../formulario/Piezas';
 import { MARCA } from '../../inicio/marca';
@@ -34,11 +33,11 @@ export function Banco({ form, cambiar }) {
   );
 }
 
-export default function Acceso({ form, setForm, cambiar, esAlta, usuarioSugerido, usuarioGuardado, credencialesListas }) {
+export default function Acceso({ form, setForm, cambiar, esAlta, usuarioSugerido, usuarioGuardado, credencialesListas, pinDelCarne }) {
   const usuario = esAlta ? usuarioSugerido : (form.username || '');
   const quedoViejo = !esAlta && !!usuarioSugerido && usuario.toLowerCase() !== usuarioSugerido;
   const vaACambiar = !esAlta && !!usuarioGuardado && usuario.toLowerCase() !== usuarioGuardado;
-  const pin = form.code ? pinDeKiosco(form.code) : '';
+  const pin = pinDelCarne || '';
   const generar = async () => {
     const nuevo = await proponerCodigoDeCarne(codigoDeCarneLibre);
     if (nuevo) setForm((f) => ({ ...f, code: nuevo }));
@@ -88,6 +87,7 @@ export default function Acceso({ form, setForm, cambiar, esAlta, usuarioSugerido
                 <Nota texto="Este es el valor del código de barras del carné." />
               </View>
             ) : null}
+            {esAlta ? <Nota texto="El carné se genera al guardar." /> : null}
           </>
         )}
       </Seccion>

@@ -24,7 +24,7 @@
 //
 // Como las tarjetas del perfil del portal, también la edad, las tardanzas
 // acumuladas del mes y el almuerzo/receso del horario; y, con el permiso del
-// carné del día, «Reimprimir el carné de plástico» (la etiqueta de 85 × 30 mm
+// carné del día, el carné de plástico: reimprimirlo o dar uno nuevo (la etiqueta de 85 × 30 mm
 // con el PIN permanente, por AirPrint — `plataforma/carnePrint`).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, Share, Text, View } from 'react-native';
@@ -54,6 +54,7 @@ import { vacacionEnCurso, contratoVencido } from '@nucleo/utils/reingresoYRecont
 import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 import { useCarneDePapel } from '../../componentes/personas/CarneDePapel';
+import CarneDePlastico from '../../componentes/personas/CarneDePlastico';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
 import { Aviso, BotonGrande, Dato, Seccion, PantallaSinDato } from '../../componentes/formulario/Piezas';
@@ -157,11 +158,11 @@ export default function Empleado() {
   // El carné de PLÁSTICO (85 × 30 mm, con el PIN permanente): el PIN no viaja
   // con la ficha —es una credencial— y se pide al apretar, como en el portal.
   // Sale por AirPrint, nunca por la caja de la sala.
-  const reimprimirPlastico = async () => {
+  const imprimirPlastico = async (nuevo = null) => {
     trabajando('Preparando la etiqueta…');
     try {
-      const mapa = await fetchCredenciales([emp.id]);
-      const r = await imprimirEtiquetaDeCarne(null, { nombre: emp.name, valor: mapa.get(emp.id)?.kiosk_pin });
+      const valor = nuevo || (await fetchCredenciales([emp.id], { lanzar: true })).get(emp.id)?.kiosk_pin;
+      const r = await imprimirEtiquetaDeCarne(null, { nombre: emp.name, valor });
       if (r.ok) listo('Etiqueta lista', 'Se mandó a la impresora.');
       else fallo('No se pudo imprimir el carné', r.motivo);
     } catch (e) { fallo('No se pudo imprimir el carné', mensajeAmigable(e, 'Intenta de nuevo.')); }
@@ -397,8 +398,10 @@ export default function Empleado() {
                 onPress={() => imprimirCarne({ employeeId: emp.id, nombre: emp.name, cargo: emp.role || '', sala: sala?.name || '', motivo: 'Desde el perfil', alTerminar: leerCarne })} />
               {carne ? <Accion icono="Ban" rotulo="Anular el vigente" color={MARCA.rojo} onPress={anularCarne} /> : null}
             </View>
-            <BotonGrande texto="Reimprimir el carné de plástico" borde color={MARCA.azulClaro} onPress={reimprimirPlastico} />
           </Seccion>
+        ) : null}
+        {puedeCarne && !inactiva ? (
+          <CarneDePlastico empleadoId={emp.id} nombre={shortEmployeeName(emp)} puedeCambiar={!!hasPermission?.('staff_list', 'can_edit')} imprimir={imprimirPlastico} />
         ) : null}
       </ScrollView>
     </>

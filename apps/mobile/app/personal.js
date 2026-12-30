@@ -58,6 +58,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import Vidrio from '../componentes/Vidrio';
 import TarjetaPersona, { PuestoVacante, TarjetaPracticante } from '../componentes/personas/TarjetaPersona';
 import VendedoresHistoricos from '../componentes/personas/VendedoresHistoricos';
+import CarnesSinEstrenar from '../componentes/personas/CarnesSinEstrenar';
 import { fallo } from '../componentes/Progreso';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import IconoFijo from '../componentes/IconoFijo';
@@ -256,6 +257,7 @@ export default function Personal() {
         {tipo === 'personal' && (vista === 'todos' || vista === 'activos') ? <FranjaDelSeguro personas={enPlanilla} /> : null}
       </View>
       {!buscando && (vista === 'todos' || vista === 'activos') ? <ContratosVencidos filas={vencidos} /> : null}
+      {!buscando && puedeEditar && tipo === 'personal' && (vista === 'todos' || vista === 'activos') ? <CarnesSinEstrenar personas={sala === 'todas' ? plantilla : plantilla.filter((e) => cubreLaSala(e, sala))} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginHorizontal: 20 }}>
         {secciones.length > 1 && !buscando ? (
           <Pressable hitSlop={8} accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); setPlegadas(todasPlegadas ? new Set() : new Set(secciones.map((s) => s.id))); }}

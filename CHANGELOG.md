@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.31 — Carnés: dar uno nuevo desde Personal
+
+Portal y app: en el perfil de cada persona hay un botón «Nuevo carné». Pregunta
+antes, prepara el carné para imprimir y lo anota en la bitácora. El carné que la
+persona ya tiene sigue sirviendo hasta que use el nuevo por primera vez.
+
+- **Personal** muestra quién tiene un carné nuevo sin estrenar.
+- **Apagar el anterior**, para uno perdido o robado: deja de servir en el momento.
+- El valor del carné lo pone la base al guardar. El formulario lo muestra, ya no
+  lo calcula. Cambiar el código de una persona no cambia su carné.
+- Al volver a la empresa se le da un carné nuevo.
+- Con la baja se cierran todas las cuentas ligadas a la persona.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.30 — Mín/Máx: cerrar el aviso cancela la publicación
 
 - Al publicar Mín/Máx, cerrar el aviso con la ✕ o con Esc cancela la publicación, igual que «Cancelar». Antes la ✕ sólo lo ocultaba y se publicaba a los 5 segundos.

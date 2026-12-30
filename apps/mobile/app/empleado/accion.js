@@ -5,7 +5,7 @@
 // inducción, baja (con lo legal: `componentes/personal/BajaLegal`) y recontratación. Mismos campos, mismos avisos (plaza
 // ocupada, asueto, los días que dicta la ley, acción programada a futuro,
 // desvinculación) y las MISMAS reglas: viven en el núcleo
-// (`novedadDePersonal`), y el pin del carné nuevo también (`pinDeKiosco`).
+// (`novedadDePersonal`).
 //
 // Se guarda con `registerEmployeeEvent` del store —el mismo que usa el
 // portal— con el respaldo adjunto (obligatorio en incapacidad y baja). Con
@@ -25,7 +25,6 @@ import {
   TIPOS_PROGRAMABLES, antiguedad, asuetoDelDia, asuetosDeLaNovedad, avisoDeDiasDeLey, diaDeRegreso, diasDelPeriodo, finPorDias, finPorLey,
   opcionesDeNovedad, plazaOcupada, rasgosDeNovedad, respaldoObligatorio, validarNovedad,
 } from '@nucleo/utils/novedadDePersonal';
-import { pinDeKiosco } from '@nucleo/utils/pinDeKiosco';
 import { esContratoCivil } from '@nucleo/utils/contrato';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
@@ -105,7 +104,7 @@ export default function AccionDePersonal() {
   const turno = useRef(0);
   const cambiarCodigo = async (texto) => {
     const limpio = texto.replace(/\D/g, '');
-    pon({ newCode: limpio, newKioskPin: limpio ? pinDeKiosco(limpio) : null, hasConflict: false });
+    pon({ newCode: limpio, hasConflict: false });
     const t = ++turno.current;
     if (!limpio) return;
     const libre = await Promise.resolve(codigoDeCarneLibre(limpio, emp?.id ?? null)).catch(() => null);
@@ -306,7 +305,7 @@ export default function AccionDePersonal() {
               {r.esBaja ? <BajaLegal f={f} pon={pon} emp={emp} /> : null}
 
               {r.esCodigo ? (
-                <Seccion titulo="Código del carné" pie={f.newKioskPin ? 'El carné de plástico nuevo se imprime desde una computadora con la impresora de etiquetas.' : null}>
+                <Seccion titulo="Código del carné" pie="El carné no cambia: sigue sirviendo el mismo.">
                   <Dato primero rotulo="Código actual" valor={String(emp.code || emp.employee_code || 'S/N')} />
                   <Campo multiline={false} keyboardType="number-pad" placeholder="Nuevo código (sólo números)" value={f.newCode || ''} onChangeText={cambiarCodigo} />
                   {f.hasConflict ? <Aviso tono="freno" texto={`El código ${f.newCode} ya está en uso. Elige otro.`} /> : null}

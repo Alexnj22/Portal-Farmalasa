@@ -66,8 +66,8 @@ describe('partirPorLlave — qué va por la tabla y qué por la RPC', () => {
         // `code` es la credencial del carné: su llave siempre fue
         // `staff_list.can_edit`, que es justo lo que la policy de fila exige, y
         // además es NOT NULL — sacarlo del INSERT dejaría el alta sin poder
-        // crear a nadie. `kiosk_pin` lo deriva un trigger de Postgres desde el
-        // código, así que mandarlo es inofensivo y además inútil.
+        // crear a nadie. `kiosk_pin` lo pone la base: lo que mande una
+        // pantalla no cuenta.
         expect(CAMPOS_TRAS_LLAVE).not.toContain('code');
         expect(CAMPOS_TRAS_LLAVE).not.toContain('kiosk_pin');
         const { dbPayload, protegido } = partirPorLlave({ code: '1234', kiosk_pin: 'ABCD1234' });

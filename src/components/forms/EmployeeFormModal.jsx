@@ -287,26 +287,6 @@ const DEPARTAMENTOS_OPTS = Object.keys(EL_SALVADOR_GEO).map(d => ({ value: d, la
 // ============================================================================
 // 🚀 HELPERS & VALIDACIONES
 // ============================================================================
-// ── El PIN que se muestra es una PREVISUALIZACIÓN, no el dato ──────────────
-// Desde el 2026-09-03 `kiosk_pin` lo deriva del código un trigger de Postgres
-// (`derivar_kiosk_pin`): lo que este cálculo produzca se pisa al guardar. Se
-// conserva porque la pantalla ofrece copiar el PIN ANTES de guardar, y como el
-// algoritmo es el mismo —comprobado contra las 46 fichas con PIN de producción,
-// 0 distintas— lo que se copia es exactamente lo que va a quedar guardado.
-//
-// Antes esto sí era el dato: el servidor guardaba el valor que le mandaran sin
-// recalcularlo, así que quien pudiera escribir una ficha podía elegirle el PIN.
-const generateHashCorto = async (valor) => {
-    if (!valor || valor.toString().trim() === '-') return '';
-    const texto = valor.toString();
-    const encoder = new TextEncoder();
-    const data = encoder.encode(texto);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const base64 = btoa(String.fromCharCode.apply(null, hashArray));
-    return base64.replace(/[^A-Za-z0-9]/g, '').toUpperCase().substring(0, 8);
-};
-
 const applyMask = (value, type) => {
     if (!value) return '';
     if (type === 'ACCOUNT') return value.replace(/[^0-9-]/g, '').substring(0, 25);
@@ -770,20 +750,6 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
             'Escríbelo a mano y comprueba que no esté en uso.', 'error');
         return null;
     };
-
-    useEffect(() => {
-        const updatePin = async () => {
-            if (formData?.code) {
-                const pin = await generateHashCorto(formData.code);
-                if(pin !== formData.kiosk_pin) setFormData(p => ({ ...p, kiosk_pin: pin }));
-            }
-        };
-        updatePin();
-        // formData.kiosk_pin queda fuera a propósito: el guard `pin !== formData.kiosk_pin`
-        // ya evita bucles, pero incluirlo dispararía el efecto también cuando ESTE mismo
-        // efecto acaba de escribirlo — solo debe re-derivar el pin cuando cambia el code.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [formData?.code]);
 
     const handleChange = (e) => {
         const { name } = e.target;
@@ -5082,7 +5048,7 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
                                     </div>
                                     <p className="text-micro font-bold text-brand-text mt-2 ml-1 flex items-center gap-1"><ShieldCheck size={12} /> Solo números.</p>
 
-                                    {/* PIN derivado del código (se recalcula en vivo al escribir) */}
+                                    {/* El valor del carné lo pone la base: se lee, no se calcula. */}
                                     {formData.kiosk_pin && (
                                         <div className="mt-3 animate-in fade-in">
                                             <label className={rotuloCampo('text-content-3')}>PIN del carné</label>
@@ -5099,6 +5065,9 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
                                             </div>
                             <p className="text-micro font-bold text-content-3 mt-1.5 ml-1">Este es el valor del código de barras del carné.</p>
                                         </div>
+                                    )}
+                                    {!isEditMode && (
+                                        <p className="text-micro font-bold text-content-3 mt-3 ml-1">El carné se genera al guardar.</p>
                                     )}
 
                                 </div>

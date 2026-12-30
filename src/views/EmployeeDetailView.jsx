@@ -31,6 +31,7 @@ import { historialDeFicha, ausenciasFiltradas, diasDeAusencia, varianteDeEvento,
 // vista la abre TODO el personal para mirar su propio expediente. Sólo lo baja
 // quien tiene el permiso — y sólo cuando el bloque llega a pintarse.
 const CarneDelDia = lazy(() => import('../components/personal/CarneDelDia'));
+const CarneDePlastico = lazy(() => import('../components/personal/CarneDePlastico'));
 
 // `lazy` por el mismo motivo, y medido: estático costaba **+4 kB gzip** en el
 // chunk de esta vista, que abre TODO el personal para mirar su propio
@@ -349,10 +350,10 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
      * El PIN no viaja con la ficha —es una credencial, se pide aparte con la
      * misma compuerta que gobierna verlo— así que se busca al apretar el botón.
      */
-    const reimprimirCarne = async () => {
+    const imprimirCarneDePlastico = async (valor = null) => {
         const { showToast } = useToastStore.getState();
         try {
-            const mapa = await fetchCredenciales([emp.id], { lanzar: true });
+            const valorDelCarne = valor || (await fetchCredenciales([emp.id], { lanzar: true })).get(emp.id)?.kiosk_pin || null;
             const { descargarHojaDeCarnes } = await import('../plataforma/documentoDeBienvenida');
             const r = await descargarHojaDeCarnes([{
                 nombre: emp.name,
@@ -361,7 +362,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                 tipoDeSede: branch?.type || '',
                 cargoId: emp.role_id ?? emp.roleId ?? null,
                 fechaDeInicio: emp.hire_date || emp.hireDate || null,
-                valorDelCarne: mapa.get(emp.id)?.kiosk_pin || null,
+                valorDelCarne,
                 foto: emp.photo || null,
             }], { archivo: `carne-${String(emp.name || 'empleado').trim().toLowerCase().replace(/\s+/g, '-')}.pdf` });
             if (!r.ok) { showToast('No se pudo imprimir el carné', r.motivo || 'Intenta de nuevo.', 'error'); return; }
@@ -579,12 +580,13 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                                         cargo={emp.role || ''}
                                                         sala={branch?.name || ''}
                                                     />
+                                                    <CarneDePlastico
+                                                        employeeId={emp.id}
+                                                        nombre={emp.name}
+                                                        puedeCambiar={hasPermission('staff_list', 'can_edit') && getEffectiveStatus(emp) !== 'Inactivo'}
+                                                        imprimir={imprimirCarneDePlastico}
+                                                    />
                                                 </Suspense>
-                                                <div className="flex justify-center mt-2">
-                                                    <Button variant="secondary" size="sm" icon={Printer} onClick={reimprimirCarne}>
-                                                        Reimprimir el carné de plástico
-                                                    </Button>
-                                                </div>
                                             </div>
                                         )}
                                     </div>

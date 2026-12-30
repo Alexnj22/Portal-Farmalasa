@@ -150,6 +150,7 @@ export default function EditarEmpleado() {
   const [guardando, setGuardando] = useState(false);
   const [intento, setIntento] = useState(false);
   const [credencialesListas, setCredencialesListas] = useState(esAlta);
+  const [pinDelCarne, setPinDelCarne] = useState('');
   const [duiRepetido, setDuiRepetido] = useState(false);
   const [catalogo, setCatalogo] = useState({});
 
@@ -186,6 +187,7 @@ export default function EditarEmpleado() {
         if (!vivo) return;
         const cred = mapa.get(emp.id);
         const code = cred?.code ? String(cred.code) : '';
+        setPinDelCarne(cred?.kiosk_pin || '');
         setInicial((i) => ({ ...i, code }));
         setForm((f) => ({ ...f, code: f.code || code }));
         setCredencialesListas(true);
@@ -459,7 +461,7 @@ export default function EditarEmpleado() {
             <>
               {veBanco ? <Banco form={form} cambiar={cambiar} /> : null}
               <Acceso form={form} setForm={setForm} cambiar={cambiar} esAlta={esAlta} usuarioSugerido={usuarioSugerido} usuarioGuardado={usuarioGuardado}
-                credencialesListas={credencialesListas} />
+                credencialesListas={credencialesListas} pinDelCarne={pinDelCarne} />
               {/* Se guardan al momento, en su propia tabla: con la ficha que se
                   edita o con la que se ENLAZA en el alta (`key` la vuelve a
                   montar si se cambia de persona enlazada). */}

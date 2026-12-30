@@ -129,9 +129,9 @@ export const AREAS = [
             'src/components/forms/FormSetPassword.jsx',
             'src/components/forms/FormDispositivos.jsx',
             'src/utils/kioscos.js', 'src/utils/ticketDeVinculacion.js', 'src/utils/pagoDeSucursal.js',
-            'src/utils/attendanceQueue.js', 'src/utils/equipoPropio.js', 'tests/unit/equipoPropio.test.js', 'tests/unit/latidoConEquipo.test.js',
+            'src/utils/attendanceQueue.js', 'src/utils/equipoPropio.js', 'tests/unit/equipoPropio.test.js', 'tests/unit/carneDePlastico.test.jsx', 'tests/unit/latidoConEquipo.test.js',
         ],
-        tablas: ['kiosk_credentials', 'kiosk_devices', 'kiosco_tickets_vinculacion', 'kiosk_pin_attempts', 'carnes_temporales',
+        tablas: ['kiosk_credentials', 'kiosk_devices', 'kiosco_tickets_vinculacion', 'kiosk_pin_attempts', 'carnes_temporales', 'employee_carnes',
                  'login_rate_limit', 'session_activity', 'session_last_seen', 'employee_auth_accounts',
                  'intentos_identidad', 'identidad_vales', 'recuperaciones_de_clave',
                  'entradas_de_administracion', 'equipos_de_administracion'],
@@ -218,7 +218,7 @@ export const AREAS = [
             // en HTML, el reingreso y la recontratación, el pin del carné y el
             // carné de papel.
             'src/utils/novedadDePersonal.js', 'src/utils/lactancia.js', 'tests/unit/lactancia.test.js', 'src/utils/bajaLegal.js', 'src/utils/motivoCorto.js', 'tests/unit/bajaLegal.test.js', 'src/utils/historialDeFicha.js', 'src/utils/sancion.js',
-            'src/utils/reingresoYRecontratacion.js', 'src/utils/pinDeKiosco.js', 'src/utils/carneDePapel.js',
+            'src/utils/reingresoYRecontratacion.js', 'src/data/carnes.js', 'src/utils/carneDePapel.js',
             'src/utils/pdfmakeAHtml.js', 'src/utils/marcaDelPapel.js', 'tests/unit/novedadDePersonal.test.js',
             'src/data/nationalities.js',
             'src/store/slices/employeeSlice.js', 'src/store/slices/employeeArranque.js', 'src/store/cupoDelCargo.js', 'src/store/slices/practicantesSlice.js',

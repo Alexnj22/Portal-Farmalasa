@@ -1064,7 +1064,9 @@
     "staff_list": {
       "web": [
         "src/components/UnifiedModal.jsx",
+        "src/components/personal/CarneDePlastico.jsx",
         "src/components/personal/CarneDelDia.jsx",
+        "src/components/personal/CarnesSinEstrenar.jsx",
         "src/components/personal/EsPropietario.jsx",
         "src/components/personal/LectorDeFiniquito.jsx",
         "src/components/personal/MarcaAsistencia.jsx",
@@ -1074,6 +1076,8 @@
         "src/views/personal/**"
       ],
       "app": [
+        "apps/mobile/componentes/personas/CarneDePlastico.js",
+        "apps/mobile/componentes/personas/CarnesSinEstrenar.js",
         "apps/mobile/app/empleado/**",
         "apps/mobile/app/personal.js",
         "apps/mobile/app/seguro-de-vida.js",

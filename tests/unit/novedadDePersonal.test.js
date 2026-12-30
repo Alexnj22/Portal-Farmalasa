@@ -1,24 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createHash } from 'node:crypto';
-import { pinDeKiosco, sha256 } from '@nucleo/utils/pinDeKiosco';
 import { validarNovedad, plazaOcupada, finPorLey, finPorDias, diasDelPeriodo, asuetoDelDia, avisoDeDiasDeLey, opcionesDeNovedad } from '@nucleo/utils/novedadDePersonal';
-
-// El cálculo del portal (crypto.subtle), reproducido con node:crypto.
-const pinDelPortal = (code) => createHash('sha256').update(code.trim().replace(/\s+/g, '').toUpperCase()).digest('base64')
-    .replace(/[^A-Za-z0-9]/g, '').toUpperCase().substring(0, 8);
-
-describe('pinDeKiosco', () => {
-    it('da el mismo pin que el portal', () => {
-        for (const c of ['1', '1024', '9999', ' 12 34 ', '000123', '777777777', 'abc', 'Ñandú']) {
-            expect(pinDeKiosco(c)).toBe(pinDelPortal(c));
-        }
-    });
-    it('sha256 de un texto largo coincide', () => {
-        const t = 'x'.repeat(200);
-        expect(Buffer.from(sha256(t)).toString('hex')).toBe(createHash('sha256').update(t).digest('hex'));
-    });
-    it('vacío da vacío', () => expect(pinDeKiosco('  ')).toBe(''));
-});
 
 describe('novedadDePersonal', () => {
     const emp = { id: 1, role: 'Dependiente', branchId: 3 };

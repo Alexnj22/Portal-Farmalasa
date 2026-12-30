@@ -243,10 +243,6 @@ export const createSystemSlice = (set, get) => ({
                     }
                     empUpdates.code = cleanCode;
                     localPatch.code = cleanCode;
-                    if (eventData.newKioskPin) {
-                        empUpdates.kiosk_pin = eventData.newKioskPin;
-                        localPatch.kiosk_pin = eventData.newKioskPin;
-                    }
                 }
             }
 
@@ -260,7 +256,8 @@ export const createSystemSlice = (set, get) => ({
                     applyMeta = { applyStatus: 'SCHEDULED', appliedChanges: empUpdates };
                 } else {
                     let previousValues = {};
-                    Object.keys(empUpdates).forEach(k => { previousValues[k] = currentEmp?.[k] ?? null; });
+                    // El carné no se guarda como valor previo: no vuelve a servir.
+                    Object.keys(empUpdates).forEach(k => { if (k !== 'kiosk_pin') previousValues[k] = currentEmp?.[k] ?? null; });
                     if (eventData.type === 'TERMINATION') {
                         previousValues._employee_branches = currentEmp?.assigned_branch_ids || [];
                     }
@@ -477,16 +474,15 @@ export const createSystemSlice = (set, get) => ({
                     if (!sal) throw usuario('No se pudo leer el sueldo actual para revertirlo. No se canceló nada.');
                     row.base_salary = sal.base_salary;
                 }
-                if ('code' in applied || 'kiosk_pin' in applied) {
+                if ('code' in applied) {
                     const cred = (await fetchCredenciales([id], { lanzar: true })).get(id);
                     if (!cred) throw usuario('No se pudo leer el código de carné actual para revertirlo. No se canceló nada.');
                     row.code = cred.code;
-                    row.kiosk_pin = cred.kiosk_pin;
                 }
 
                 const revertPayload = {};
                 Object.keys(applied).forEach(k => {
-                    if (k.startsWith('_')) return;
+                    if (k.startsWith('_') || k === 'kiosk_pin') return;   // el carné lo da la base al volver
                     if (!(k in previous)) return;
                     if (mismoValor(row?.[k], applied[k])) {
                         revertPayload[k] = previous[k] ?? null;

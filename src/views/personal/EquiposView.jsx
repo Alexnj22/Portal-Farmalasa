@@ -11,6 +11,7 @@ import FilterBar from '../../components/common/FilterBar';
 import ViewTabBar from '../../components/common/ViewTabBar';
 import Notice from '../../components/common/Notice';
 import Badge from '../../components/common/Badge';
+import CarnesSinEstrenar from '../../components/personal/CarnesSinEstrenar';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import OjoDeTarjeta from '../../components/common/OjoDeTarjeta';
 import ConfirmModal from '../../components/common/ConfirmModal';
@@ -1299,6 +1300,10 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
             onProrrogar={emp => navigate(`/personal/empleado/${emp.id}?accion=prorroga`)}
             onContratoNuevo={recontratar}
             onBaja={emp => navigate(`/personal/empleado/${emp.id}?accion=baja`)} />
+        )}
+
+        {!cargando && canEdit && (vista === 'todos' || vista === 'activos') && (
+          <CarnesSinEstrenar personas={visibles} onAbrir={abrir} />
         )}
 
         {!cargando && (vista === 'todos' || vista === 'bajas') && (

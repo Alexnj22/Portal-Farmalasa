@@ -843,11 +843,7 @@ export const createEmployeeSlice = (set, get) => ({
                 // valor por defecto: NULL es «no se pactó», y eso se ve.
                 periodo_pago: formData.periodo_pago || null,
                 
-                // `kiosk_pin` NO viaja (2026-10-14): lo deriva del código el
-                // trigger `derivar_kiosk_pin`. Mandarlo vacío al ENLAZAR era
-                // peor que inútil: el trigger lee un NULL sobre un PIN que
-                // existía como una BAJA y lo deja en NULL — la persona dejaba
-                // de poder marcar sin que nada lo dijera.
+                // `kiosk_pin` NO viaja: el valor del carné lo pone la base.
                 // La marca «todavía no tiene carné»: es lo que habilita
                 // imprimirle uno de papel sin el permiso aparte.
                 carne_pendiente: !!formData.carne_pendiente,
@@ -1547,11 +1543,7 @@ export const createEmployeeSlice = (set, get) => ({
 
         assertHeadcountAvailable(get(), parseInt(rehireData.role_id, 10), parseInt(rehireData.branch_id, 10), id);
 
-        // El PIN ya no se calcula acá. Desde el 2026-09-03 lo deriva del código
-        // un trigger de Postgres (`derivar_kiosk_pin`), así que recontratar lo
-        // regenera solo — y el valor que el navegador mandara se pisaría igual.
-        // Era una de las TRES copias del mismo algoritmo en el cliente, y el
-        // servidor guardaba lo que le mandaran sin recalcularlo.
+        // El carné no se toca acá: al volver, la base le da uno nuevo.
 
         // ── La fecha de fin NO se borra a ciegas ────────────────────────────
         //

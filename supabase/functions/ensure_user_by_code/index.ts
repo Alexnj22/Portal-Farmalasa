@@ -343,9 +343,15 @@ Deno.serve(async (req: Request) => {
       // entraron con el PIN. Esas cuentas quedaron además bloqueadas: con la
       // contraseña igual al número se entraba sin pasar por acá.
       //
-      // Límite conocido: el PIN se DERIVA del número con una fórmula sin secreto
-      // (`derivar_kiosk_pin`). El arreglo de fondo es un PIN al azar, y exige
-      // reimprimir los carnés — decisión del usuario: por ahora no.
+      // Un carné nuevo se estrena la primera vez que se lee: la base lo pasa a
+      // vigente y cierra lo que abrió el anterior. Si no era uno en espera, no
+      // hace nada. Una falla de la base no es un carné inválido.
+      const { error: errEstreno } = await admin.rpc("carne_estrenar", { p_valor: raw });
+      if (errEstreno && errEstreno.code !== "PGRST202") {
+        errorInterno("carne_estrenar", errEstreno.message);
+        return json({ ok: false, error: "DB_ERROR" });
+      }
+
       let { data: rows, error: dbError } = await admin
         .from("employees")
         .select(SELECT_COLS)
@@ -416,9 +422,13 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, isNewUser: false, user: { email, isKiosk: true } });
       }
 
-      // Se encontró por PIN (es la única búsqueda que queda), así que la cuenta es
-      // siempre la del PIN. Ya no se crea la `<número>@staff.local`.
-      const email = `${employee.kiosk_pin.toLowerCase()}@staff.local`;
+      // Con qué cuenta entra el carné vigente lo dice la base.
+      const { data: cuenta, error: errCuentaVigente } = await admin.rpc("carne_cuenta", { p_employee_id: employee.id });
+      if (errCuentaVigente && errCuentaVigente.code !== "PGRST202") {
+        errorInterno("carne_cuenta", errCuentaVigente.message);
+        return json({ ok: false, error: "DB_ERROR" });
+      }
+      const email = (cuenta as string | null) ?? `${employee.kiosk_pin.toLowerCase()}@staff.local`;
       // Contraseña al azar que nadie conoce (etapa 2, 2026-11-03): se entra SÓLO
       // con el pase de abajo. Con `password: kiosk_pin` cada cuenta nueva
       // reabría la puerta que la etapa 2 cerró en las existentes.
@@ -464,17 +474,9 @@ Deno.serve(async (req: Request) => {
 
       // ── El pase de un solo uso (2026-10-28, SEGURIDAD-Y-ACCESO §3.1) ──
       //
-      // La contraseña de esta cuenta ES el PIN, y el PIN sale del número con una
-      // fórmula sin secreto: con el número de alguien se podía ir directo a Auth
-      // —sin pasar por esta función, su tope ni su registro— y abrir su sesión.
-      // El navegador entra ahora con este pase (`verifyOtp({ token_hash })`), que
-      // sólo esta función puede emitir y que vale una vez. Así la única puerta
-      // del carné es ésta, que es la que se puede vigilar (horario, sala, tope).
-      //
-      // Etapa 1: el pase CONVIVE con la contraseña. Si no se pudo emitir, el
-      // navegador entra como antes. Cuando los registros muestren que nadie usa
-      // el camino viejo, las contraseñas de estas cuentas se cambian a un valor
-      // al azar (etapa 2) y la puerta de atrás queda cerrada.
+      // El navegador entra con este pase (`verifyOtp({ token_hash })`), que sólo
+      // esta función puede emitir y que vale una vez. Así la única puerta del
+      // carné es ésta, que es la que se puede vigilar (horario, sala, tope).
       //
       // Etapa 2 (2026-11-03): las contraseñas ya son al azar, así que sin pase
       // no hay entrada — se contesta el error en vez de devolver un usuario con

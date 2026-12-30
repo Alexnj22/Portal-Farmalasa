@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { puedeDecidirAviso, seDecideEnLaTarjeta } from '@nucleo/utils/accionesDeAviso';
-import { puedeDecidirSolicitud, reglasDeBandeja } from '@nucleo/utils/bandejaDeSolicitudes';
+import { avisoDeLoPropio, puedeDecidirSolicitud, reglasDeBandeja } from '@nucleo/utils/bandejaDeSolicitudes';
 import { esOperativa } from '@nucleo/store/slices/requestsSlice';
 
 // Lo que cobra la base: `modulo_de_aprobacion()` y la policy de UPDATE.
@@ -69,6 +69,28 @@ describe('quién decide cada tipo', () => {
             expect(puedeDecidirSolicitud(solicitud(tipo, { employee_id: 'yo' }), { miId: 'yo', ...todo }), tipo)
                 .toBe(['requests_facturacion', 'requests_inventario', 'requests_minmax'].includes(modulo));
         }
+    });
+
+    it('con cargo de superusuario, lo propio cambia sólo en la corrección de un abono', () => {
+        const todo = { miId: 'yo', hasPermission: () => true, getScope: () => 'ALL' };
+        const cambian = TIPOS.map(([tipo]) => tipo).filter((tipo) => {
+            const mia = solicitud(tipo, { employee_id: 'yo' });
+            return puedeDecidirSolicitud(mia, { ...todo, isSU: true }) !== puedeDecidirSolicitud(mia, todo);
+        });
+        expect(cambian).toEqual(['ABONO_CREDITO_CHANGE']);
+
+        const mia = solicitud('ABONO_CREDITO_CHANGE', { employee_id: 'yo' });
+        const enPortal = (isSU) => reglasDeBandeja({ miId: 'yo', soloMio: false, canApprove: true, hasPermission: () => true, isSU }).puedeDecidir(mia);
+        expect([enPortal(true), enPortal(false), enPortal(undefined), enPortal('true')]).toEqual([true, false, false, false]);
+        // Avisa que es de uno mismo, y sólo en ésta.
+        const avisan = TIPOS.map(([tipo]) => tipo).filter((tipo) => avisoDeLoPropio(solicitud(tipo, { employee_id: 'yo' }), 'yo'));
+        expect(avisan).toEqual(['ABONO_CREDITO_CHANGE']);
+        expect(avisoDeLoPropio(mia, 'yo')).toContain('La pediste tú');
+        expect([avisoDeLoPropio(mia, 'otra'), avisoDeLoPropio(mia, null), avisoDeLoPropio(null, 'yo')]).toEqual(['', '', '']);
+        // Sin el permiso de aprobar, o con «sólo míos», tampoco.
+        expect(puedeDecidirSolicitud(mia, { ...todo, isSU: true, hasPermission: () => false })).toBe(false);
+        expect(puedeDecidirSolicitud(mia, { ...todo, isSU: true, getScope: () => 'MINE' })).toBe(false);
+        expect(puedeDecidirSolicitud({ ...mia, status: 'APPROVED' }, { ...todo, isSU: true })).toBe(false);
     });
 
     it('el alcance: «sólo míos» no decide, «mi sucursal» sólo la suya', () => {

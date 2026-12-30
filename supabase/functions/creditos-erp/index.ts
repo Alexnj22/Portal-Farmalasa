@@ -1,4 +1,5 @@
 import { pagadoSinAbonar } from "../_shared/pagadoSinAbonar.ts";
+import { anotarAprobacionPropia, frenoDeLoPropio } from "../_shared/aprobarLoPropio.ts";
 import {
   getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito,
 } from "../_shared/security.ts";
@@ -450,13 +451,13 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       if (sol.status !== "PENDING") {
         return responder({ ok: false, error: "Esa solicitud ya se resolvió." }, 409);
       }
-      /* Quien pidió no puede aprobarse a sí mismo. La policy no alcanza: la
-       * escritura la hace esta función con la llave del servidor, que no pasa
-       * por RLS. Es la misma lección del kiosco, que aceptaba el PIN del propio
-       * jefe que marcaba. */
-      if (String(sol.employee_id) === String(quien.id)) {
-        return responder({ ok: false, error: "No puedes aprobar tu propia solicitud." }, 403);
-      }
+      /* Quien pidió no puede aprobarse a sí mismo, salvo que su cargo sea
+       * superusuario (usuario, 2026-12-30), y entonces queda anotado. La policy
+       * no alcanza: la escritura la hace esta función con la llave del servidor,
+       * que no pasa por RLS. */
+      const esPropia = String(sol.employee_id) === String(quien.id);
+      const freno = await frenoDeLoPropio(supabase, sol.employee_id, quien.id);
+      if (freno) return responder({ ok: false, error: freno.error }, freno.status);
 
       const meta = (sol.metadata ?? {}) as Record<string, unknown>;
       const sala = Number(meta.branch_id);
@@ -506,6 +507,18 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         return responder(b, st);
       };
       try {
+      // Pidió y aprobó la misma persona: sin poder anotarlo, no se toca la caja.
+      if (esPropia && !await anotarAprobacionPropia(supabase, {
+        quien, solicitud: solId, sala, motivo: sol.note ?? null, meta, retomado: Boolean(tomaCorr.retomado),
+      })) {
+        return await contestarCorr({
+          ok: false,
+          // Retomada, el intento anterior pudo borrar el abono: no se afirma nada.
+          error: tomaCorr.retomado
+            ? "No se pudo dejar anotado. Espera unos minutos y revisa el abono antes de intentar otra vez."
+            : "No se pudo dejar anotado que la pediste y la apruebas tú. No se aplicó nada: intenta de nuevo.",
+        }, 503);
+      }
       /* 1. ¿El abono TODAVÍA está? Si ya no está, no hay nada que corregir.
        *
        * ⚠️ **El borrado del origen NO se puede repetir.** `quitar` lleva el

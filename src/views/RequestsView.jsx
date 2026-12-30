@@ -123,7 +123,7 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
     const esSucursal = ambito !== 'personales';
     const MODULO     = esSucursal ? 'requests' : 'requests_personales';
 
-    const { user, hasPermission, getScope } = useAuth();
+    const { user, hasPermission, getScope, isSU } = useAuth();
     const alcance    = getScope(MODULO);
     const soloMio    = alcance === 'MINE';
     /* Con «sólo míos» no se decide NADA, ni lo propio. No es una precaución de
@@ -415,7 +415,7 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
     // cierra Y limpia; click afuera cierra SOLO si está vacío.
 
     const deQuienEs = deQuienEsLaSolicitud;
-    const { puedeDecidir, visible } = reglasDeBandeja({ miId, soloMio, canApprove, hasPermission });
+    const { puedeDecidir, visible } = reglasDeBandeja({ miId, soloMio, canApprove, hasPermission, isSU });
 
     /* La semana que se está mirando — y por qué lo PENDIENTE se salva.
      *

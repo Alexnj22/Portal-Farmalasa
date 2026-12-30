@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.38 — Solicitudes: la corrección de un abono
+
+- La corrección de un abono se puede aprobar desde Solicitudes también cuando la pidió quien la aprueba, si su cargo lo permite. Antes de aprobar se avisa que la pidió esa misma persona, y no sale «Rechazar»: si ya no hace falta, se cancela.
+- Igual en el portal y en la app. Para los demás no cambia nada.
+
+Gemelo: overview — la app la abre en la pantalla de la solicitud, que cambia en esta misma versión
+Gemelo: emp_documents — la app la abre en la pantalla de la solicitud, que cambia en esta misma versión
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.37 — Inventario inicial: un código cortado se nota
 
 - Al contar, si el código parece incompleto o mal leído, sale un aviso antes de «Crear producto» y «Contar ahora e identificar después», con el botón «Leer otra vez». Se puede seguir igual.

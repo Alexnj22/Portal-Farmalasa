@@ -45,8 +45,8 @@ export const usePorDecidir = create((set, get) => ({
   cargando: false,
   cargadoEn: 0,
 
-  /** Relee todo. `auth` = { user, hasPermission, getScope } de `useAuth`. */
-  cargar: async ({ user, hasPermission, getScope }) => {
+  /** Relee todo. `auth` = { user, hasPermission, getScope, isSU } de `useAuth`. */
+  cargar: async ({ user, hasPermission, getScope, isSU }) => {
     if (!user || get().cargando) return;
     set({ cargando: true });
     try {
@@ -54,7 +54,7 @@ export const usePorDecidir = create((set, get) => ({
       const miSala = salaDelUsuario(user);
       const reglas = (modulo) => {
         const soloMio = getScope?.(modulo) === 'MINE';
-        return reglasDeBandeja({ miId, soloMio, canApprove: hasPermission(modulo, 'can_approve') && !soloMio, hasPermission });
+        return reglasDeBandeja({ miId, soloMio, canApprove: hasPermission(modulo, 'can_approve') && !soloMio, hasPermission, isSU });
       };
       const sala = reglas('requests');
       const personal = reglas('requests_personales');

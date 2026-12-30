@@ -168,7 +168,7 @@ function Tarjeta({ r, detalle, teToca, porId, ahora, onAbrir }) {
 
 
 export default function Solicitudes() {
-  const { user, hasPermission, getScope } = useAuth();
+  const { user, hasPermission, getScope, isSU } = useAuth();
   const requests = useStaffStore((s) => s.requests);
   const employees = useStaffStore((s) => s.employees);
   const branches = useStaffStore((s) => s.branches);
@@ -227,10 +227,10 @@ export default function Solicitudes() {
   const reglas = useMemo(() => {
     const de = (modulo) => {
       const soloMio = getScope?.(modulo) === 'MINE';
-      return reglasDeBandeja({ miId, soloMio, canApprove: hasPermission(modulo, 'can_approve') && !soloMio, hasPermission });
+      return reglasDeBandeja({ miId, soloMio, canApprove: hasPermission(modulo, 'can_approve') && !soloMio, hasPermission, isSU });
     };
     return { sala: de('requests'), personal: de('requests_personales') };
-  }, [miId, getScope, hasPermission]);
+  }, [miId, getScope, hasPermission, isSU]);
 
   const porId = useMemo(() => {
     const m = new Map();

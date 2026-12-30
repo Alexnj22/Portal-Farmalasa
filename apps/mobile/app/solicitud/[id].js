@@ -35,7 +35,7 @@ import { cargarFilaDeAviso } from '@nucleo/data/solicitudDeAviso';
 import { detalleDeMinMax, detalleDeSolicitud } from '@nucleo/utils/tarjetaDeSolicitud';
 import { REQUEST_STATUS, REQUEST_TYPES, adaptarMinMax } from '@nucleo/store/slices/requestsSlice';
 import { buscadorDePersonas, esParcial, fmtFechaHora } from '@nucleo/utils/movimientoTexto';
-import { aQuienLeToca, puedeDecidirSolicitud, sePuedeCancelarPropia } from '@nucleo/utils/bandejaDeSolicitudes';
+import { aQuienLeToca, avisoDeLoPropio, puedeDecidirSolicitud, sePuedeCancelarPropia } from '@nucleo/utils/bandejaDeSolicitudes';
 import {
   acotarCantidad, ajustesPosibles, cantidadesIniciales, esAbonoPorConfirmar, faltaMotivo,
   lineasDeDecision, resumenDeDecision, rotulosDeDecision, seleccionInicial,
@@ -80,7 +80,7 @@ export default function Solicitud() {
   const clave = String(id ?? '');
   const esMinMax = clave.startsWith('minmax:');
   const idReal = esMinMax ? clave.slice(7) : clave;
-  const { user, hasPermission, getScope } = useAuth();
+  const { user, hasPermission, getScope, isSU } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
   const personasDeSolicitudes = useStaffStore((s) => s.personasDeSolicitudes);
   const resolverPersonas = useStaffStore((s) => s.resolverPersonasDeSolicitudes);
@@ -161,11 +161,13 @@ export default function Solicitud() {
     type: esMinMax ? 'MINMAX_PENDING' : 'REQUEST_PENDING',
     metadata: { request_type: esMinMax ? 'MINMAX' : tipo, request_id: idReal },
   }), [esMinMax, tipo, idReal]);
-  const decidible = !!req && puedeDecidirSolicitud({ ...req, status: estado }, { miId: user?.id, miSala: salaDelUsuario(user), hasPermission, getScope });
+  const decidible = !!req && puedeDecidirSolicitud({ ...req, status: estado }, { miId: user?.id, miSala: salaDelUsuario(user), hasPermission, getScope, isSU });
   const { editable = false, conCantidad = false, porLinea = false } = req ? ajustesPosibles(req, { decidible, rechazando }) : {};
   const resumen = resumenDeDecision({ req, lineas, seleccion: vigente.seleccion, cantidades: vigente.cantidades, editable, conCantidad, porLinea });
   const rotulos = rotulosDeDecision(req, resumen.parcial, user?.id);
   const leToca = aQuienLeToca(req, user?.id);
+  // Lo propio se aprueba o se cancela, no se rechaza.
+  const loMio = decidible ? avisoDeLoPropio({ ...req, status: estado }, user?.id) : '';
   const sinMotivo = faltaMotivo({ rechazando, parcial: resumen.parcial, nota });
   const abono = esAbonoPorConfirmar(req);
 
@@ -246,6 +248,7 @@ export default function Solicitud() {
             <QueSignificaDecidir req={req} />
 
             {leToca ? <Advertencia texto={leToca} /> : null}
+            {loMio ? <Advertencia texto={loMio} /> : null}
 
             {editable ? (
               <QueEntra esAbono={abono} lineas={lineas} seleccion={vigente.seleccion} cantidades={vigente.cantidades}
@@ -270,8 +273,8 @@ export default function Solicitud() {
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Boton texto={rotulos.aprobar} color={MARCA.verde} relleno icono={ICONO.marcado}
                   deshabilitado={ocupado || sinMotivo || resumen.nadaSeleccionado || !sePuede} onPress={() => decidir('approve')} />
-                <Boton texto={rotulos.rechazar} color={MARCA.rojo} icono={ICONO.cancelar} deshabilitado={ocupado}
-                  onPress={() => { Haptics.selectionAsync().catch(() => {}); setRechazando(true); }} />
+                {loMio ? null : <Boton texto={rotulos.rechazar} color={MARCA.rojo} icono={ICONO.cancelar} deshabilitado={ocupado}
+                  onPress={() => { Haptics.selectionAsync().catch(() => {}); setRechazando(true); }} />}
               </View>
             ) : null}
             {decidible && rechazando ? (

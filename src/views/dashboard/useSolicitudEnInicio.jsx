@@ -29,7 +29,7 @@ const ModalSolicitud = lazy(() =>
  * que al tocarla se relee la solicitud entera: es también lo que evita
  * ofrecer «Aprobar» sobre algo que otra persona ya resolvió. */
 export function useSolicitudEnInicio({ onResuelta } = {}) {
-    const { user, hasPermission, getScope } = useAuth();
+    const { user, hasPermission, getScope, isSU } = useAuth();
     const employees = useStaff(s => s.employees);
     const miId = String(user?.id ?? '');
 
@@ -51,8 +51,8 @@ export function useSolicitudEnInicio({ onResuelta } = {}) {
         const modulo = esOperativa(req?.type) ? 'requests' : 'requests_personales';
         const soloMio = getScope(modulo) === 'MINE';
         const canApprove = hasPermission(modulo, 'can_approve') && !soloMio;
-        return reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }).puedeDecidir(req);
-    }, [getScope, hasPermission, miId]);
+        return reglasDeBandeja({ miId, soloMio, canApprove, hasPermission, isSU }).puedeDecidir(req);
+    }, [getScope, hasPermission, isSU, miId]);
 
     // Sin try/finally a propósito: el compilador de React abandona el
     // componente con él (medido en `useAccionesDeAviso`).

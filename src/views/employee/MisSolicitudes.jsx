@@ -28,7 +28,7 @@ const ModalNuevaPersonal = lazy(() => import('../solicitudes/ModalNuevaPersonal'
  * puede leer, pedir y contestar lo decide la base.
  */
 export default function MisSolicitudes() {
-    const { user, hasPermission, getScope } = useAuth();
+    const { user, hasPermission, getScope, isSU } = useAuth();
     const miId = String(user?.id ?? '');
     const requests      = useStaffStore(s => s.requests);
     const cargando      = useStaffStore(s => s.isLoadingRequests);
@@ -137,7 +137,7 @@ export default function MisSolicitudes() {
 
             {req && (
                 <ModalSolicitud key={req.id} req={req}
-                    canApprove={puedeDecidirSolicitud(req, { miId, miSala: salaDelUsuario(user), hasPermission, getScope })}
+                    canApprove={puedeDecidirSolicitud(req, { miId, miSala: salaDelUsuario(user), hasPermission, getScope, isSU })}
                     employeesById={empleadosPorId}
                     accionInicial={abierta.accionInicial}
                     ocupado={ocupado}

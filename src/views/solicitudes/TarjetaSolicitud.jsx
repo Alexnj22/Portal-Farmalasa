@@ -17,7 +17,7 @@ import {
     personasDe, cuandoSeDecidio, salaQueEspera, areaQueDecide, motivoDeRechazoCorto,
 } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { aQuienLeToca } from '@nucleo/utils/bandejaDeSolicitudes';
+import { aQuienLeToca, avisoDeLoPropio } from '@nucleo/utils/bandejaDeSolicitudes';
 import { lotesPorRenglon } from '@nucleo/utils/trasladoTexto';
 import LotesConFuente from '../../components/common/LotesConFuente';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
@@ -349,11 +349,12 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
      * descartar». Lo que se ajusta antes de aprobar —qué líneas entran y con
      * cuánta cantidad— ya no se despliega al entrar en un modo: está a la vista
      * desde que se abre el detalle, que es donde se mira. */
-    const [modo, setModo]   = useState(accionInicial === 'reject' ? 'reject' : null);   // null | 'reject'
     const [nota, setNota]   = useState('');
     const [sePuede, setSePuede] = useState(true); // un cambio de turno puede no poderse
     const bloqueDecision    = useRef(null);
     const { user, hasPermission } = useAuth();
+    const loMio = avisoDeLoPropio(req, user?.id);   // lo propio se aprueba o se cancela, no se rechaza
+    const [modo, setModo]   = useState(accionInicial === 'reject' && !loMio ? 'reject' : null);   // null | 'reject'
 
     /* Un abono en aprobación se decide crédito por crédito, y sus renglones no
      * viven en `items` sino en `creditos`: el mismo mecanismo de casillas, otra
@@ -482,10 +483,10 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                                 solicitud: deshace el abono en la caja y le
                                 devuelve el saldo al crédito. El botón lo dice,
                                 porque el aviso de arriba no se lee dos veces. */}
-                            <Button variant="destructive" icon={X} disabled={ocupado}
+                            {!loMio && <Button variant="destructive" icon={X} disabled={ocupado}
                                 onClick={() => setModo('reject')}>
                                 {rotulos.rechazar}
-                            </Button>
+                            </Button>}
                         </>
                     )}
                     {decidible && modo === 'reject' && (
@@ -532,6 +533,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                     </Suspense>
 
                     {leToca && <Notice variant="info">{leToca}</Notice>}
+                    {decidible && loMio && <Notice variant="warning">{loMio}</Notice>}
 
                     {editable && aviso && (
                         <div>

@@ -71,6 +71,18 @@ export const sePuedeCancelarPropia = (r, yo) =>
  * exige a otra persona. */
 const LO_PROPIO_SE_DECIDE = new Set(['requests_facturacion', 'requests_inventario', 'requests_minmax']);
 
+/** ¿Se puede decidir esta solicitud siendo de uno mismo? Además de los módulos
+ *  de arriba, la corrección de un abono con un cargo de superusuario: es lo que
+ *  acepta `creditos-erp`. */
+const seDecideLoPropio = (req, isSU) => LO_PROPIO_SE_DECIDE.has(moduloQueDecide(req.type))
+    || (isSU === true && req.type === 'ABONO_CREDITO_CHANGE');
+
+/** El aviso al decidir una corrección de abono que uno mismo pidió; vacío en lo
+ *  demás. Con él no se ofrece «Rechazar»: lo propio se cancela. */
+export const avisoDeLoPropio = (req, miId) => req?.type === 'ABONO_CREDITO_CHANGE' && req.status === 'PENDING'
+    && !!miId && deQuienEs(req) === String(miId)
+    ? 'La pediste tú. Al aprobarla, el abono se cambia en la caja y no se puede deshacer.' : '';
+
 /* Las que aprueba Talento Humano, con una sola aprobación. Si está ausente o es
  * quien la pide, la suple el Administrador y después Supervisión de Ventas. A
  * quién le toca lo contesta la base (`a_quien_le_tocan`) y llega en `le_toca`.
@@ -124,8 +136,9 @@ export const leTocaVer = (r, { miId, miSala, tipoElegido } = {}) => {
  * @param {boolean}  ctx.canApprove    `can_approve` del módulo del ámbito (ya
  *                                     con `!soloMio` aplicado)
  * @param {Function} ctx.hasPermission el de `useAuth`
+ * @param {boolean}  [ctx.isSU]        el de `useAuth`: cargo de superusuario
  */
-export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
+export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission, isSU = false }) {
     const yo = String(miId ?? '');
 
     /* Quién puede decidir ESTA solicitud. No alcanza un `canApprove` único: en
@@ -167,7 +180,7 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
             && paraQuien(req) === yo && deQuienEs(req) !== yo) return true;
         const modulo = moduloQueDecide(req.type);
         // Lo propio lo decide otra persona: la base lo rechaza.
-        if (deQuienEs(req) === yo && !LO_PROPIO_SE_DECIDE.has(modulo)) return false;
+        if (deQuienEs(req) === yo && !seDecideLoPropio(req, isSU)) return false;
         if (req.status === 'PENDING' && req.le_toca && !req.le_toca.a_mi) return false;
         /* `!soloMio` va también acá: con alcance «sólo míos» la policy contesta
          * false pase lo que pase, así que ofrecer el botón sería prometer algo
@@ -239,7 +252,7 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
 /** ¿Puede decidir ESTA solicitud quien mira? Para quien tiene una sola delante
  *  (el detalle de la app). Mira el permiso y el alcance del módulo de SU tipo,
  *  que es lo que mira la base. */
-export function puedeDecidirSolicitud(req, { miId, miSala = null, hasPermission, getScope }) {
+export function puedeDecidirSolicitud(req, { miId, miSala = null, hasPermission, getScope, isSU = false }) {
     if (!req || req.status !== 'PENDING') return false;
     const modulo = moduloQueDecide(req.type);
     const alcance = getScope(modulo);
@@ -247,7 +260,7 @@ export function puedeDecidirSolicitud(req, { miId, miSala = null, hasPermission,
     const esElCompanero = req.type === 'SHIFT_CHANGE' && paraQuien(req) === String(miId ?? '');
     if (otraSala && !esElCompanero) return false;
     const soloMio = alcance === 'MINE';
-    return reglasDeBandeja({ miId, soloMio, hasPermission,
+    return reglasDeBandeja({ miId, soloMio, hasPermission, isSU,
         canApprove: hasPermission(modulo, 'can_approve') && !soloMio }).puedeDecidir(req);
 }
 

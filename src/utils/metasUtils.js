@@ -1,4 +1,5 @@
 import { relojSV } from './fecha';
+import { formatMoney } from './formatNumber';
 // Utilidades compartidas de Metas: meses en 'YYYY-MM' contados en el DÍA DE
 // NEGOCIO de El Salvador (UTC-6 fijo, la misma convención -6h del resto del
 // portal) — con la fecha UTC, desde las 18:00 el portal ya estaría "mañana".
@@ -183,6 +184,16 @@ export function resumenDelMesEnCurso(data) {
         umbralMedio: Number(data?.umbral_medio ?? 95),
         umbralTotal: Number(data?.umbral_total ?? 100),
     };
+}
+
+// La línea de arriba del termómetro. Sin meta no hay nada que falte, y sin venta
+// no hay días que contar.
+export function lineaDelMes(data, { ocultarMontos = false } = {}) {
+    const { meta, acum, falta } = resumenDelMesEnCurso(data);
+    if (!(meta > 0) && !(acum > 0)) return 'Sin meta ni ventas';
+    const dia = data?.dia_hoy != null && data?.dias_mes != null ? `Día ${data.dia_hoy} de ${data.dias_mes}` : null;
+    const resto = !(meta > 0) ? 'sin meta' : ocultarMontos ? null : `faltan ${formatMoney(Math.max(0, falta))}`;
+    return [dia, resto].filter(Boolean).join(' · ');
 }
 
 // ── El ranking de vendedores del mes ─────────────────────────────────────────

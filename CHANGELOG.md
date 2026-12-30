@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.28 — Metas: sin meta no muestra faltante
+
+- Cuando no hay meta, la línea del mes no dice cuánto falta. Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.27 — La cotización y Mis puntos nombran igual a cada sucursal
 
 - La cotización y Mis puntos toman el nombre del mismo sitio que la app de clientes.

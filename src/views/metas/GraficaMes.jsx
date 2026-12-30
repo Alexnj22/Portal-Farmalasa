@@ -4,7 +4,7 @@ import { Skeleton } from '../../components/common/StateViews';
 import BarraAvance from './BarraAvance';
 import AvisoSinProducto from '../../components/common/AvisoSinProducto';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
-import { TRAMO_CFG, resumenDelMesEnCurso } from '@nucleo/utils/metasUtils';
+import { TRAMO_CFG, lineaDelMes, resumenDelMesEnCurso } from '@nucleo/utils/metasUtils';
 
 // El dibujo vive en `GraficaMesDias.jsx` para que `recharts` (95 kB gzip) no
 // entre en el cierre estático de Metas; leer su encabezado antes de tocarlo.
@@ -68,7 +68,7 @@ export default function GraficaMes({ data, vista, onVista, ocultarMontos = false
                     <p className="text-label font-semibold text-content-2 mt-0.5 tabular-nums">
                         {vistaReal === 'dias'
                             ? <><strong className="text-content">{sobreRitmo} de {nCerrados}</strong> días cerrados por encima del ritmo</>
-                            : <>Día {data?.dia_hoy} de {data?.dias_mes}{!ocultarMontos && <> · faltan {formatMoney(Math.max(0, falta))}</>}</>}
+                            : lineaDelMes(data, { ocultarMontos })}
                     </p>
                 </div>
                 {conInterruptor && (
@@ -131,7 +131,7 @@ export default function GraficaMes({ data, vista, onVista, ocultarMontos = false
                                 {pct != null && (
                                     <span className="text-body-lg font-black text-chart-1-text tabular-nums">{formatPct(pct)}</span>
                                 )}
-                                <span className="text-label font-semibold text-content-3">de {formatMoney(meta)}</span>
+                                {meta > 0 && <span className="text-label font-semibold text-content-3">de {formatMoney(meta)}</span>}
                             </>
                         )}
                     </div>
@@ -142,7 +142,7 @@ export default function GraficaMes({ data, vista, onVista, ocultarMontos = false
                         umbralTotal={Number(data?.umbral_total ?? 100)}
                     />
 
-                    {proy != null && (
+                    {proy != null && meta > 0 && (
                         <p className="mt-3 text-label font-semibold text-content-2 tabular-nums">
                             {ocultarMontos
                                 ? <>Cierra en </>

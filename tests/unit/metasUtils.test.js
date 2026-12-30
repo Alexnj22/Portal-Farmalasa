@@ -190,3 +190,21 @@ describe('resumenDelMesEnCurso y rankingDeVendedores', () => {
         expect(r.total).toBe(300);
     });
 });
+
+describe('lineaDelMes', () => {
+    const mes = { dia_hoy: 29, dias_mes: 31, meta: 1000, acumulado: 400, dias: [] };
+    it('con meta dice el día y lo que falta', async () => {
+        const { lineaDelMes } = await import('@nucleo/utils/metasUtils');
+        expect(lineaDelMes(mes)).toBe('Día 29 de 31 · faltan $600.00');
+        expect(lineaDelMes(mes, { ocultarMontos: true })).toBe('Día 29 de 31');
+    });
+    it('sin meta no dice que falte nada', async () => {
+        const { lineaDelMes } = await import('@nucleo/utils/metasUtils');
+        expect(lineaDelMes({ ...mes, meta: null })).toBe('Día 29 de 31 · sin meta');
+    });
+    it('sin meta ni ventas no cuenta los días', async () => {
+        const { lineaDelMes } = await import('@nucleo/utils/metasUtils');
+        expect(lineaDelMes({ dia_hoy: 29, dias_mes: 31 })).toBe('Sin meta ni ventas');
+        expect(lineaDelMes({})).toBe('Sin meta ni ventas');
+    });
+});

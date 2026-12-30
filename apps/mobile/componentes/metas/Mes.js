@@ -12,7 +12,7 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { ORDENES_RANKING, SUFIJO_RANKING, TRAMO_CFG, rankingDeVendedores, resumenDelMesEnCurso } from '@nucleo/utils/metasUtils';
+import { ORDENES_RANKING, SUFIJO_RANKING, TRAMO_CFG, rankingDeVendedores, lineaDelMes, resumenDelMesEnCurso } from '@nucleo/utils/metasUtils';
 import { formatMoney, formatMoneyCorto, formatPct } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import Segmentos from '../Segmentos';
@@ -46,7 +46,7 @@ export function GraficaDelMes({ data }) {
           <Text style={{ color: colorSistema.texto, fontSize: 14 }}>
             {vistaReal === 'dias'
               ? <><Text style={{ fontWeight: '800' }}>{`${r.sobreRitmo} de ${r.cerrados}`}</Text> días cerrados por encima del ritmo</>
-              : `Día ${data?.dia_hoy} de ${data?.dias_mes} · faltan ${formatMoney(Math.max(0, r.falta))}`}
+              : lineaDelMes(data)}
           </Text>
         </View>
         {hayDias ? <Segmentos margen={0} activa={vistaReal} onCambiar={setVista} opciones={[{ id: 'dias', label: 'Día por día' }, { id: 'termo', label: 'Termómetro' }]} /> : null}
@@ -72,10 +72,10 @@ export function GraficaDelMes({ data }) {
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
               <Text style={{ color: colorSistema.texto, fontSize: 30, fontWeight: '800' }}>{formatMoney(r.acum)}</Text>
               {r.pct != null ? <Text style={{ color, fontSize: 17, fontWeight: '800' }}>{formatPct(r.pct)}</Text> : null}
-              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`de ${formatMoney(r.meta)}`}</Text>
+              {r.meta > 0 ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`de ${formatMoney(r.meta)}`}</Text> : null}
             </View>
             <Termometro pct={r.pct} pctProyectado={r.pctProy} color={color} umbralMedio={r.umbralMedio} umbralTotal={r.umbralTotal} />
-            {r.proy != null ? (
+            {r.proy != null && r.meta > 0 ? (
               <Text style={{ color: colorSistema.texto, fontSize: 14 }}>
                 Cierra en <Text style={{ fontWeight: '800' }}>{formatMoney(r.proy)}</Text>{' → '}
                 <Text style={{ fontWeight: '800', color }}>{formatPct(r.pctProy)}</Text>

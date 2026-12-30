@@ -1,18 +1,10 @@
 /**
- * De qué farmacia es una sala, y con qué logo se la nombra.
+ * El logo de una sucursal y el de la empresa.
  *
- * ── La regla, dicha por el usuario ─────────────────────────────────────────
- *
- * *«Según quién vea: si La Popular o La Salud (todos los demás)»* (2026-08-31).
- *
- * O sea que **La Popular es la excepción y La Salud el resto**, y así está
- * escrito acá: no como una lista de las salas de La Salud —que habría que
- * ampliar cada vez que abra una— sino como «¿es La Popular? entonces Popular;
- * si no, Salud». Una sala nueva cae del lado correcto sin que nadie la agregue,
- * que es la diferencia entre una regla y un catálogo escrito a mano.
- *
- * Bodega y Administración caen en La Salud, y es lo correcto: no son salas de La
- * Popular.
+ * De qué marca es una sucursal y cómo se la nombra lo decide
+ * `nombreDeFarmacia.js` (confirmado el 2026-12-29). Los documentos llevan
+ * siempre el logo de la EMPRESA, `LOGO_DE_LA_EMPRESA`; `logoDeLaSala` no lo usa
+ * ninguno hoy.
  */
 
 /** El único nombre que manda a La Popular. */

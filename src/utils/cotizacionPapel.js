@@ -5,6 +5,7 @@
 import { formatMoney, formatQty } from './formatNumber';
 import { fechaTexto } from './fecha';
 import { desgloseConIva, totalesDeCotizacion } from './cotizacion';
+import { marcaDeFarmacia, nombreDeFarmacia } from './nombreDeFarmacia';
 
 const fmt    = (n) => formatMoney(n || 0);
 const fmtD   = (d) => d ? fechaTexto(d, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
@@ -15,7 +16,14 @@ const fmtD   = (d) => d ? fechaTexto(d, { day: '2-digit', month: '2-digit', year
 // ejecutaba en la ventana de impresión (misma origin que la app).
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// El encabezado: la marca y, debajo, la sucursal. Si la marca ya es su nombre,
+// no se repite.
+const encabezado = (sucursal) => (marcaDeFarmacia(sucursal) === 'salud'
+    ? { marca: 'FARMACIA LA SALUD', sucursal: sucursal || '' }
+    : { marca: `FARMACIA ${nombreDeFarmacia(sucursal).replace(/^farmacia /i, '')}`.toUpperCase(), sucursal: '' });
+
 export const buildPrintHTML = (cot, itemsArr, branchName) => {
+    const cabeza = encabezado(branchName);
     const applies = cot.applies_retention;
     // La misma cuenta que la pantalla (antes era una segunda copia escrita a mano).
     const { base, iva, retention: ret, total } = totalesDeCotizacion(itemsArr, applies);
@@ -82,8 +90,8 @@ export const buildPrintHTML = (cot, itemsArr, branchName) => {
 <div class="page">
   <div class="hdr">
     <div>
-      <div class="brand">FARMACIA LA SALUD</div>
-      <div class="brand-sub">${esc(branchName || 'La Popular')}</div>
+      <div class="brand">${esc(cabeza.marca)}</div>
+      ${cabeza.sucursal ? `<div class="brand-sub">${esc(cabeza.sucursal)}</div>` : ''}
     </div>
     <div style="text-align:right">
       <div style="font-size:9px;text-transform:uppercase;letter-spacing:2px;color:#9ca3af">Cotización</div>

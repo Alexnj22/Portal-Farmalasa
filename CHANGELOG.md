@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.27 — La cotización y Mis puntos nombran igual a cada sucursal
+
+- La cotización y Mis puntos toman el nombre del mismo sitio que la app de clientes.
+- La cotización de La Popular lleva arriba «FARMACIA LA POPULAR».
+
+Gemelo: cotizaciones — el papel es el mismo en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.26 — Inventario inicial: códigos, costos y avance de la carga
 
 - Un código que no estaba queda en el producto elegido, sin preguntar. La hoja lo dice y deja «Deshacer».

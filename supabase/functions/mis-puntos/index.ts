@@ -30,6 +30,7 @@
 //      «este DUI es cliente», que es justo lo que no se quiere regalar.
 //   3. El DUI no se guarda en el registro de intentos, sólo su huella. Un
 //      registro que archiva documentos de identidad es una filtración esperando.
+import { nombreDeFarmacia } from "../../../src/utils/nombreDeFarmacia.js";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   SQL_LOTES_VIVOS, lotesConVencimiento, porVencimiento,
@@ -292,7 +293,7 @@ Deno.serve(async (req) => {
       // nombre. No es para tanto como para negar el saldo, pero se anota.
       if (eSalas) console.error("no se pudieron leer las salas:", eSalas.message);
       const nombrePorCodigo = new Map(
-        (salasP ?? []).map((b: any) => [String(b.codigo_puntos), String(b.name)]),
+        (salasP ?? []).map((b: any) => [String(b.codigo_puntos), nombreDeFarmacia(b.name)]),
       );
       // Igual que del otro lado: un código que no resuelve no se muestra.
       const salaLegible = (codigo: unknown) =>
@@ -400,7 +401,7 @@ Deno.serve(async (req) => {
       .from("branches").select("codigo_puntos, name").not("codigo_puntos", "is", null);
     if (eSalas) console.error("no se pudieron leer los nombres de sala:", eSalas.message);
     const nombreDeSala = new Map(
-      (salas ?? []).map((b: any) => [String(b.codigo_puntos), String(b.name)]),
+      (salas ?? []).map((b: any) => [String(b.codigo_puntos), nombreDeFarmacia(b.name)]),
     );
 
     // ── Un código que no resuelve NO se muestra ────────────────────────────

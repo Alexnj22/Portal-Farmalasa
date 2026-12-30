@@ -53,6 +53,7 @@ import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { colorDeVariante } from '../componentes/colorDeVariante';
 import { compartirPdf, imprimirPapel } from '../componentes/pdf';
+import { puedeAbrir } from '../permisosDePantalla';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
@@ -76,6 +77,7 @@ export default function Nomina() {
   const fetchPayrollEntries = useStaffStore((s) => s.fetchPayrollEntries);
   const updatePayrollPeriodStatus = useStaffStore((s) => s.updatePayrollPeriodStatus);
   const generatePayrollEntries = useStaffStore((s) => s.generatePayrollEntries);
+  const veHoras = puedeAbrir('auditoria-de-tiempos', hasPermission);
   const puedeVerCuentas = !!hasPermission?.('payroll', 'can_approve');
   const todas = getScope?.('payroll') === 'ALL';
   const puedeDescargar = !!hasPermission?.('payroll_descargar');
@@ -330,13 +332,13 @@ export default function Nomina() {
         ) : null}
 
         {periodo && sinAprobar > 0 ? (
-          <Pressable onPress={() => router.push('/auditoria-de-tiempos')} style={{ marginHorizontal: 16 }}>
+          <Pressable disabled={!veHoras} onPress={() => router.push('/auditoria-de-tiempos')} style={{ marginHorizontal: 16 }}>
             <Vidrio radio={16} tinte="rgba(247,144,9,0.18)">
               <View style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Text style={{ flex: 1, color: MARCA.ambar, fontSize: 14, fontWeight: '700' }}>
                   {`${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período`}
                 </Text>
-                <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '600' }}>Revisar ›</Text>
+                {veHoras ? <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '600' }}>Revisar ›</Text> : null}
               </View>
             </Vidrio>
           </Pressable>

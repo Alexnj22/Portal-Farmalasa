@@ -61,7 +61,8 @@ function Contacto({ icono, texto, onPress }) {
 
 export default function Proveedor() {
   const { id } = useLocalSearchParams();
-  const canEdit = useAuth().hasPermission('proveedores', 'can_edit');
+  const { hasPermission } = useAuth();
+  const canEdit = hasPermission('proveedores', 'can_edit');
   const [p, setP] = useState(() => proveedorGuardado(id));
   const [categorias, setCategorias] = useState([]);
   const [deuda, setDeuda] = useState(null);
@@ -261,8 +262,8 @@ export default function Proveedor() {
 
               {p.nit ? (
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}><BotonGrande texto="Sus facturas" borde color={MARCA.azulClaro}
-                    onPress={() => router.push({ pathname: '/facturas-compra', params: { busca: p.nit } })} /></View>
+                  {hasPermission('facturas_compra') ? <View style={{ flex: 1 }}><BotonGrande texto="Sus facturas" borde color={MARCA.azulClaro}
+                    onPress={() => router.push({ pathname: '/facturas-compra', params: { busca: p.nit } })} /></View> : null}
                   <View style={{ flex: 1 }}><BotonGrande texto={deuda ? 'Pagar / crédito' : 'Crédito'} color={MARCA.azul}
                     onPress={() => router.push({ pathname: '/cxp-proveedor/[nit]', params: { nit: p.nit, nombre: p.alias || p.nombre } })} /></View>
                 </View>

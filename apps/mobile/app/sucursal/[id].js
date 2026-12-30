@@ -67,6 +67,7 @@ import { MARCA } from '../../componentes/inicio/marca';
 import AccionesDelDocumento from '../../componentes/sucursal/AccionesDelDocumento';
 import { ResumenDeSala } from '../../componentes/sucursal/ResumenDeSala';
 import { ofrecerPapel } from '../../componentes/pdf';
+import { puedeAbrir } from '../../permisosDePantalla';
 import { compartirCsv } from '../../componentes/fiscal/csv';
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -114,9 +115,10 @@ function Personal({ b, gente, empleados }) {
   }, [b.id]);
   const a = useMemo(() => analisisDePersonal({ sucursal: b, personal: gente, empleados: empleados || [], ventasPorHora: ventas || [] }), [b, gente, empleados, ventas]);
   const w = a.wfm;
+  const veFichas = puedeAbrir('empleado/[id]', useAuth().hasPermission);
   const abrir = (e) => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/empleado/[id]', params: { id: String(e.id) } }); };
   const Cargo = ({ rotulo, emp, falta, docs = [], primero }) => (
-    <Pressable disabled={!emp} onPress={() => emp && abrir(emp)}
+    <Pressable disabled={!emp || !veFichas} onPress={() => emp && abrir(emp)}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: primero ? 0 : 0.5, borderTopColor: colorSistema.separador, paddingTop: primero ? 0 : 8, opacity: pressed ? 0.6 : 1 })}>
       {emp ? <Avatar empleado={emp} tamano={36} /> : null}
       <View style={{ flex: 1 }}>
@@ -124,7 +126,7 @@ function Personal({ b, gente, empleados }) {
         <Text style={{ color: emp ? colorSistema.texto : MARCA.rojo, fontSize: 15, fontWeight: '600' }}>{emp ? shortEmployeeName(emp) : falta}</Text>
         {docs.length ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{`Falta: ${docs.join(', ')}`}</Text> : null}
       </View>
-      {emp ? <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text> : null}
+      {emp && veFichas ? <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text> : null}
     </Pressable>
   );
   if (!a.esFarmacia) {
@@ -174,6 +176,7 @@ function Personal({ b, gente, empleados }) {
 }
 
 function Resumen({ b, conHorario, gente, kioscos, puedeEditar }) {
+  const veFichas = puedeAbrir('empleado/[id]', useAuth().hasPermission);
   const { dia, hora } = ahoraEnSV();
   const alertas = alertasDeSucursal(b, Date.now(), gente);
   // Como la ficha del portal: en una sala (no en Administración) la tarjeta
@@ -240,14 +243,14 @@ function Resumen({ b, conHorario, gente, kioscos, puedeEditar }) {
       ) : null}
       <Seccion titulo={`Personal · ${gente.length}`} pie={faltaJefatura.length ? `Falta ${faltaJefatura.map((c) => c.toLowerCase()).join(' y ')}.` : null}>
         {gente.length ? gente.map((e, i) => (
-          <Pressable key={e.id} onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/empleado/[id]', params: { id: String(e.id) } }); }}
+          <Pressable key={e.id} disabled={!veFichas} onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/empleado/[id]', params: { id: String(e.id) } }); }}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador, paddingTop: i ? 8 : 0, opacity: pressed ? 0.6 : 1 })}>
             <Avatar empleado={e} tamano={36} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{shortEmployeeName(e)}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{[e.role, e.secondary_role].filter(Boolean).join(' · ') || '—'}</Text>
             </View>
-            <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text>
+            {veFichas ? <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text> : null}
           </Pressable>
         )) : <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Nadie asignado.</Text>}
         {puedeEditar && faltaJefatura.length ? (

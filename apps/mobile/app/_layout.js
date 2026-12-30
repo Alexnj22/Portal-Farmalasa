@@ -40,6 +40,7 @@ import { revisarRastreoDeFondo } from '../plataforma/rastreoDeFondo';
 import { escucharVisibilidad, soltarVisibilidad, visibilidad } from '../plataforma/cicloDeVida';
 import { vigilarActualizacionesPorAire } from '../plataforma/actualizacionAire';
 import { PILA_RAIZ } from '../componentes/PilaDePestana';
+import GuardiaDePantalla from '../componentes/GuardiaDePantalla';
 import { refrescarPaleta, useRedibujarConPaleta, useVersionDePaleta } from '../tema/material';
 import FotosEnEspera from '../componentes/FotosEnEspera';
 
@@ -112,6 +113,11 @@ const OSCURO = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'trans
 // necesita detrás).
 const ANDROID = Platform.OS === 'android';
 
+// El permiso de cada pantalla sale de un solo mapa (permisosDePantalla.js).
+const conGuardia = (capa) => (p) => (
+  <GuardiaDePantalla nombre={p.route.name} navigation={p.navigation}>{capa(p)}</GuardiaDePantalla>
+);
+
 export default function Raiz() {
   const tema = useTema();
   // Una actualización por aire se aplica al abrir o al volver a la app, sin
@@ -153,7 +159,7 @@ export default function Raiz() {
           <FotosEnEspera />
           <StatusBar style="auto" />
           <Stack
-            screenLayout={redibujar}
+            screenLayout={conGuardia(redibujar)}
             screenOptions={{
               // Android: la barra superior de Material con la paleta del sistema
               // (fondo de superficie, íconos en el color del texto).

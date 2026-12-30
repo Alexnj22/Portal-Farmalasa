@@ -260,10 +260,12 @@ export default function Producto() {
               </View></Vidrio>
             ) : null}
             {salas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>{uds(total)} · lo que vence primero va primero</Text> : null}
-            <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(productId), nombre: titulo } }); }}
-              hitSlop={8} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
-              <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '600' }}>Ver su Mín/Máx por sucursal</Text>
-            </Pressable>
+            {hasPermission('minmax') ? (
+              <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(productId), nombre: titulo } }); }}
+                hitSlop={8} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
+                <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '600' }}>Ver su Mín/Máx por sucursal</Text>
+              </Pressable>
+            ) : null}
           </>
         )}
 

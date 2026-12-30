@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.32 — Un solo mapa de permisos para las pantallas de la app
+
+- App del personal: el permiso de cada pantalla sale de un solo mapa, con los mismos módulos que arman el Menú y las tarjetas de Inicio. Una prueba avisa si una pantalla nueva no está en el mapa.
+- Una pantalla que no es del cargo dice «No tienes acceso a esta pantalla» y vuelve a la anterior. El aviso de un documento por vencer abre Mis documentos de quien no administra Personal.
+- Un botón o una fila que lleva a otra pantalla se puede tocar sólo si la persona puede abrirla: el Mín/Máx de un producto, las facturas de un proveedor, la planilla de una quincena cerrada, el perfil desde una sucursal, el conteo desde Bitácoras y las horas desde Planilla.
+
+Gemelo: productos — cambio propio de la app
+Gemelo: proveedores — cambio propio de la app
+Gemelo: time_audit — cambio propio de la app
+Gemelo: bitacoras — cambio propio de la app
+Gemelo: branches — cambio propio de la app
+Gemelo: payroll — cambio propio de la app
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.31 — Carnés: dar uno nuevo desde Personal
 
 Portal y app: en el perfil de cada persona hay un botón «Nuevo carné». Pregunta

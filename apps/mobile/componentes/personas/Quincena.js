@@ -29,6 +29,7 @@ import { DECISIONES_DEL_DIA, decidirDiasSinMarca, faltaDecidirElDia } from '@nuc
 import { autorizarHorasExtra, decidirHorasExtra } from '@nucleo/data/payroll';
 import { DECISION_EXTRA } from '@nucleo/utils/reglasDePago';
 import { quienAutorizo, textoDeHorasDeMas } from '@nucleo/utils/textoDeHorasExtra';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { ordenDeCargo } from '@nucleo/utils/planilla';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -85,6 +86,7 @@ function TarjetaPorRevisar({ emp, dia, lineas, accion, onAccion, ocupado = false
 }
 
 export default function Quincena({ empleados, sucursales, puedeEditar, puedeDescargar = false, usuario, onRecargar, salaNombre = null }) {
+  const vePlanilla = useAuth().hasPermission('payroll');
   const [inicio, setInicio] = useState(() => getCurrentQuincenaStart());
   const fin = getQuincenaEnd(inicio);
   const [leidas, setTs] = useState(null);
@@ -340,7 +342,7 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
                 : <Text style={{ color: MARCA.verde, fontSize: 15, fontWeight: '700', textAlign: 'center' }}>Quincena cerrada: todo aprobado</Text>}
             </View>
           ) : null}
-          {pasada && quincenaCerrada ? (
+          {vePlanilla && pasada && quincenaCerrada ? (
             <View style={{ marginHorizontal: 16 }}>
               <BotonGrande texto="Ver planilla" color={MARCA.verde} onPress={() => router.push('/nomina')} />
             </View>

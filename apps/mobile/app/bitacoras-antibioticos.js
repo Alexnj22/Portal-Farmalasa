@@ -49,6 +49,7 @@ import PasoDeMes from '../componentes/PasoDeMes';
 import Vidrio from '../componentes/Vidrio';
 import { FONDO_CONTROL, MARCA } from '../componentes/inicio/marca';
 import { compartirCsv } from '../componentes/fiscal/csv';
+import { puedeAbrir } from '../permisosDePantalla';
 import { fallo, listo } from '../componentes/Progreso';
 import { BotonChico, Hoja, pedirMotivo } from '../componentes/bitacoras/Piezas';
 import EditarAntibiotico from '../componentes/bitacoras/EditarAntibiotico';
@@ -558,6 +559,7 @@ function Producto({ p, puedeEditar, onEditar, sinVenta = false }) {
 
 /** El conteo del mes: si se contó, cómo quedó, y a dónde ir para hacerlo. */
 function ResumenDelCuadre({ cuadre }) {
+  const veConteos = puedeAbrir('conteos', useAuth().hasPermission);
   const c = cuadre.conteo;
   const filas = cuadre.filas || [];
   const conOtros = filas.filter((f) => distinto(f.otros)).length;
@@ -573,8 +575,8 @@ function ResumenDelCuadre({ cuadre }) {
         : terminado
           ? (c.diferencias > 0 ? `${c.diferencias} ${c.diferencias === 1 ? 'producto quedó' : 'productos quedaron'} con diferencia entre lo contado y lo registrado.` : 'Lo contado coincide con lo registrado en todos los productos.')
           : 'Termínalo para completar el cuadre del mes.'}</T>
-      {!c ? <BotonChico texto="Ir a Conteo de inventario" onPress={() => router.push('/conteos')} /> : null}
-      {c && !terminado ? <BotonChico texto="Abrir el conteo" onPress={() => router.push(`/conteo/${c.id}`)} /> : null}
+      {!c && veConteos ? <BotonChico texto="Ir a Conteo de inventario" onPress={() => router.push('/conteos')} /> : null}
+      {c && !terminado && veConteos ? <BotonChico texto="Abrir el conteo" onPress={() => router.push(`/conteo/${c.id}`)} /> : null}
       <Dato rotulo="Productos con movimiento" valor={String(filas.length)} />
       <Dato rotulo="Con «otros» movimientos" valor={cuadre.sin_saldo_inicial ? '—' : String(conOtros)} />
     </Seccion>

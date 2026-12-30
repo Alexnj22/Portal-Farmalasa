@@ -999,7 +999,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
             type: 'info',
             action: {
                 label: 'Cancelar',
-                onClick: () => { clearTimeout(publishTimer.current); setToast({ message: 'No se publicó nada', type: 'info' }); },
+                onClick: () => { clearTimeout(publishTimer.current); setToast({ message: 'Publicación cancelada', type: 'info' }); },
             },
         });
         publishTimer.current = setTimeout(async () => {

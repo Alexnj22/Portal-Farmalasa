@@ -38,10 +38,10 @@ describe('publicar Mín/Máx con cuenta atrás', () => {
     ])('%s cancela y lo dice', async (_n, hacer) => {
         await empezar();
         hacer();
-        expect(screen.getByText('No se publicó nada')).toBeTruthy();
+        expect(screen.getByText('Publicación cancelada')).toBeTruthy();
         await pasan(20000);
         expect(publicarMinMax).not.toHaveBeenCalled();
-        expect(screen.queryByText('No se publicó nada')).toBeNull();
+        expect(screen.queryByText('Publicación cancelada')).toBeNull();
     });
 
     it('sin tocar nada, publica una vez y el aviso dura toda la cuenta', async () => {

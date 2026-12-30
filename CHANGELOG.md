@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.35 — Inventario inicial: contar cabe en el teléfono
+
+- En el teléfono, «Contar» y «Revisar» caben completos: se ven Editar, Quitar, la viñeta y «Guardar y seguir».
+- **Mín/Máx:** al cancelar una publicación el aviso dice «Publicación cancelada».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.34 — Metas y Ventas: cada sucursal con su color
 
 - En las barras de Metas y Ventas, cada sucursal con su color, sin repetir.

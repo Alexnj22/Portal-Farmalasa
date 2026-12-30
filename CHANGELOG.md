@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.33 — Un control del repositorio reconoce más señales
+
+- El control previo a publicar reconoce dos señales más y no cuenta entregas que
+  ya son de main.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.32 — Un solo mapa de permisos para las pantallas de la app
 
 - App del personal: el permiso de cada pantalla sale de un solo mapa, con los mismos módulos que arman el Menú y las tarjetas de Inicio. Una prueba avisa si una pantalla nueva no está en el mapa.

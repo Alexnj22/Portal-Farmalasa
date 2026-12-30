@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avanceDeLaCarga, avisoDelCodigo, codigoParaComparar, factorDeLoConocido, textoDeCostoTotal, textoDeOpcionales, costoAlContar, avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, quienApruebaInicial, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
+import { avisoDeCodigoCortado, avanceDeLaCarga, avisoDelCodigo, codigoParaComparar, factorDeLoConocido, textoDeCostoTotal, textoDeOpcionales, costoAlContar, avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, quienApruebaInicial, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
 import { cambiarPresentacion } from '@nucleo/utils/fichaDeProducto';
 
 describe('venceDeCaja', () => {
@@ -286,5 +286,34 @@ describe('El avance de la carga', () => {
         expect(ver(uno, { comparado_at: 'x' }).texto).toBe('La existencia está cargada: 1 producto, igual a lo contado.');
         expect(ver(uno, { comparado_at: 'x', distintos: [{}] }).texto).toBe('Se cargó 1 producto. Quedó distinto a lo contado. Revísalo en Conteo de inventario.');
         expect(ver(uno, { por_comparar: true }).texto).toBe('Se cargó 1 producto. Falta comparar con lo contado.');
+    });
+});
+
+describe('un código que quedó cortado o mal leído', () => {
+    it('los completos no avisan, tampoco los cortos de 8', () => {
+        for (const c of ['7401078990355', '036000291452', '04252614', '96385074', '17401078990352']) {
+            expect(avisoDeCodigoCortado(c), c).toBeNull();
+        }
+    });
+    it('el de 12 vale igual con el cero del principio o sin él', () => {
+        for (const c of ['036000291452', '0036000291452', '00036000291452']) expect(avisoDeCodigoCortado(c), c).toBeNull();
+        for (const c of ['036000291453', '0036000291453']) expect(avisoDeCodigoCortado(c), c).toContain('parece mal leído');
+    });
+    it('dice cuál parece incompleto y cuál mal leído', () => {
+        expect(avisoDeCodigoCortado('74')).toBe('El código 74 parece incompleto. Compáralo con el del producto.');
+        expect(avisoDeCodigoCortado('7412330')).toContain('parece incompleto');
+        expect(avisoDeCodigoCortado(' 7401078990356 ')).toBe('El código 7401078990356 parece mal leído. Compáralo con el del producto.');
+    });
+    it('quitarle cualquier número a uno de 13 siempre se nota, y cambiar uno también', () => {
+        const c = '7401078990355';
+        for (let n = 1; n < 13; n++) for (let i = 0; i + n <= 13; i++) {
+            const corto = c.slice(0, i) + c.slice(i + n);
+            if ([8, 12].includes(corto.length)) continue;   // ahí decide el dígito final
+            expect(avisoDeCodigoCortado(corto), corto).not.toBeNull();
+        }
+        for (let i = 0; i < 13; i++) expect(avisoDeCodigoCortado(c.slice(0, i) + ((Number(c[i]) + 1) % 10) + c.slice(i + 1))).not.toBeNull();
+    });
+    it('no juzga nombres, códigos con letras, los muy largos ni el vacío', () => {
+        for (const c of ['', null, undefined, 'acetaminofen', 'FS-1024', '500mg', '750302602969575']) expect(avisoDeCodigoCortado(c)).toBeNull();
     });
 });

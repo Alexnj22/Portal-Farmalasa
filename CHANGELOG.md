@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.37 — Inventario inicial: un código cortado se nota
+
+- Al contar, si el código parece incompleto o mal leído, sale un aviso antes de «Crear producto» y «Contar ahora e identificar después», con el botón «Leer otra vez». Se puede seguir igual.
+- **Página del inventario inicial:** si el código parece cortado, el producto se elige en la lista; no se abre solo al presionar Enter.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.36 — Carné: cada persona con el nombre de su farmacia
 
 - El carné de plástico lleva el logo de la farmacia de la persona, según su sucursal.

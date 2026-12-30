@@ -28,7 +28,7 @@ import {
 import {
   EVENTO_COLA_INVENTARIO_INICIAL, colaDeInventarioInicial, enviarColaDeInventarioInicial, conMemoria, marcarProductosCreados } from '@nucleo/data/inventarioInicialCola';
 import { srsNoAparece } from '@nucleo/data/inventarioInicialSrs';
-import { avisoDelCodigo, conCodigosYTotales, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeCostoTotal, textoDeOpcionales, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
+import { avisoDeCodigoCortado, avisoDelCodigo, conCodigosYTotales, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeCostoTotal, textoDeOpcionales, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { useCargaDeInventarioInicial } from '@nucleo/hooks/useCargaDeInventarioInicial';
 import FijoArriba from '../componentes/FijoArriba';
@@ -291,6 +291,12 @@ export default function InventarioInicial() {
   };
   // Vaciar el campo donde se escribe el producto (y, con `foco`, dejarlo listo).
   const limpiarCampo = (foco = false) => { setEscrito(''); setCampo((c) => ({ n: c.n + 1, foco })); };
+  // Un código que parece cortado: lo escaneado vuelve a la cámara; lo escrito, al campo vacío.
+  const leerDeNuevo = () => { const deCamara = !!desconocido; setDesconocido(null); setSinBuscar(false); limpiarCampo(!deCamara); if (deCamara) setEscaneando(true); };
+  const avisoCortado = (codigo) => {
+    const texto = avisoDeCodigoCortado(codigo);
+    return texto ? <View style={{ gap: 10 }}><Aviso tono="cuidado" texto={texto} /><BotonGrande texto="Leer otra vez" onPress={leerDeNuevo} /></View> : null;
+  };
   const recontar = (l) => setHoja({ producto: l.product_id ? { id: l.product_id, ...l.products } : null, codigo: l.codigo, recontar: l });
   const guardado = ({ enEspera }) => {
     const h = hoja;
@@ -476,6 +482,7 @@ export default function InventarioInicial() {
         const codigo = desconocido || (nombre ? null : t);
         return (
           <View style={{ gap: 10, paddingTop: 14 }}>
+            {desconocido ? null : avisoCortado(codigo)}
             <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{sinSenal ? 'Puedes contarlo ya y elegir el producto después.' : '¿No está en la lista?'}</Text>
             {sinSenal ? null : permisos.puede_crear_producto ? (
               <BotonGrande texto="Crear producto" onPress={() => { limpiarCampo(); setCreando({ barcode: codigo, nombre }); }} />
@@ -499,12 +506,14 @@ export default function InventarioInicial() {
         {!abierto ? <Aviso tono="cuidado" texto={`Este inventario está ${estado.toLowerCase()}: ya no se cuenta.`} /> : (<>
           {desconocido && sinBuscar ? (
             <Seccion titulo={`Sin señal para buscar ${desconocido}`}>
+              {avisoCortado(desconocido)}
               <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Puedes contarlo ya: se guarda con su código y después se elige el producto.</Text>
               <BotonGrande texto="Contar ahora e identificar después" onPress={() => { const c = desconocido; setDesconocido(null); setHoja({ producto: null, codigo: c }); }} />
               <BotonGrande texto="Buscar de nuevo" borde onPress={() => { const c = desconocido; setDesconocido(null); leido(c); }} />
             </Seccion>
           ) : desconocido ? (
             <Seccion titulo={`El código ${desconocido} no está`}>
+              {avisoCortado(desconocido)}
               <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Si es un producto que ya existe con otro código, búscalo por su nombre.</Text>
               {buscador}
               {escribiendo ? null : (<>

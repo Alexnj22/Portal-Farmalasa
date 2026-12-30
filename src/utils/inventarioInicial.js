@@ -78,6 +78,32 @@ export function avisoDelCodigo(codigo, r) {
     return r.error ? { tono: 'cuidado', texto: `El código ${codigo} no se agregó. ${r.error}` } : null;
 }
 
+// El último dígito de un código de barras se calcula con los demás.
+const cuadraElFinal = (t) => {
+    const suma = [...t.slice(0, -1)].reverse().reduce((s, d, i) => s + Number(d) * (i % 2 ? 1 : 3), 0);
+    return (10 - (suma % 10)) % 10 === Number(t.at(-1));
+};
+// Un código corto de 8 (UPC-E) se comprueba con sus 12 números.
+const deUpcE = (t) => {
+    const [s, a, b, c, d, e, f, x] = t;
+    if (s !== '0' && s !== '1') return null;
+    const medio = f < '3' ? `${a}${b}${f}0000${c}${d}${e}` : f === '3' ? `${a}${b}${c}00000${d}${e}` : f === '4' ? `${a}${b}${c}${d}00000${e}` : `${a}${b}${c}${d}${e}0000${f}`;
+    return s + medio + x;
+};
+
+/**
+ * Un código que quizá quedó cortado o mal leído, en palabras; null si no hay
+ * nada que decir. Sólo avisa: hay productos con un código propio. Con letras no
+ * se juzga, porque puede ser un nombre o un código de la casa.
+ */
+export function avisoDeCodigoCortado(codigo) {
+    const t = String(codigo ?? '').trim();
+    if (!/^\d+$/.test(t) || t.length > 14) return null;
+    const entero = [8, 12, 13, 14].includes(t.length);
+    if (entero && (cuadraElFinal(t) || (t.length === 8 && deUpcE(t) && cuadraElFinal(deUpcE(t))))) return null;
+    return `El código ${t} parece ${entero ? 'mal leído' : 'incompleto'}. Compáralo con el del producto.`;
+}
+
 /**
  * Cuántas unidades trae lo que ya se sabía de un código, según el producto que
  * se creó: su costo se propuso en la primera presentación. Si la persona escribió

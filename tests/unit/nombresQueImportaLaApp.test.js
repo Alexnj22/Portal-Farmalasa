@@ -37,6 +37,26 @@ function exporta(archivo) {
     return sale;
 }
 
+// Lo mismo entre archivos de la app, en cada variante: iPhone y Android cargan archivos distintos.
+const variantes = (base) => [base, `${base}.js`, `${base}.jsx`, `${base}.ios.js`, `${base}.android.js`, join(base, 'index.js')].filter((p) => /\.jsx?$/.test(p) && existsSync(p));
+
+describe('la app sólo importa de sí misma lo que sus archivos exportan', () => {
+    it('ningún nombre llega como undefined', () => {
+        const faltan = []; let vistos = 0;
+        for (const dir of ['app', 'componentes', 'tema']) for (const f of archivos(join(APP, dir))) {
+            const s = sinComentarios(readFileSync(f, 'utf8'));
+            for (const m of s.matchAll(/import\s+(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/g)) {
+                for (const destino of variantes(resolve(f, '..', m[2]))) {
+                    const hay = exporta(destino);
+                    nombres(m[1], 'dentro').forEach((n) => { vistos += 1; if (!hay.has(n)) faltan.push(`${f.slice(APP.length + 1)} → ${n} no está en ${destino.slice(APP.length + 1)}`); });
+                }
+            }
+        }
+        expect(vistos).toBeGreaterThan(1000); // midió de verdad
+        expect(faltan).toEqual([]);
+    });
+});
+
 describe('la app sólo importa del núcleo lo que el núcleo exporta', () => {
     it('ningún nombre llega como undefined', () => {
         const faltan = []; let vistos = 0;

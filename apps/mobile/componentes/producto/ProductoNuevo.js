@@ -15,7 +15,7 @@ import { Presionable as Pressable } from '../Tocable';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { crearProducto, opcionesDeFicha, revisarFicha } from '@nucleo/data/fichaProducto';
 import {
-  BANDERAS_DE_PRODUCTO, CLAVE_BORRADOR_PRODUCTO, LISTAS_PCT, PRESENTACION_VACIA,
+  BANDERAS_AL_CREAR, CLAVE_BORRADOR_PRODUCTO, LISTAS_PCT, PREGUNTAS_AL_CREAR, PRESENTACION_VACIA,
   cambiarPresentacion, campoDeCosto, conLoQueYaSeSabe, costoYaPuesto, datosDeProductoNuevo, empezarProducto, gananciaDe, numeroDeFicha, precioDeLista, productoDesdeSrs, repartirCosto, salviEnProductoNuevo,
 } from '@nucleo/utils/fichaDeProducto';
 import { loQueYaSeSabeDelCodigo } from '@nucleo/data/inventarioInicial';
@@ -30,11 +30,12 @@ import { colorSistema } from '../inventarioInicial/piel/Formulario';
 import { Aviso, BotonGrande, Campo, Cargando, Seccion } from '../inventarioInicial/piel/Piezas';
 import { CampoDeEleccion, ElegirDeLista, Rotulo } from '../inventarioInicial/piel/carga';
 import Saly from '../inventarioInicial/piel/Saly';
+import Segmentos from '../inventarioInicial/piel/Segmentos';
 import BuscarEnSrs from '../inventarioInicial/BuscarEnSrs';
 import { animoSegunEstado } from '../inventarioInicial/piel/animos';
 import { MARCA } from '../inventarioInicial/piel/marca';
 
-const BANDERAS = BANDERAS_DE_PRODUCTO.filter((b) => b.k !== 'activo');
+const SI_O_NO = [{ id: 'si', label: 'Sí' }, { id: 'no', label: 'No' }];
 
 function Enlace({ texto, onPress, color = MARCA.azulClaro }) {
   return (
@@ -177,7 +178,7 @@ export default function ProductoNuevo({ inicial = null, inventarioId = null, onC
         Alert.alert('Se creó el producto', 'El principio activo no se guardó. Agrégalo en los datos del producto.');
       }
     }
-    onCreado?.(data.ficha, { srs: f.srs ?? null });
+    onCreado?.(data.ficha, { srs: f.srs ?? null, presentaciones: f.presentaciones_nuevas });
   };
 
   const salvi = salviEnProductoNuevo(f);
@@ -240,7 +241,18 @@ export default function ProductoNuevo({ inicial = null, inventarioId = null, onC
               </Seccion>
 
               <Seccion titulo="Cómo se maneja">
-                {BANDERAS.map((b) => (
+                {PREGUNTAS_AL_CREAR.map((q) => (
+                  <View key={q.k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>{q.titulo}</Text>
+                      <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{q.detalle}</Text>
+                    </View>
+                    <View style={{ width: 130, height: 44, justifyContent: 'center' }} accessibilityLabel={q.titulo}>
+                      <Segmentos margen={0} opciones={SI_O_NO} activa={f[q.k] == null ? null : f[q.k] ? 'si' : 'no'} onCambiar={(v) => poner(q.k, v === 'si')} />
+                    </View>
+                  </View>
+                ))}
+                {BANDERAS_AL_CREAR.map((b) => (
                   <View key={b.k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>{b.titulo}</Text>

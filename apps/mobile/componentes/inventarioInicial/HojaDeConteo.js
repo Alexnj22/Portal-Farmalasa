@@ -98,6 +98,7 @@ function LoteCerrado({ resumen, estado, pendiente = false, falta, onPress }) {
  * `aMano`: se escribió, no se escaneó (al guardar no vuelve a la cámara).
  * `onGuardado({ enEspera })` al terminar; `onSigue({ enEspera })` si guardó una
  * parte y la hoja sigue abierta; `onQuitado()` si se quitó algo ya guardado.
+ * `avisoCodigo`: qué pasó con el código que no estaba (`{ tono, texto, deshacer }`).
  * `onSinPresentacion()`: contarlo sin elegir el producto, cuando no hay
  * presentación con qué contarlo.
  */
@@ -142,7 +143,7 @@ export default function HojaDeConteo(props) {
   );
 }
 
-function Hoja({ alSalir, setFija, inventarioId, producto, sinProducto, pres, codigo, descripcion = '', srs: srsInicial = null, recontar = null, aMano = false, puedeVerCostos, guardaVineta = false, guardaSrs = false, vivo = null, onCerrar, onGuardado, onSigue, onQuitado }) {
+function Hoja({ alSalir, setFija, inventarioId, producto, sinProducto, pres, codigo, descripcion = '', srs: srsInicial = null, recontar = null, aMano = false, puedeVerCostos, guardaVineta = false, guardaSrs = false, vivo = null, onCerrar, onGuardado, onSigue, onQuitado, avisoCodigo = null, onDeshacerCodigo }) {
   const { top: arriba } = useSafeAreaInsets();
   const campos = useRef({});
   const lista = useRef(null);
@@ -288,6 +289,12 @@ function Hoja({ alSalir, setFija, inventarioId, producto, sinProducto, pres, cod
           <ScrollView ref={lista} contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
             <TopeDeFoco arriba alRecibir={alPrimero} />
             {producto?.foto_url ? <View style={{ alignItems: 'center' }}><FotoDeProducto uri={producto.foto_url} lado={96} /></View> : null}
+            {avisoCodigo ? (
+              <View style={{ gap: 2 }}>
+                <Aviso tono={avisoCodigo.tono} texto={avisoCodigo.texto} />
+                {avisoCodigo.deshacer ? <View style={{ alignItems: 'flex-start' }}><Accion texto="Deshacer" etiqueta="Quitar el código de este producto" onPress={onDeshacerCodigo} /></View> : null}
+              </View>
+            ) : null}
             {h.recuperado ? <Aviso texto="Aquí está lo que habías escrito. Falta guardarlo." /> : null}
             {enVivo.abierto ? <Aviso tono="cuidado" texto={enVivo.abierto} /> : null}
             {!recontar && enVivo.textos.length ? <Aviso tono="cuidado" texto={enVivo.textos.slice(0, 4).join('\n')} /> : null}

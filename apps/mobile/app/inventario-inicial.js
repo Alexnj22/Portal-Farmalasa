@@ -22,14 +22,15 @@ import {
   agregarCodigo,
 } from '@nucleo/data/fichaProducto';
 import {
-  abrirInventarioInicial, aprobarInventarioInicial, buscarParaInventarioInicial, cerrarInventarioInicial, compararCostosDeInventarioInicial, lineasDeInventarioInicial,
-  listarInventariosIniciales, nuevosDeInventarioInicial, permisosDeInventarioInicial, ponerSucursalDeInventarioInicial, reabrirInventarioInicial, sucursalesDeInventarioInicial, ultimasDeInventarioInicial,
+  abrirInventarioInicial, agregarCodigoAlContar, aprobarInventarioInicial, buscarParaInventarioInicial, cerrarInventarioInicial, compararCostosDeInventarioInicial, conocidoPorCodigo, ligarProductoCreado, lineasDeInventarioInicial,
+  listarInventariosIniciales, nuevosDeInventarioInicial, permisosDeInventarioInicial, ponerSucursalDeInventarioInicial, quitarCodigoAlContar, reabrirInventarioInicial, sucursalesDeInventarioInicial, totalesDeInventarioInicial, ultimasDeInventarioInicial,
 } from '@nucleo/data/inventarioInicial';
 import {
   EVENTO_COLA_INVENTARIO_INICIAL, colaDeInventarioInicial, enviarColaDeInventarioInicial, conMemoria, marcarProductosCreados } from '@nucleo/data/inventarioInicialCola';
 import { srsNoAparece } from '@nucleo/data/inventarioInicialSrs';
-import { despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
+import { avisoDelCodigo, conCodigosYTotales, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba, resumenDeInventarioInicial, srsParaGuardar, textoDeCostoTotal, textoDeOpcionales, textoDeSrs, venceEnCaja } from '@nucleo/utils/inventarioInicial';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
+import { useCargaDeInventarioInicial } from '@nucleo/hooks/useCargaDeInventarioInicial';
 import FijoArriba from '../componentes/FijoArriba';
 import Segmentos from '../componentes/inventarioInicial/piel/Segmentos';
 import Refrescar from '../componentes/inventarioInicial/piel/Refrescar';
@@ -53,6 +54,7 @@ import HojaDeConteo from '../componentes/inventarioInicial/HojaDeConteo';
 import LoContado, { ListaContada } from '../componentes/inventarioInicial/LoContado';
 import { MARCA } from '../componentes/inventarioInicial/piel/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
+import SinCosto from '../componentes/inventarioInicial/SinCosto';
 
 const ESTADO = { ABIERTO: ['Contando', () => MARCA.ambar], CERRADO: ['Cerrado', () => MARCA.azulClaro], APROBADO: ['Aprobado', () => MARCA.verde] };
 // Entre cerrar una hoja y abrir la cámara: iOS no abre un modal mientras otro se está yendo.
@@ -162,18 +164,29 @@ export default function InventarioInicial() {
     setInventarios(r.inventarios ?? []);
     setError(r.error);
   }, [user?.id]);
+  // El costo total, sólo para quien ve costos y si la base ya lo da.
+  const veTotales = !!permisos?.puede_ver_costos && conCodigosYTotales(permisos);
+  const [totales, setTotales] = useState(null);   // { de, costo, sinCosto }
+  const leerTotales = useCallback(async () => {
+    const r = await totalesDeInventarioInicial(id);
+    if (r.totales) setTotales({ de: id, ...r.totales });
+  }, [id]);
+  const carga = useCargaDeInventarioInicial(inventario?.estado === 'APROBADO' && conCodigosYTotales(permisos) ? inventario.conteo_id : null);
+  const costoTotal = veTotales && totales?.de === id ? totales : null;
   const cargarLineas = useCallback(async () => {
     if (!id) return;
     const guarda = { conVineta: guardaVineta, conSrs: guardaSrs };
     if (enRevisar) {
+      if (veTotales) leerTotales();
       const [r, n] = await Promise.all([lineasDeInventarioInicial(id, guarda), marcarProductosCreados().then(() => nuevosDeInventarioInicial(id))]);
       const e = r.error ?? n.error;
       if (e) setError(e); else { setError(null); setNuevos(n.nuevos); setLineas(r.lineas); }
       return;
     }
+    if (veTotales) leerTotales();
     const r = await ultimasDeInventarioInicial(id, user?.id, guarda);
     if (r.error) setError(r.error); else { setError(null); setUltimas(r); }
-  }, [id, guardaVineta, guardaSrs, enRevisar, user?.id]);
+  }, [id, guardaVineta, guardaSrs, enRevisar, user?.id, veTotales, leerTotales]);
   useEffect(() => { cargarLista(); }, [cargarLista]);
   useEffect(() => {
     // Sin inventario todavía, los permisos dicen quién lo puede abrir.
@@ -243,6 +256,21 @@ export default function InventarioInicial() {
   // En «Revisar» sale de la lista; en «Contar», de la base, sin bajarla.
   const resumen = useMemo(() => (enRevisar && lineas ? resumenDeInventarioInicial(lineas) : ultimas?.resumen ?? null), [enRevisar, lineas, ultimas]);
 
+  // El código que no estaba queda en el producto, sin preguntar. La hoja dice qué
+  // pasó y deja deshacerlo; el conteo no espera por esto.
+  const [avisoCodigo, setAvisoCodigo] = useState(null);   // { productoId, tono, texto, deshacer }
+  const ponerCodigo = async (p, codigo) => {
+    setAvisoCodigo(null);
+    const a = avisoDelCodigo(codigo, await agregarCodigoAlContar(id, p.id, codigo));
+    setAvisoCodigo(a ? { productoId: p.id, ...a } : null);
+  };
+  const deshacerCodigo = async () => {
+    const a = avisoCodigo;
+    if (!a?.deshacer) return;
+    setAvisoCodigo({ ...a, deshacer: null });   // un segundo toque no lo pide otra vez
+    const r = await quitarCodigoAlContar(id, a.deshacer);
+    setAvisoCodigo({ productoId: a.productoId, deshacer: r.quitado ? null : a.deshacer, tono: r.quitado ? 'nota' : 'cuidado', texto: r.quitado ? 'El código se quitó del producto.' : `El código no se quitó. ${r.error ?? ''}`.trim() });
+  };
   // ── Escanear ─────────────────────────────────────────────────────────────
   const leido = async (codigo) => {
     const r = await buscarParaInventarioInicial(codigo);
@@ -250,9 +278,12 @@ export default function InventarioInicial() {
     if (r.deRed) { setEscaneando(false); setTimeout(() => { setSinBuscar(true); setDesconocido(codigo); }, RESPIRO); return true; }
     setSinBuscar(false);
     if (r.error && !r.porCodigo.length) { fallo('No se pudo buscar', r.error); return false; }
+    // No está en el catálogo, pero puede que ya se sepa de qué producto es.
+    const sabido = !r.porCodigo.length && conCodigosYTotales(permisos) ? await conocidoPorCodigo(id, codigo) : null;
     setEscaneando(false);
     setTimeout(() => {
-      if (r.porCodigo.length === 1) setHoja({ producto: r.porCodigo[0], codigo });
+      if (sabido?.producto) { setHoja({ producto: sabido.producto, codigo }); ponerCodigo(sabido.producto, codigo); }
+      else if (r.porCodigo.length === 1) setHoja({ producto: r.porCodigo[0], codigo });
       else if (r.porCodigo.length > 1) setVarios({ codigo, productos: r.porCodigo });
       else setDesconocido(codigo);
     }, RESPIRO);
@@ -290,6 +321,7 @@ export default function InventarioInicial() {
     const codigo = desconocido;
     limpiarCampo(); setDesconocido(null);
     const hojaDe = { producto: p, codigo: codigo ?? p.codigo_barras, aMano: !codigo };
+    if (codigo && conCodigosYTotales(permisos)) { setHoja(hojaDe); ponerCodigo(p, codigo); return; }
     if (!codigo || !permisos?.puede_crear_producto) { setHoja(hojaDe); return; }
     const contar = () => setTimeout(() => setHoja(hojaDe), RESPIRO);
     Alert.alert('¿Agregar el código?', `El código ${codigo} queda en ${p.nombre}: la próxima vez sale al escanear.`, [
@@ -339,7 +371,7 @@ export default function InventarioInicial() {
   // Quién aprueba lo decide la base; aquí se dice por qué no.
   const conteYo = (lineas ?? []).some((l) => l.contado_por === user?.id);
   const noAprueba = porQueNoAprueba({ permisos, conteYo, cerreYo: !!user?.id && inventario?.cerrado_por === user.id });
-  const aprobar = () => Alert.alert('¿Aprobar el inventario?', `Son ${formatQty(resumen.productos)} ${resumen.productos === 1 ? 'producto' : 'productos'} y ${formatQty(resumen.unidades)} unidades en ${nombreDeSucursal(inventario.branch_id) ?? inventario.nombre}. No se puede deshacer. ${despuesDeAprobar(permisos).pregunta}`, [
+  const aprobar = () => Alert.alert('¿Aprobar el inventario?', `Son ${formatQty(resumen.productos)} ${resumen.productos === 1 ? 'producto' : 'productos'} y ${formatQty(resumen.unidades)} unidades en ${nombreDeSucursal(inventario.branch_id) ?? inventario.nombre}.${costoTotal ? ` Costo total: ${textoDeCostoTotal(costoTotal)}.` : ''} No se puede deshacer. ${despuesDeAprobar(permisos).pregunta}`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Aprobar', onPress: async () => {
       trabajando('Aprobando…');
@@ -390,7 +422,7 @@ export default function InventarioInicial() {
     ) : <Vacio titulo="Sin inventarios" detalle="Cuando te agreguen a uno, aparece aquí." />;
   }
   else if (!permisos.puede_contar && !permisos.puede_resolver) cuerpo = <Vacio titulo="Sin acceso a este conteo" detalle="Pídele a quien dirige el inventario que te agregue." />;
-  else if (seccion === 'costos') cuerpo = <Costos inventarioId={id} />;
+  else if (seccion === 'costos') cuerpo = <View style={{ gap: 14 }}>{veTotales ? <SinCosto key={id} inventarioId={id} onCambio={leerTotales} /> : null}<Costos inventarioId={id} /></View>;
   else if (seccion === 'contado') {
     cuerpo = (
       <View style={{ gap: 14 }}>
@@ -408,6 +440,8 @@ export default function InventarioInicial() {
             ) : null}
           </Seccion>
         ) : null}
+        {costoTotal ? <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600', marginLeft: 4 }}>{`Costo total: ${textoDeCostoTotal(costoTotal)}`}</Text> : null}
+        {textoDeOpcionales(resumen?.opcionales) ? <Text style={{ color: colorSistema.texto2, fontSize: 14, marginLeft: 4 }}>{textoDeOpcionales(resumen.opcionales)}</Text> : null}
         {permisos.puede_cerrar && abierto && lineas ? (
           <BotonGrande texto={resumen?.pendientes ? `Falta arreglar ${resumen.pendientes} para cerrar` : 'Cerrar inventario'}
             deshabilitado={!!resumen?.pendientes || cola.length > 0} onPress={() => setCerrando(true)} borde />
@@ -415,7 +449,7 @@ export default function InventarioInicial() {
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' && resumen?.lineas ? (noAprueba
           ? <Aviso texto={noAprueba} />
           : <BotonGrande texto="Aprobar inventario" deshabilitado={cola.length > 0 || !!resumen.pendientes || !!faltaSucursal} onPress={aprobar} />) : null}
-        {inventario.estado === 'APROBADO' ? <Aviso texto={`Este inventario ya está aprobado. ${despuesDeAprobar(permisos).estado}`} /> : null}
+        {inventario.estado === 'APROBADO' ? <Aviso tono={carga?.tono === 'cuidado' ? 'cuidado' : 'nota'} texto={carga?.texto ?? `Este inventario ya está aprobado. ${despuesDeAprobar(permisos).estado}`} /> : null}
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' ? <BotonGrande texto="Abrir de nuevo" borde onPress={reabrir} /> : null}
         {lineas == null ? (error ? <Aviso tono="freno" texto={error} /> : <Cargando />) : (
           <LoContado inventarioId={id} lineas={lineas} nuevos={nuevos} cola={cola} permisos={permisos} userId={user?.id} abierto={abierto}
@@ -457,7 +491,7 @@ export default function InventarioInicial() {
       <View style={{ gap: 14 }}>
         {cola.some((c) => !c.error) ? (
           <View style={{ gap: 6 }}>
-            <Aviso tono="cuidado" texto={`${cola.filter((c) => !c.error).length} por enviar. Están guardados en el teléfono y salen solos cuando haya señal.`} />
+            <Aviso tono="cuidado" texto={cola.filter((c) => !c.error).length === 1 ? '1 por enviar. Está guardado en el teléfono y sale solo cuando haya señal.' : `${cola.filter((c) => !c.error).length} por enviar. Están guardados en el teléfono y salen solos cuando haya señal.`} />
             <Text onPress={() => enviar(true)} style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600', marginLeft: 4 }}>Enviar ahora</Text>
           </View>
         ) : null}
@@ -496,6 +530,7 @@ export default function InventarioInicial() {
               apoyo={resumen.pendientes ? 'En «Revisar»' : 'Todo completo'} />
           </FilaDeKpis></View>
         ) : null}
+        {costoTotal ? <Text style={{ color: colorSistema.texto2, fontSize: 15, marginLeft: 4 }}>{`Costo total: ${textoDeCostoTotal(costoTotal)}`}</Text> : null}
         {ultimos.length ? (
           <Seccion titulo="En el teléfono">
             {ultimos.map((u, i) => (
@@ -563,7 +598,8 @@ export default function InventarioInicial() {
         onCodigo={leido} onCerrar={() => setEscaneando(false)} />
       {hoja ? (
         <HojaDeConteo inventarioId={id} producto={hoja.producto} codigo={hoja.codigo} descripcion={hoja.descripcion} srs={hoja.srs} recontar={hoja.recontar} aMano={!!hoja.aMano}
-          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onQuitado={() => { setVuelta((v) => v + 1); cargarLineas(); }} onSinPresentacion={sinPresentacion} />
+          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} onSigue={sigue} onQuitado={() => { setVuelta((v) => v + 1); cargarLineas(); }} onSinPresentacion={sinPresentacion}
+          avisoCodigo={hoja.producto && avisoCodigo?.productoId === hoja.producto.id ? avisoCodigo : null} onDeshacerCodigo={deshacerCodigo} />
       ) : null}
       {cerrando && id ? (
         <AntesDeCerrar inventarioId={id} permisos={permisos} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />
@@ -581,6 +617,7 @@ export default function InventarioInicial() {
           onCreado={(ficha, x) => {
             setCreando(null); setDesconocido(null);
             marcarProductosCreados(id, ficha.id);
+            if (conCodigosYTotales(permisos)) ligarProductoCreado(id, creando.barcode, ficha.id, x?.presentaciones);
             listo('Producto creado', ficha?.nombre ?? '');
             setTimeout(() => setHoja({ producto: { id: ficha.id, nombre: ficha.nombre, regulado: ficha.regulado, perecedero: ficha.perecedero, codigo_barras: ficha.barcode }, codigo: ficha.barcode, srs: x?.srs ?? null }), RESPIRO);
           }} />

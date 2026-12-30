@@ -16,6 +16,14 @@ export const BANDERAS_DE_PRODUCTO = [
     { k: 'activo', titulo: 'Activo', detalle: 'Se puede vender y pedir.' },
 ];
 
+// Las que hay que contestar al crear: nacen sin respuesta (`null`).
+export const PREGUNTAS_AL_CREAR = [
+    { k: 'regulado', titulo: '¿Lleva lote?', detalle: 'Pide lote y vencimiento.', falta: 'decir si lleva lote' },
+    { k: 'antibiotico', titulo: '¿Es bajo receta?', detalle: 'Pide receta y va al libro.', falta: 'decir si es bajo receta' },
+];
+/** Las demás, que sí nacen con un valor. */
+export const BANDERAS_AL_CREAR = BANDERAS_DE_PRODUCTO.filter((b) => b.k !== 'activo' && !PREGUNTAS_AL_CREAR.some((q) => q.k === b.k));
+
 // Las listas con % sobre el Regular. Premium no se usa (usuario, 2026-12-07).
 export const LISTAS_PCT = [
     { k: 'descuento_1', t: 'Público' },
@@ -27,12 +35,12 @@ export const LISTAS_PCT = [
 export const PRESENTACION_VACIA = { id_presentacion: '', descripcion: '1X1', unidades: '1', costo: '', barcode: '', regular: '' };
 export const PRODUCTO_NUEVO = {
     nombre: '', barcode: '', marca: '', composicion: '', laboratorio: '', proveedor: '', categoria: '',
-    antibiotico: false, regulado: false, perecedero: true, exento: false, decimal: false, activo: true,
+    antibiotico: null, regulado: null, perecedero: true, exento: false, decimal: false, activo: true,
     regla: { descuento_1: '', vip: '', clinica: '', mayoreo: '' },
     presentaciones_nuevas: [{ ...PRESENTACION_VACIA, id_presentacion: '1' }],
     codigos_extra: [], principios: [], lab_srs: '', srs: null,
 };
-export const CLAVE_BORRADOR_PRODUCTO = 'ficha-producto-nuevo';
+export const CLAVE_BORRADOR_PRODUCTO = 'ficha-producto-nuevo-2';
 
 /** Un número escrito a mano («1,5» o «1.5»); vacío = NaN. */
 export const numeroDeFicha = (v) => (v === '' || v == null ? NaN : Number(String(v).replace(',', '.')));
@@ -156,6 +164,7 @@ export function faltaEnProductoNuevo(f) {
     if (pres.some((p) => !(numeroDeFicha(p.unidades) > 0))) falta.push('las unidades');
     if (pres.some((p) => !String(p.descripcion ?? '').trim())) falta.push('la descripción');
     if (pres.some((p) => !(numeroDeFicha(p.regular) > 0))) falta.push('el precio Regular');
+    for (const q of PREGUNTAS_AL_CREAR) if (typeof f[q.k] !== 'boolean') falta.push(q.falta);
     return falta;
 }
 
@@ -167,18 +176,20 @@ const enLista = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')
  * puede poner con un toque: `{ texto, regla }`. `frena` = no se puede crear.
  */
 export function salviEnProductoNuevo(f) {
+    const falta = faltaEnProductoNuevo(f);
+    const pendiente = falta.length ? ` Falta ${enLista(falta)}.` : '';
     const bajoCosto = (f.presentaciones_nuevas ?? []).find((p) => numeroDeFicha(p.regular) > 0 && numeroDeFicha(p.costo) > 0
         && numeroDeFicha(p.regular) <= numeroDeFicha(p.costo));
     if (bajoCosto) {
-        return { estado: 'aviso', texto: `El Regular de ${bajoCosto.descripcion || 'esa presentación'} es ${formatMoney(numeroDeFicha(bajoCosto.regular))} y cuesta ${formatMoney(numeroDeFicha(bajoCosto.costo))}. Así no deja ganancia.`, frena: false };
+        return { estado: 'aviso', texto: `El Regular de ${bajoCosto.descripcion || 'esa presentación'} es ${formatMoney(numeroDeFicha(bajoCosto.regular))} y cuesta ${formatMoney(numeroDeFicha(bajoCosto.costo))}. Así no deja ganancia.${pendiente}`, frena: !!pendiente };
     }
     const listas = listasBajoCosto(f);
     if (listas.length) {
         const [l] = listas;
         const mas = listas.length > 1 ? ` También ${enLista(listas.slice(1).map((x) => x.t))}.` : '';
         return {
-            estado: 'aviso', frena: false,
-            texto: `${l.t} queda en ${formatMoney(l.precio)} y cuesta ${formatMoney(l.costo)}: se vende sin ganar.${mas}`,
+            estado: 'aviso', frena: !!pendiente,
+            texto: `${l.t} queda en ${formatMoney(l.precio)} y cuesta ${formatMoney(l.costo)}: se vende sin ganar.${mas}${pendiente}`,
             arreglo: {
                 texto: listas.length > 1 ? 'Bajar esos descuentos' : l.tope > 0 ? `Dejarlo en ${l.tope}%` : 'Quitar el descuento',
                 regla: { ...f.regla, ...Object.fromEntries(listas.map((x) => [x.k, x.tope > 0 ? String(x.tope) : ''])) },
@@ -188,8 +199,7 @@ export function salviEnProductoNuevo(f) {
     if (f.barcode && !/^\d{8,14}$/.test(f.barcode)) {
         return { estado: 'aviso', texto: 'El código principal va de 8 a 14 números. Revísalo o escanéalo.', frena: true };
     }
-    const falta = faltaEnProductoNuevo(f);
-    if (falta.length) return { estado: 'atencion', texto: `Falta ${enLista(falta)}.`, frena: true };
+    if (pendiente) return { estado: 'atencion', texto: pendiente.trim(), frena: true };
     if (!(f.presentaciones_nuevas ?? []).every((p) => numeroDeFicha(p.costo) > 0)) {
         return { estado: 'atencion', texto: 'Ya lo puedes crear. Si pones el costo, te digo cuánto deja cada precio.', frena: false };
     }

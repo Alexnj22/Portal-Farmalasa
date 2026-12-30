@@ -4,7 +4,7 @@ import { fetchAllRows } from '../utils/supabaseUtils';
 import { buscarProductos } from './busquedaProductos';
 import { fetchProductPresentacionesForConteo } from './conteoInventario';
 import { esErrorDeRed } from './distribucionSinSenal';
-import { codigoParaComparar, presentacionesParaContar, productosPorCompletar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
+import { avanceDeLaCarga, codigoParaComparar, factorDeLoConocido, presentacionesParaContar, productosPorCompletar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
 import { ordenarSucursales } from '../constants/erp';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -80,7 +80,7 @@ const fallo = (error) => (error ? mensajeDeInventarioInicial(error) : null);
 /** Los inventarios que puedo ver (abiertos primero). `{ inventarios, error }`. */
 export async function listarInventariosIniciales() {
     const { data, error } = await supabase.from('inventario_inicial')
-        .select('id, nombre, estado, branch_id, created_at, cerrado_at, cerrado_por, aprobado_at')
+        .select('id, nombre, estado, branch_id, created_at, cerrado_at, cerrado_por, aprobado_at, conteo_id')
         .order('created_at', { ascending: false });
     return { inventarios: data ?? [], error: fallo(error), deRed: esFallaDeRed(error) };
 }
@@ -397,6 +397,68 @@ export async function ponerCostoDeInventarioInicial(inventarioId, productId, cos
 export async function compararCostosDeInventarioInicial(inventarioId) {
     const { data, error } = await supabase.rpc('inventario_inicial_comparar', { p_id: inventarioId });
     return { filas: data ?? [], error: fallo(error) };
+}
+
+/**
+ * Un código que no estaba queda como otro código del producto contado, para que
+ * el siguiente lo encuentre. No toca el principal ni se lo quita a otro producto.
+ * `{ codigoId, ya, motivo, de, error }`; `codigoId` sirve para «Deshacer».
+ */
+export async function agregarCodigoAlContar(inventarioId, productId, codigo) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_agregar_codigo', { p_id: inventarioId, p_product_id: productId, p_codigo: codigo });
+    const r = /** @type {any} */ (data);
+    return { codigoId: r?.codigo_id ?? null, ya: !!r?.ya, motivo: r?.motivo ?? null, de: r?.de ?? null, error: fallo(error) };
+}
+
+/** «Deshacer»: `{ quitado, error }`. Sólo el que agregó esa misma persona. */
+export async function quitarCodigoAlContar(inventarioId, codigoId) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_quitar_codigo', { p_id: inventarioId, p_codigo_id: codigoId });
+    return { quitado: data === true, error: fallo(error) };
+}
+
+/**
+ * Un código que no está en el catálogo, pero del que ya se sabe algo:
+ * `{ producto }` si es de uno nuestro, `{ conocidoId, nombre, costo }` si falta
+ * crearlo, o null. Nunca frena: sin datos se busca por el nombre, como siempre.
+ */
+export async function conocidoPorCodigo(inventarioId, codigo) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_conocido', { p_id: inventarioId, p_codigo: codigo });
+    if (error) { console.error('[inventario inicial] lo que ya se sabe del código', error); return null; }
+    const r = /** @type {any} */ (data);
+    if (r?.producto) return { producto: r.producto };
+    return r?.conocido_id ? { conocidoId: r.conocido_id, nombre: r.nombre, costo: Number(r.costo) || null } : null;
+}
+
+/** El producto recién creado queda unido a lo que ya se sabía de su código. No frena: `{ ligado, error }`. */
+export async function ligarLoConocido(inventarioId, conocidoId, productId, factor = null) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_ligar_conocido', { p_id: inventarioId, p_conocido_id: conocidoId, p_product_id: productId, ...(factor > 0 ? { p_factor: factor } : {}) });
+    if (error) console.error('[inventario inicial] ligar lo conocido', error);
+    return { ligado: data === true, error: fallo(error) };
+}
+
+/** Después de crear un producto desde el conteo: si de su código ya se sabía algo, queda unido. Nunca frena. */
+export async function ligarProductoCreado(inventarioId, codigo, productId, presentaciones) {
+    const c = codigo ? await conocidoPorCodigo(inventarioId, codigo) : null;
+    return c?.conocidoId ? ligarLoConocido(inventarioId, c.conocidoId, productId, factorDeLoConocido(presentaciones)) : { ligado: false, error: null };
+}
+
+/** Productos, unidades y costo total. Sólo para quien ve costos. `{ totales: { productos, unidades, costo, sinCosto }, error }`. */
+export async function totalesDeInventarioInicial(inventarioId) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_totales', { p_id: inventarioId });
+    const r = /** @type {any} */ (data);
+    return { totales: r ? { productos: Number(r.productos), unidades: Number(r.unidades), costo: Number(r.costo), sinCosto: Number(r.sin_costo) } : null, error: fallo(error) };
+}
+
+/** En qué va la carga de un inventario aprobado (`conteo_id` del inventario): `{ avance, error, dePaso }`; `dePaso`: vale la pena volver a intentar. */
+export async function cargaDeInventarioInicial(conteoId) {
+    const { data, error } = await supabase.rpc('conteo_caja_resumen', { p_conteo_id: conteoId });
+    return { avance: data ? avanceDeLaCarga(data) : null, error: fallo(error), dePaso: esFallaDeRed(error) };
+}
+
+/** Los productos sin costo, también después de aprobar: `{ productos: [{ id, nombre, codigo, unidades }], error }`. */
+export async function sinCostoEnInventarioInicial(inventarioId) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_sin_costo', { p_id: inventarioId });
+    return { productos: (/** @type {any[]} */ (data) ?? []).map((x) => ({ id: x.product_id, nombre: x.nombre, codigo: x.codigo, unidades: Number(x.unidades) })), error: fallo(error) };
 }
 
 /**

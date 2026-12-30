@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { CON_PRODUCTO, SIN_LECTURA, existenciaDeLaRespuesta, existenciaDelReporte, frenoDeInicial, leerExistencia, lectorPorTanda, lineasDelReporte, paraComparar, tocaSeguir, VALE_MS, yaCargado } from '../../supabase/functions/_shared/existencia-en-caja.ts';
+import { CON_PRODUCTO, SIN_LECTURA, esperaPorTope, existenciaDeLaRespuesta, existenciaDelReporte, frenoDeInicial, leerExistencia, lectorPorTanda, lineasDelReporte, paraComparar, tocaSeguir, VALE_MS, yaCargado } from '../../supabase/functions/_shared/existencia-en-caja.ts';
 
 const rep = (...ps) => ({ inventario: ps.map(([id, ...d]) => ({ id_producto: String(id), detalles: d.map(([cantidad, detalle]) => ({ cantidad, detalle })) })) });
 
@@ -138,5 +138,21 @@ describe('el primero, releído para seguir solo', () => {
         const z = { automatico: true, confirmado_at: null, primero_id: 'm1' };
         expect(tocaSeguir(z, 'm1')).toBe(true);
         expect([tocaSeguir(z, 'm2'), tocaSeguir({ ...z, automatico: false }, 'm1'), tocaSeguir({ ...z, confirmado_at: 'x' }, 'm1'), tocaSeguir(null, 'm1')]).toEqual([false, false, false, false]);
+    });
+});
+
+describe('esperaPorTope: la pasada no pierde su minuto por un instante', () => {
+    const ahora = Date.parse('2026-12-29T22:18:43.400Z');
+    const hace = (ms) => new Date(ahora - ms).toISOString();
+    it('si falta poco para que se libere un lugar, espera eso', () => {
+        expect(esperaPorTope(hace(59_500), ahora)).toBe(550);
+        expect(esperaPorTope(hace(55_000), ahora)).toBe(5_050);
+    });
+    it('si falta mucho, ya se liberó o no hay tope lleno, no espera', () => {
+        expect(esperaPorTope(hace(20_000), ahora)).toBe(0);
+        expect(esperaPorTope(hace(60_000), ahora)).toBe(0);
+        expect(esperaPorTope(hace(90_000), ahora)).toBe(0);
+        expect(esperaPorTope(null, ahora)).toBe(0);
+        expect(esperaPorTope('no es fecha', ahora)).toBe(0);
     });
 });

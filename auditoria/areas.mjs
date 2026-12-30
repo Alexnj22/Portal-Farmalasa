@@ -1071,7 +1071,7 @@ export const AREAS = [
             // una página aparte ya compilada: `public/inventario-inicial.html`.
             'src/data/fichaProducto.js', 'src/utils/fichaDeProducto.js', 'tests/unit/fichaDeProducto.test.js',
             'src/data/inventarioInicial.js', 'src/data/inventarioInicialCola.js', 'src/data/inventarioInicialSrs.js',
-            'src/utils/inventarioInicial.js', 'src/utils/conteoPorPresentacion.js', 'src/hooks/useLotesDeLaHoja.js', 'src/utils/lotesDeLaHoja.js', 'tests/unit/lotesDeLaHoja.test.js', 'tests/unit/useLotesDeLaHoja.test.jsx', 'src/hooks/useSrsDeInventario.js', 'src/hooks/useProductosDeInventarioInicial.js',
+            'src/utils/inventarioInicial.js', 'src/utils/conteoPorPresentacion.js', 'src/hooks/useCargaDeInventarioInicial.js', 'tests/unit/useCargaDeInventarioInicial.test.jsx', 'apps/mobile/componentes/inventarioInicial/SinCosto.js', 'src/hooks/useLotesDeLaHoja.js', 'src/utils/lotesDeLaHoja.js', 'tests/unit/lotesDeLaHoja.test.js', 'tests/unit/useLotesDeLaHoja.test.jsx', 'src/hooks/useSrsDeInventario.js', 'src/hooks/useProductosDeInventarioInicial.js',
             'tests/unit/inventarioInicial.test.js', 'tests/unit/inventarioInicialCola.test.js', 'tests/unit/conteoPorPresentacion.test.js', 'tests/unit/inventarioInicialSrs.test.js',
             'apps/mobile/app/inventario-inicial.js', 'apps/mobile/componentes/inventarioInicial/AntesDeCerrar.js', 'apps/mobile/componentes/inventarioInicial/CompletarProducto.js', 'apps/mobile/componentes/producto/ProductoNuevo.js',
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',

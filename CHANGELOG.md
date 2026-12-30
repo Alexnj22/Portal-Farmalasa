@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.26 — Inventario inicial: códigos, costos y avance de la carga
+
+- Un código que no estaba queda en el producto elegido, sin preguntar. La hoja lo dice y deja «Deshacer».
+- «Costos» muestra los productos sin costo para escribirlo, también después de aprobar. Dice que ese costo sólo completa el total.
+- Contar, Revisar y la pregunta de aprobar muestran el costo total a quien ve costos.
+- Un inventario aprobado dice en qué va la carga de la existencia.
+- Al crear un producto hay que contestar si lleva lote y si es bajo receta.
+- En los productos que no piden lote o vencimiento, lo que falta se muestra aparte y no cuenta como error.
+- En la página, el aviso de un código escaneado con una pregunta abierta sale en la misma pregunta.
+- En la app, el aviso de «1 por enviar» ya no habla en plural.
+- La carga de la existencia aprovecha cada minuto, sin pasar del límite de productos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: inventario_inicial — la página va compilada en este mismo cambio
+
 ## v2.1672.25 — Las hojas de pedido y la app de clientes nombran igual a cada sucursal
 
 - La marca y el nombre de una sucursal los decide un solo sitio. Nada cambia en las actuales.

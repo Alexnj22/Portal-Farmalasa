@@ -1,6 +1,7 @@
 // Reglas puras del inventario inicial de una sucursal (2026-12-15).
 import { normalizar } from './busqueda';
 import { empleadosActivos } from './inicio';
+import { formatMoney, formatQty } from './formatNumber';
 import { esFichaQueNoEsEmpleado } from './tipoDeFicha';
 
 /**
@@ -35,12 +36,15 @@ export function venceEnCaja(iso) {
     return m ? `${m[2]}/${m[1].slice(2)}` : '';
 }
 
+/** ¿Tiene un lote de verdad? «GENÉRICO» es lo que se escribe cuando no hay. */
+const llevaLote = (l) => !['', 'GENERICO', 'GENÉRICO'].includes(String(l.lote ?? '').trim().toUpperCase());
+
 /** Qué le falta a lo contado para poder cerrar. */
 export function faltanteDeLinea(l) {
     if (!l.product_id) return 'sin_producto';
     const p = l.products ?? {};
     // Igual que la base al cerrar: «GENERICO» no es un lote.
-    if (p.regulado && ['', 'GENERICO', 'GENÉRICO'].includes(String(l.lote ?? '').trim().toUpperCase())) return 'sin_lote';
+    if (p.regulado && !llevaLote(l)) return 'sin_lote';
     if ((p.regulado || p.perecedero) && !l.vence) return 'sin_vence';
     return null;
 }
@@ -62,6 +66,42 @@ export function faltaEnSucursalInicial(inventario, sucursales) {
     return suya && !suya.lista ? 'La sucursal todavía no está lista para recibir existencia. Avisa a Soporte.' : null;
 }
 
+/** ¿La base ya agrega códigos sola y da los totales? Llegó junto con la carga que sigue sola. */
+export const conCodigosYTotales = (permisos) => !!permisos?.carga_sola;
+
+/** Lo que pasó con el código escaneado, en palabras; null si no hay nada que decir. */
+export function avisoDelCodigo(codigo, r) {
+    if (r.codigoId) return { tono: 'nota', texto: `El código ${codigo} quedó en este producto.`, deshacer: r.codigoId };
+    if (r.ya) return null;
+    if (r.motivo === 'CODIGO_DE_OTRO') return { tono: 'cuidado', texto: `El código ${codigo} ya es de ${r.de ?? 'otro producto'}. No se cambió.` };
+    if (r.motivo === 'CODIGO_NO_VALIDO') return { tono: 'cuidado', texto: `${codigo} no parece un código de barras. No se agregó.` };
+    return r.error ? { tono: 'cuidado', texto: `El código ${codigo} no se agregó. ${r.error}` } : null;
+}
+
+/**
+ * Cuántas unidades trae lo que ya se sabía de un código, según el producto que
+ * se creó: su costo se propuso en la primera presentación. Si la persona escribió
+ * otro costo no se sabe, y va null: queda por confirmar.
+ */
+export const factorDeLoConocido = (presentaciones) => {
+    const [una] = presentaciones ?? [];
+    const n = Number(una?.unidades);
+    const propuesto = una?.costo_puesto === true || (una?.costo_antes != null && !una.costo_escrito);
+    return propuesto && Number(una.costo) > 0 && n > 0 ? n : null;
+};
+
+/** «Además, 12 sin lote y 30 sin vencimiento. En esos productos no es obligatorio.», o vacío. */
+export function textoDeOpcionales(o) {
+    const partes = [o?.sin_lote && `${formatQty(o.sin_lote)} sin lote`, o?.sin_vence && `${formatQty(o.sin_vence)} sin vencimiento`].filter(Boolean);
+    return partes.length ? `Además, ${partes.join(' y ')}. En esos productos no es obligatorio.` : '';
+}
+
+/** Lo que hace el costo que se escribe aquí: la existencia entra con el que ya tiene la caja. */
+export const SOLO_COMPLETA_EL_TOTAL = 'Esto sólo completa el costo total. No cambia el costo en la caja.';
+
+/** «$1,234.50 · 3 sin costo». */
+export const textoDeCostoTotal = ({ costo, sinCosto }) => [formatMoney(costo), sinCosto ? `${formatQty(sinCosto)} sin costo` : null].filter(Boolean).join(' · ');
+
 const CARGOS_QUE_APRUEBAN = 'Gerente General, Administrador, Talento Humano o Supervisor/a de Ventas.';
 /**
  * Quién aprueba, para decirlo antes de cerrar. La base lo exige
@@ -76,6 +116,39 @@ export const despuesDeAprobar = (permisos) => (permisos?.carga_sola === true
     ? { pregunta: 'Al aprobar, la existencia se carga sola.', aviso: 'La existencia se está cargando.', estado: 'La existencia se carga sola. El avance está en Conteos.' }
     : { pregunta: 'Después se autoriza en Conteos para que entre la existencia.', aviso: 'Falta autorizarlo en Conteos.', estado: 'La existencia entra cuando se autoriza en Conteos.' });
 
+/**
+ * En qué va la carga de un inventario aprobado, desde el resumen de su conteo:
+ * `{ texto, tono: 'nota'|'cuidado'|'bien', hechos, total, sigue }`, o null si no
+ * hay nada que decir. `sigue`: vale la pena volver a leerlo.
+ */
+export function avanceDeLaCarga(r) {
+    const n = { total: 0, hechos: 0, cola: 0, problemas: 0, falta: 0 };
+    for (const [clave, cuantos] of Object.entries(r?.por_estado ?? {})) {
+        const [sentido, estado] = clave.split(':'), c = Number(cuantos) || 0;
+        if (sentido === 'REVERSO' || estado === 'DESCARTADO') continue;
+        n.total += c;
+        if (estado === 'HECHO') n.hechos += c;
+        else if (estado === 'PENDIENTE' || estado === 'APLICANDO') n.cola += c;
+        else if (estado === 'POR_AUTORIZAR') n.falta += c;
+        else n.problemas += c;
+    }
+    if (!n.total) return null;
+    const van = `${formatQty(n.hechos)} de ${formatQty(n.total)}`, i = r.inicial ?? {};
+    const seCargaron = n.total === 1 ? 'Se cargó 1 producto' : `Se cargaron ${formatQty(n.total)} productos`;
+    const di = (texto, tono, sigue) => ({ texto, tono, sigue, hechos: n.hechos, total: n.total });
+    if (i.detenido) return di(`La carga se detuvo: van ${van}. Revísala en Conteos.`, 'cuidado', true);
+    // Con el primero ya comparado, lo que quede por autorizar no sigue solo: la caja dejó de contestar.
+    if (i.automatico && i.confirmado_at && n.falta && !n.cola) return di(`La carga se detuvo: van ${van}. Autoriza el resto en Conteos.`, 'cuidado', true);
+    if (n.cola || (i.automatico && n.falta)) {
+        return di(i.espera_cierre ? `Van ${van}. Sigue cuando cierre la sucursal.` : n.hechos ? `Cargando la existencia: van ${van}.` : n.total === 1 ? 'Cargando el producto.' : `Cargando el primer producto de ${formatQty(n.total)}.`, 'nota', true);
+    }
+    if (n.falta) return di(`Falta autorizar ${formatQty(n.falta)} en Conteos.`, 'cuidado', false);
+    if (n.problemas) return di(`Van ${van}. ${n.problemas === 1 ? 'Uno no se cargó' : `${formatQty(n.problemas)} no se cargaron`}. Revísalo en Conteos.`, 'cuidado', false);
+    if (i.distintos?.length) return di(`${seCargaron}. ${n.total === 1 ? 'Quedó distinto' : i.distintos.length === 1 ? 'Uno quedó distinto' : `${formatQty(i.distintos.length)} quedaron distintos`} a lo contado. Revísalo en Conteos.`, 'cuidado', false);
+    if (i.comparado_at) return di(`La existencia está cargada: ${formatQty(n.total)} ${n.total === 1 ? 'producto' : 'productos'}, igual a lo contado.`, 'bien', false);
+    return di(`${seCargaron}. Falta comparar con lo contado.`, 'nota', !!i.por_comparar);
+}
+
 /** Por qué no lo puede aprobar esta persona, en palabras; null si puede. */
 export function porQueNoAprueba({ permisos, conteYo = false, cerreYo = false }) {
     const quien = quienApruebaInicial(permisos);
@@ -89,13 +162,17 @@ export function resumenDeInventarioInicial(lineas) {
     const productos = new Set();
     let unidades = 0;
     const faltan = { sin_producto: 0, sin_lote: 0, sin_vence: 0 };
+    // Lo que se puede dejar así: el producto no pide lote o vencimiento.
+    const opcionales = { sin_lote: 0, sin_vence: 0 };
     for (const l of lineas ?? []) {
         if (l.product_id) productos.add(l.product_id);
         unidades += (Number(l.cantidad) || 0) * (Number(l.factor) || 1);
         const f = faltanteDeLinea(l);
-        if (f) faltan[f] += 1;
+        if (f) { faltan[f] += 1; continue; }
+        if (!llevaLote(l)) opcionales.sin_lote += 1;
+        if (!l.vence) opcionales.sin_vence += 1;
     }
-    return { lineas: (lineas ?? []).length, productos: productos.size, unidades, faltan, pendientes: faltan.sin_producto + faltan.sin_lote + faltan.sin_vence };
+    return { lineas: (lineas ?? []).length, productos: productos.size, unidades, faltan, opcionales, pendientes: faltan.sin_producto + faltan.sin_lote + faltan.sin_vence };
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];

@@ -9,7 +9,7 @@ import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 import { login } from "../_shared/erp-dte.ts";
 import { sesionEn } from "../_shared/erp-traslado.ts";
 import { aplicarAjusteDeConteo, type Movimiento } from "../_shared/erp-ajuste-conteo.ts";
-import { FALLAS_SEGUIDAS, frenoDeInicial, leerExistencia, leerLineas, lectorPorTanda, paraComparar, SIN_LECTURA, tocaSeguir } from "../_shared/existencia-en-caja.ts";
+import { esperaPorTope, FALLAS_SEGUIDAS, frenoDeInicial, leerExistencia, leerLineas, lectorPorTanda, paraComparar, SIN_LECTURA, tocaSeguir } from "../_shared/existencia-en-caja.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { conReporte } from "../_shared/errores.ts";
 
@@ -19,6 +19,17 @@ const HASTA_COMPARAR_MS = 75_000;
 
 /** El lector de cada conteo y ubicación, sólo de esta corrida; lee con la sesión del producto en curso. */
 type Lector = { cookie: string; leer: ReturnType<typeof lectorPorTanda> };
+
+/** Cuándo se tomó el producto que ocupa el último lugar del tope por minuto. Sin poder leerlo, no se espera. */
+// deno-lint-ignore no-explicit-any
+async function ultimoLugarDelTope(admin: any): Promise<string | null> {
+  const { data: c, error } = await admin.from("conteo_caja_config").select("por_minuto").maybeSingle();
+  if (error || !(c?.por_minuto > 0)) return null;
+  const { data, error: eT } = await admin.from("conteo_caja_movimiento").select("tomado_at")
+    .not("tomado_at", "is", null).order("tomado_at", { ascending: false }).range(c.por_minuto - 1, c.por_minuto - 1);
+  if (eT) { console.error(`[conteo-caja] tope: ${eT.message}`); return null; }
+  return data?.[0]?.tomado_at ?? null;
+}
 
 // deno-lint-ignore no-explicit-any
 function frenarInicial(admin: any, cookie: string, mov: Movimiento, lectores: Map<string, Lector>) {
@@ -100,7 +111,12 @@ Deno.serve(conReporte("aplicar-conteo-caja", async (req) => {
     while (Date.now() - arranque < PRESUPUESTO) {
       const { data: m, error } = await admin.rpc("conteo_caja_tomar");
       if (error) throw error;
-      if (!m) break;
+      if (!m) {
+        const espera = esperaPorTope(await ultimoLugarDelTope(admin), Date.now());
+        if (!espera) break;
+        await new Promise((seguir) => setTimeout(seguir, espera));
+        continue;
+      }
       const mov = m as Movimiento;
       conteos.add(mov.conteo_id);
       if (mov.inicial === true) iniciales.set(mov.conteo_id, mov);

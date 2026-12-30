@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { conLoQueYaSeSabe, costoYaPuesto, repartirCosto, datosDeProductoNuevo, PRODUCTO_NUEVO, campoDeCosto, cambiarPresentacion, listasBajoCosto, precioDeLista, salviEnProductoNuevo } from '@nucleo/utils/fichaDeProducto';
 
 const base = (regla = {}, pres = {}) => ({
-    ...PRODUCTO_NUEVO, nombre: 'AMIOCAR 12', laboratorio: '1', barcode: '7410003426425',
+    ...PRODUCTO_NUEVO, regulado: false, antibiotico: false, nombre: 'AMIOCAR 12', laboratorio: '1', barcode: '7410003426425',
     regla: { ...PRODUCTO_NUEVO.regla, ...regla },
     presentaciones_nuevas: [{ id_presentacion: '1', descripcion: '1X1', unidades: '1', costo: '12', regular: '23', barcode: '', ...pres }],
 });
@@ -20,7 +20,16 @@ describe('Salvi en la ficha de producto', () => {
     it('dice lo que falta y frena', () => {
         const s = salviEnProductoNuevo(PRODUCTO_NUEVO);
         expect(s.frena).toBe(true);
-        expect(s.texto).toBe('Falta el nombre, el laboratorio y el precio Regular.');
+        expect(s.texto).toBe('Falta el nombre, el laboratorio, el precio Regular, decir si lleva lote y decir si es bajo receta.');
+    });
+    it('lote y receta se contestan: sin respuesta no se crea, ni con otro aviso delante', () => {
+        const f = base();
+        expect(salviEnProductoNuevo({ ...f, regulado: null })).toMatchObject({ texto: 'Falta decir si lleva lote.', frena: true });
+        expect(salviEnProductoNuevo({ ...f, antibiotico: null }).frena).toBe(true);
+        const alCosto = salviEnProductoNuevo({ ...base({}, { regular: '10' }), antibiotico: null });
+        expect(alCosto).toMatchObject({ estado: 'aviso', frena: true });
+        expect(alCosto.texto).toContain('Falta decir si es bajo receta.');
+        expect(salviEnProductoNuevo({ ...f, regulado: true, antibiotico: false }).frena).toBe(false);
     });
     it('completo no frena', () => {
         expect(salviEnProductoNuevo(base())).toMatchObject({ estado: 'bien', frena: false });

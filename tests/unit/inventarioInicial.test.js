@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { codigoParaComparar, costoAlContar, avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, quienApruebaInicial, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
+import { avanceDeLaCarga, avisoDelCodigo, codigoParaComparar, factorDeLoConocido, textoDeCostoTotal, textoDeOpcionales, costoAlContar, avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo, quienApruebaInicial, despuesDeAprobar, faltaEnSucursalInicial, porQueNoAprueba } from '@nucleo/utils/inventarioInicial';
+import { cambiarPresentacion } from '@nucleo/utils/fichaDeProducto';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -222,5 +223,68 @@ describe('El costo al contar', () => {
     it('el código para comparar va sin ceros adelante y con 8 números o más', () => {
         expect(codigoParaComparar('0075-0100 1234')).toBe('7501001234');
         expect(codigoParaComparar('00001234')).toBeNull();
+    });
+});
+
+describe('El código que no estaba, y el costo total', () => {
+    it('dice qué pasó con el código; con «Deshacer» sólo si se agregó', () => {
+        expect(avisoDelCodigo('749', { codigoId: 8 })).toMatchObject({ tono: 'nota', deshacer: 8 });
+        expect(avisoDelCodigo('749', { ya: true })).toBeNull();
+        expect(avisoDelCodigo('749', { motivo: 'CODIGO_DE_OTRO', de: 'OTRO JARABE' })).toEqual({ tono: 'cuidado', texto: 'El código 749 ya es de OTRO JARABE. No se cambió.' });
+        expect(avisoDelCodigo('749', { error: 'Sin señal.' }).texto).toBe('El código 749 no se agregó. Sin señal.');
+    });
+    it('las unidades de lo ya guardado sólo se saben si la persona dejó su costo', () => {
+        const una = { unidades: '10', costo: '3.5', costo_puesto: true };
+        expect(factorDeLoConocido([una])).toBe(10);
+        expect(factorDeLoConocido([cambiarPresentacion(una, 'costo_puesto', false)])).toBe(10);
+        expect(factorDeLoConocido([cambiarPresentacion(cambiarPresentacion(una, 'costo_puesto', false), 'costo', '4')])).toBeNull();
+        expect(factorDeLoConocido([{ unidades: '10', costo: '4' }])).toBeNull();
+        expect(factorDeLoConocido([])).toBeNull();
+    });
+    it('el total dice cuántos no tienen costo', () => {
+        expect(textoDeCostoTotal({ costo: 1234.5, sinCosto: 3 })).toBe('$1,234.50 · 3 sin costo');
+        expect(textoDeCostoTotal({ costo: 10, sinCosto: 0 })).toBe('$10.00');
+    });
+});
+
+describe('Sin lote o sin vencimiento cuando no es obligatorio', () => {
+    it('se cuentan aparte y no piden arreglo', () => {
+        const p = { nombre: 'X', regulado: false, perecedero: false };
+        const r = resumenDeInventarioInicial([
+            { product_id: 1, cantidad: 1, products: p }, { product_id: 2, cantidad: 1, lote: 'GENERICO', vence: '2027-08-31', products: p },
+            { product_id: 3, cantidad: 1, products: { ...p, regulado: true } },
+        ]);
+        expect(r).toMatchObject({ pendientes: 1, opcionales: { sin_lote: 2, sin_vence: 1 } });
+        expect(textoDeOpcionales(r.opcionales)).toBe('Además, 2 sin lote y 1 sin vencimiento. En esos productos no es obligatorio.');
+        expect(textoDeOpcionales({ sin_lote: 0, sin_vence: 0 })).toBe('');
+    });
+});
+
+describe('El avance de la carga', () => {
+    const ver = (por_estado, inicial = {}) => avanceDeLaCarga({ por_estado, inicial: { automatico: true, ...inicial } });
+    it('dice cuántos van y cuándo vale la pena volver a leer', () => {
+        expect(ver({})).toBeNull();
+        expect(ver({ 'AJUSTE:POR_AUTORIZAR': 1499, 'AJUSTE:PENDIENTE': 1 })).toMatchObject({ texto: 'Cargando el primer producto de 1,500.', sigue: true });
+        expect(ver({ 'AJUSTE:HECHO': 320, 'AJUSTE:PENDIENTE': 1180 }).texto).toBe('Cargando la existencia: van 320 de 1,500.');
+        expect(ver({ 'AJUSTE:HECHO': 5, 'AJUSTE:PENDIENTE': 5 }, { espera_cierre: true }).texto).toBe('Van 5 de 10. Sigue cuando cierre la sucursal.');
+    });
+    it('avisa si se detuvo, si algo no entró o si quedó distinto', () => {
+        expect(ver({ 'AJUSTE:HECHO': 1, 'AJUSTE:POR_AUTORIZAR': 9 }, { detenido: { motivo: 'DISTINTO' } })).toMatchObject({ tono: 'cuidado', texto: 'La carga se detuvo: van 1 de 10. Revísala en Conteos.' });
+        expect(ver({ 'AJUSTE:HECHO': 9, 'AJUSTE:ERROR': 1 }).texto).toBe('Van 9 de 10. Uno no se cargó. Revísalo en Conteos.');
+        expect(ver({ 'AJUSTE:HECHO': 10 }, { comparado_at: 'x', distintos: [{}, {}] })).toMatchObject({ tono: 'cuidado', texto: 'Se cargaron 10 productos. 2 quedaron distintos a lo contado. Revísalo en Conteos.' });
+        expect(ver({ 'AJUSTE:HECHO': 10 }, { comparado_at: 'x' })).toMatchObject({ tono: 'bien', sigue: false });
+        expect(ver({ 'AJUSTE:HECHO': 10 }, { por_comparar: true }).sigue).toBe(true);
+    });
+    it('si la caja dejó de contestar a la mitad, no dice que sigue cargando', () => {
+        const mitad = { 'AJUSTE:HECHO': 320, 'AJUSTE:POR_AUTORIZAR': 1180 };
+        expect(ver(mitad, { confirmado_at: 'x' })).toMatchObject({ tono: 'cuidado', texto: 'La carga se detuvo: van 320 de 1,500. Autoriza el resto en Conteos.' });
+        expect(ver({ 'AJUSTE:HECHO': 1, 'AJUSTE:POR_AUTORIZAR': 9 }).texto).toBe('Cargando la existencia: van 1 de 10.');
+    });
+    it('con un solo producto habla en singular', () => {
+        const uno = { 'AJUSTE:HECHO': 1 };
+        expect(ver({ 'AJUSTE:PENDIENTE': 1 }).texto).toBe('Cargando el producto.');
+        expect(ver(uno, { comparado_at: 'x' }).texto).toBe('La existencia está cargada: 1 producto, igual a lo contado.');
+        expect(ver(uno, { comparado_at: 'x', distintos: [{}] }).texto).toBe('Se cargó 1 producto. Quedó distinto a lo contado. Revísalo en Conteos.');
+        expect(ver(uno, { por_comparar: true }).texto).toBe('Se cargó 1 producto. Falta comparar con lo contado.');
     });
 });

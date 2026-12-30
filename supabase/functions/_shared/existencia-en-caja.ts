@@ -174,3 +174,17 @@ export async function frenoDeInicial(o: {
   }
   return { sigue: true };
 }
+
+/** Lo más que se espera por un lugar en el tope: más que eso, lo toma la pasada siguiente. */
+const ESPERA_MAXIMA_MS = 5_000;
+
+/**
+ * Cuánto falta para que el tope por minuto deje tomar otro, o 0 si no toca
+ * esperar. El tope mira los últimos 60 s: sin esto, una pasada que arranca medio
+ * segundo antes que la anterior lo encuentra lleno y pierde su minuto entero.
+ * `limite` es cuándo se tomó el que ocupa el último lugar del tope.
+ */
+export function esperaPorTope(limite: string | null | undefined, ahora: number): number {
+  const falta = limite ? Date.parse(limite) + 60_000 - ahora : 0;
+  return falta > 0 && falta <= ESPERA_MAXIMA_MS ? falta + 50 : 0;
+}

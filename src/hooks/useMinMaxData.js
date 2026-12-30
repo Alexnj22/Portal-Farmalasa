@@ -163,7 +163,8 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
     useEffect(() => () => { if (costTimer.current) clearTimeout(costTimer.current); }, []);
 
     useEffect(() => {
-        if (!toast) return;
+        // La cuenta atrás se queda hasta el final: sin aviso no hay cómo cancelarla.
+        if (!toast || toast.action) return;
         const t = setTimeout(() => setToast(null), 4500);
         return () => clearTimeout(t);
     }, [toast]);
@@ -991,12 +992,14 @@ export function useMinMaxData({ searchTerm = '', lockedErpId, extras = SIN_EXTRA
             idsTodos: [], idsSinAjuste: [], ajustadas: 0, ajustePor: null, ajusteAt: null,
         });
         const label = count === 1 ? 'borrador' : 'borradores';
+        // Una sola cuenta a la vez: la de antes ya no tendría cómo cancelarse.
+        clearTimeout(publishTimer.current);
         setToast({
             message: `Publicando ${count} ${label} en 5 s…`,
             type: 'info',
             action: {
                 label: 'Cancelar',
-                onClick: () => { clearTimeout(publishTimer.current); setToast(null); },
+                onClick: () => { clearTimeout(publishTimer.current); setToast({ message: 'No se publicó nada', type: 'info' }); },
             },
         });
         publishTimer.current = setTimeout(async () => {

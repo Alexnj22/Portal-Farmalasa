@@ -48,6 +48,7 @@ import { useExpedienteMovil } from '../../components/common/usarExpediente';
 import ConfigPanel from './tabminmax/ConfigPanel';
 import LabsPanel from './tabminmax/LabsPanel';
 import BorradoresRanura from './tabminmax/BorradoresRanura';
+import AvisoMinMax from './tabminmax/AvisoMinMax';
 import { fetchProveedorPrincipal, fetchStockNetoPorSala, ocultarProductoMinMax } from '@nucleo/data/stockParams';
 import { useMinMaxData, estadoAjuste } from '@nucleo/hooks/useMinMaxData';
 import { avisoDeEtapa, esPorAgregar, nombreParaGuardar, sinAlertasDeSala } from '@nucleo/utils/revisionDeSala';
@@ -1501,19 +1502,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
 
             {/* ── Toast notification (portal → fuera de backdrop-filter, siempre en viewport) ── */}
             {toast && createPortal(
-                <div className={`fixed bottom-6 right-6 z-toast flex items-center gap-3 px-4 py-3 rounded-xl text-white shadow-2xl text-body font-semibold animate-in slide-in-from-bottom-2 ${toast.type === 'error' ? 'bg-danger-solid' : 'bg-brand'}`}>
-                    {/* La condición es la PERSONA, no su foto: sin foto el avatar
-                        pinta su inicial, y preguntar por `photo_url` cambiaba la
-                        cara por un ícono genérico a quien no la tuviera cargada. */}
-                    {currentEmployee
-                        ? <AvatarConEstado emp={currentEmployee} px={20} marco="" />
-                        : <Info size={15} className="shrink-0" />}
-                    <span>{toast.message}</span>
-                    {toast.action && (
-                        <Button variant="secondary" onClick={toast.action.onClick}>{toast.action.label}</Button>
-                    )}
-                    <Button variant="ghost" icon={X} iconOnly onClick={() => setToast(null)} />
-                </div>,
+                <AvisoMinMax toast={toast} persona={currentEmployee} onCerrar={() => setToast(null)} />,
                 document.body
             )}
 

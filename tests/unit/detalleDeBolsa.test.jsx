@@ -5,12 +5,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 vi.mock('@nucleo/data/bolsas', () => ({
   anularBolsa: vi.fn(), anularLaSalidaDeBolsa: vi.fn(),
   fetchSalidasDeBolsa: vi.fn(async () => []),
-  fetchEstadosDeDiferenciaDeCortes: vi.fn(async () => new Map([[55, { estado: 'resuelto', resoluciones: [{ id: 1, via: 'JUSTIFICA', causa: 'Salida de un adelanto sin anotar', monto: 2.5, registrado_nombre: 'EDWIN ALEXANDER NUNEZ JOYA', evidencia_ref: 'INGRESO' }] }]])),
+  fetchEstadosDeDiferenciaDeCortes: vi.fn(async () => new Map([[55, { estado: 'resuelto', resoluciones: [{ id: 1, via: 'JUSTIFICA', causa: 'Salida de un adelanto sin anotar', monto: 2.5, registrado_nombre: 'CARLOS ANTONIO MUESTRA LOPEZ', evidencia_ref: 'INGRESO' }] }]])),
   fetchDiferenciaDeUnCorte: vi.fn(async () => 2.5),
   fetchEventosDeBolsa: vi.fn(async () => ([
-    { id: 3, accion: 'CONTAR', nombre: 'CELINA BEATRIZ ESCOBAR ESCOBAR', employee_id: 9, created_at: '2026-11-13T20:37:00Z', motivo: 'No cuadró.' },
-    { id: 2, accion: 'RECIBIR', nombre: 'CELINA BEATRIZ ESCOBAR ESCOBAR', employee_id: 9, created_at: '2026-11-13T20:18:00Z' },
-    { id: 1, accion: 'CREAR', nombre: 'MARIA NATALY FLORES TEJADA', employee_id: 8, created_at: '2026-11-13T03:03:00Z' },
+    { id: 3, accion: 'CONTAR', nombre: 'ANA LUCIA EJEMPLO EJEMPLO', employee_id: 9, created_at: '2026-11-13T20:37:00Z', motivo: 'No cuadró.' },
+    { id: 2, accion: 'RECIBIR', nombre: 'ANA LUCIA EJEMPLO EJEMPLO', employee_id: 9, created_at: '2026-11-13T20:18:00Z' },
+    { id: 1, accion: 'CREAR', nombre: 'ROSA ELENA PRUEBA LOPEZ', employee_id: 8, created_at: '2026-11-13T03:03:00Z' },
   ])),
 }));
 vi.mock('@nucleo/hooks/useCerrarBolsa', () => ({ default: () => ({ imprimirValeDeOperacion: vi.fn(), reimprimirEtiqueta: vi.fn() }) }));
@@ -34,9 +34,9 @@ describe('DetalleDeBolsa', () => {
     await waitFor(() => expect(screen.getAllByText('Resuelto').length).toBeGreaterThan(0));
     expect(screen.getByText('Qué pasó con el corte')).toBeTruthy();
     expect(screen.getByText('Salida de un adelanto sin anotar')).toBeTruthy();
-    expect(screen.getByText(/Lo resolvió EDWIN NUNEZ/)).toBeTruthy();
+    expect(screen.getByText(/Lo resolvió CARLOS MUESTRA/)).toBeTruthy();
     expect(screen.getAllByText('Depositada').length).toBe(1);
-    expect(screen.queryByText(/CELINA BEATRIZ ESCOBAR ESCOBAR/)).toBeNull();
+    expect(screen.queryByText(/ANA LUCIA EJEMPLO EJEMPLO/)).toBeNull();
     expect(screen.getAllByText(/Faltaron 4 dólares/).length).toBe(1);
   });
 });

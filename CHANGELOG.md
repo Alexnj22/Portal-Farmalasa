@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.30 — Mín/Máx: cerrar el aviso cancela la publicación
+
+- Al publicar Mín/Máx, cerrar el aviso con la ✕ o con Esc cancela la publicación, igual que «Cancelar». Antes la ✕ sólo lo ocultaba y se publicaba a los 5 segundos.
+- Al cancelar, el portal dice «No se publicó nada».
+- El aviso se queda hasta que termina la cuenta.
+
+Gemelo: minmax — la app pide confirmar antes de publicar y no tiene cuenta atrás.
+
 ## v2.1672.29 — Inventario inicial: el % de Premium no se borra y se llega al conteo
 
 - Completar un producto en la app, o cambiar la regla de un laboratorio, ya no borra el % de Premium que tenía.

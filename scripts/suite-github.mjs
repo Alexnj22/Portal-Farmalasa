@@ -3,6 +3,7 @@
 // `suite/…`, espera, dice qué falló y borra la rama. La 3.0 sólo va a
 // `respaldo`: `origin` es público.
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { motivoParaFrenar } from './freno-3-0.mjs';
 
 const correr = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }).trim();
@@ -15,6 +16,10 @@ const version = git('show', `${sha}:src/version.js`).match(/APP_VERSION = '([\d.
 // Lo que no sea exactamente `respaldo` se mira como si fuera público.
 const motivo = remoto === 'respaldo' ? null : motivoParaFrenar(sha);
 if (motivo) { console.error(`✗ No se sube a ${remoto}: ${motivo}. Si es de la 3.0, usa: npm run suite:github -- respaldo`); process.exit(1); }
+// El push de abajo se salta el gancho, así que el contenido se revisa aquí.
+if (remoto !== 'respaldo') {
+    try { execFileSync('node', [fileURLToPath(new URL('./contenido-gate.mjs', import.meta.url)), '--subir', sha], { stdio: 'inherit' }); } catch { process.exit(1); }
+}
 if (git('status', '--porcelain', '--untracked-files=no')) console.log('⚠ Hay cambios sin commitear: se prueba el commit, no la carpeta.');
 
 const repo = git('remote', 'get-url', remoto).replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');

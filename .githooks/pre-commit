@@ -93,6 +93,10 @@ fi
 # ── 3. Los gates ────────────────────────────────────────────────────────────────
 node scripts/version-gate.mjs || exit 1
 
+# contenido-gate: siempre. Revisa el contenido de los archivos nuevos; mira sólo
+# las líneas que este commit agrega. Un segundo, sin red.
+node scripts/contenido-gate.mjs --hook || exit 1
+
 # auditoria-gate: corre SIEMPRE y sin condición, porque es el único que puede
 # decir «esto ya se auditó, no lo toques sin avisar». Acotarlo a ciertas rutas
 # lo dejaría ciego justo donde importa — un área congelada es congelada entera,

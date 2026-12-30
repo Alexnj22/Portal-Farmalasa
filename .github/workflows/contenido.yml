@@ -1,0 +1,35 @@
+# Revisa el contenido de los archivos nuevos en cada subida, con el mismo control
+# que corre en la Mac antes de commitear y de subir. Aquí está para lo que llegue
+# por otro lado o con --no-verify. No dice qué archivo es: eso se ve en la Mac.
+name: Contenido
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    name: Archivos nuevos
+    if: ${{ !github.event.repository.private && !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - env:
+          ANTES: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Una rama que nace, o una historia reescrita, se compara con main.
+          if ! git merge-base --is-ancestor "$ANTES" HEAD 2>/dev/null; then
+            ANTES=origin/main
+          fi
+          node scripts/contenido-gate.mjs --rango "$ANTES" HEAD

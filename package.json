@@ -42,6 +42,7 @@
     "gate:data": "node scripts/data-gate.mjs",
     "gate:bundle": "node scripts/bundle-gate.mjs",
     "gate:doc": "node scripts/design-doc-gate.mjs",
+    "gate:contenido": "node scripts/contenido-gate.mjs",
     "gate:version": "node scripts/version-gate.mjs",
     "gate:migrations": "node scripts/migration-gate.mjs",
     "gate:rutas": "node scripts/rutas-gate.mjs",

@@ -2,16 +2,22 @@
 # Nada de la 3.0 sale a un remoto que no sea `respaldo`: `origin` es público.
 # Mira cada commit que se sube, con el mismo juez que la suite de GitHub. Si no
 # puede leer los remotos, frena. Borrar una rama no sube nada.
+# Y revisa el contenido de los archivos nuevos, commit por commit.
 case "$2" in
   */Portal-Farmalasa-respaldo.git | */Portal-Farmalasa-respaldo) exit 0 ;;
 esac
 # El juez va junto a este archivo: una rama vieja puede no traerlo.
 JUEZ="$(cd "$(dirname "$0")" && pwd)/../scripts/freno-3-0.mjs"
+CONTENIDO="$(dirname "$JUEZ")/contenido-gate.mjs"
 MAL=0
 while read -r _ sha remota _; do
   case "$sha" in *[!0]*) ;; *) continue ;; esac
   if ! node "$JUEZ" "$sha"; then
     echo "  No se subió ${remota#refs/heads/} a $1. Si es de la 3.0, va a respaldo." >&2
+    MAL=1
+  fi
+  if ! node "$CONTENIDO" --subir "$sha"; then
+    echo "  No se subió ${remota#refs/heads/} a $1." >&2
     MAL=1
   fi
 done

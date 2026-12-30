@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.36 — Carné: cada persona con el nombre de su farmacia
+
+- El carné de plástico lleva el logo de la farmacia de la persona, según su sucursal.
+- Bodega y Administración llevan el logo de la empresa.
+- **App:** la etiqueta del carné también dice la farmacia.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.35 — Inventario inicial: contar cabe en el teléfono
 
 - En el teléfono, «Contar» y «Revisar» caben completos: se ven Editar, Quitar, la viñeta y «Guardar y seguir».

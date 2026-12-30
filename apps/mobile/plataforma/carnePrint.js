@@ -35,14 +35,14 @@ export async function imprimirCarneDePapel(datos, { sala = null } = {}) {
 }
 
 // ── La etiqueta del carné de PLÁSTICO ──────────────────────────────────────
-// Gemelo de la web: la hoja de 85 × 30 mm con el nombre y las barras del PIN
+// Gemelo de la web: la hoja de 85 × 30 mm con el nombre, su farmacia y las barras del PIN
 // permanente, la que se lleva quien fabrica el carné. En la web sale por el
 // diálogo del navegador; acá, por AirPrint (`expo-print`), que es su
 // equivalente — NUNCA por la cola de la sala: un ticket con la credencial
 // permanente quedaría sobre un mostrador, que es justo lo que el carné del día
 // existe para evitar. El primer argumento (la ventana del navegador) no existe
 // en el teléfono y se ignora.
-export async function imprimirEtiquetaDeCarne(_win, { nombre, valor } = {}) {
+export async function imprimirEtiquetaDeCarne(_win, { nombre, farmacia = '', valor } = {}) {
   const limpio = limpiarValorDeBarras(valor);
   if (!limpio) return { ok: false, motivo: 'Esa persona no tiene código de carné.' };
   const svg = await svgDeCodigoDeBarras(limpio, 'CODE128').catch(() => '');
@@ -54,10 +54,12 @@ export async function imprimirEtiquetaDeCarne(_win, { nombre, valor } = {}) {
     /* La hoja mide 30 mm: el contenido cabe entero o las barras pasan a otra. */
     div { box-sizing: border-box; width: 85mm; height: 29mm; padding: 3mm 4mm; overflow: hidden;
           font-family: Arial, sans-serif; text-align: center; break-inside: avoid; }
-    h3 { margin: 0 0 3mm; font-size: 11pt; line-height: 5mm; font-weight: bold;
+    h3 { margin: 0 0 1mm; font-size: 11pt; line-height: 5mm; font-weight: bold;
          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    p { margin: 0 0 1.5mm; font-size: 8pt; line-height: 3.5mm; font-weight: bold;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     svg { display: block; margin: 0 auto; max-width: 75mm; height: 12mm; }
-  </style></head><body><div><h3>${esc(nombre)}</h3>${svg}</div></body></html>`;
+  </style></head><body><div><h3>${esc(nombre)}</h3><p>${esc(farmacia)}</p>${svg}</div></body></html>`;
   try {
     // 85 × 30 mm en puntos de imprenta (72 por pulgada).
     await Print.printAsync({ html, width: 241, height: 85 });

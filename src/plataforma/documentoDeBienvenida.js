@@ -39,7 +39,8 @@
 import { EMPRESA } from '@nucleo/constants/empresa';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { descargarPdf } from '@plataforma/descargas';
-import { comoSeLlamaLaSede } from '@nucleo/utils/marcaDeLaSala';
+import { comoSeLlamaLaSede, logoComoDataUrl, marcaDelCarne } from '@nucleo/utils/marcaDeLaSala';
+import { nombreDeSucursalEnPapel } from '@nucleo/data/ajustesDeSucursal';
 
 // pdfmake y jsbarcode van por `await import()`: son las dos librerías pesadas de
 // la regla de CLAUDE.md, y este archivo lo importa el alta de personal, que casi
@@ -542,6 +543,7 @@ export function paginaDelCarne({
     const canto = 6.2;                // el canto verde: 2.2 mm
     const RADIO = 9;                  // el redondeo de la tarjeta, 3.2 mm
     const disco = 68;                 // 24 mm de diámetro
+    const marca = marcaDelCarne(sala, tipoDeSede);
 
     const abs = (x, y) => ({ absolutePosition: { x: x0 + x, y: y0 + y } });
     /* ── Las marcas de corte ────────────────────────────────────────────────
@@ -605,23 +607,14 @@ export function paginaDelCarne({
             ],
         },
 
-        /* ── El logo de SU farmacia ─────────────────────────────────────────
+        /* ── La marca de SU farmacia ─────────────────────────────────────────
          *
-         * Acá había un icono de 20×20 dibujado a mano y, al lado, «Farmacias /
-         * La Popular y La Salud» en texto de 6.6 pt. Nombraba a las dos porque
-         * no había con qué distinguirlas: el logo de cada una no existía en el
-         * proyecto.
+         * El logo de la sucursal donde trabaja la persona, o el de la empresa si
+         * no trabaja en una farmacia: lo decide `marcaDelCarne`. La que no tiene
+         * logo lleva sólo su nombre, sin ícono: el ícono es de otra marca.
          *
-         * Desde el 2026-08-31 sí existe, y el usuario dijo cuál va: *«según
-         * quién vea, si La Popular o La Salud (todos los demás)»*. O sea el de
-         * la sala de esa persona — lo resuelve `marcaDeLaSala`.
-         *
-         * **20 pt de alto y no más**: es exactamente lo que medía el bloque que
-         * reemplaza, así que el resto de la tarjeta no se movió ni un punto. Con
-         * la proporción de los dos logos (~3.55:1) eso da ~71 pt de ancho, sobre
-         * los 126.8 disponibles.
-         *
-         * Y si el logo no cargó, vuelve el icono con su texto: un carné sin
+         * Todo cabe en 24 pt de alto, así que el resto de la tarjeta no se mueve.
+         * Y si el logo no cargó, vuelve el ícono con el nombre: un carné sin
          * marca sigue sirviendo para entrar, y uno que no se genera, no. */
         ...(logoPng
             /* El ancho manda, y el alto sale de la PROPORCIÓN del archivo.
@@ -641,16 +634,18 @@ export function paginaDelCarne({
                 return { image: logoPng.dataUrl, width: ancho, height: ancho / proporcion,
                     ...abs(canto + P, P + 1) };
             })()]
+            : !marca.logo ? [{
+                ...abs(canto + P, P + 1),
+                columns: [{ width: CARNE.ancho - canto - P * 2, text: marca.nombre, style: 'carneFarmacia' }],
+            }]
             : [
                 ...(iconoPng ? [{ image: iconoPng, width: 20, height: 20, ...abs(canto + P, P + 1) }] : []),
                 {
                     ...abs(canto + P + (iconoPng ? 26 : 0), P + 1),
                     columns: [{
                         width: CARNE.ancho - canto - P * 2 - (iconoPng ? 26 : 0),
-                        stack: [
-                            { text: 'Farmacias', style: 'carneEmpresa' },
-                            { text: 'La Popular y La Salud', style: 'carneEmpresa' },
-                        ],
+                        // «Farmacia» arriba y el nombre abajo.
+                        stack: marca.nombre.split(/ (.+)/).filter(Boolean).map((text) => ({ text, style: 'carneEmpresa' })),
                     }],
                 },
             ]),
@@ -934,6 +929,7 @@ export function definicionDelDocumento({
              * banda de color, y en la tarjeta blanca de la variante F quedaba
              * invisible — el nombre de la empresa sencillamente no salía. */
             carneEmpresa: { fontSize: 6.6, bold: true, color: MARCA.magenta, characterSpacing: .9, lineHeight: 1.15 },
+            carneFarmacia: { fontSize: 11, bold: true, color: MARCA.magenta, lineHeight: 1 },
             carneNombre:  { fontSize: 11.5, bold: true, color: MARCA.tinta, lineHeight: 1.05 },
             carneCargo:   { fontSize: 8.5, color: MARCA.magenta, bold: true },
             carneDato:    { fontSize: 7.5, color: MARCA.gris },
@@ -948,6 +944,12 @@ export function nombreDelArchivo(nombre) {
         .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
     return `accesos-${limpio || 'empleado'}.pdf`;
 }
+
+/** El logo que le toca a esa sucursal, listo para el PDF; `null` si no tiene o no cargó. */
+const logoDelCarne = (sala, tipo) => {
+    const { logo } = marcaDelCarne(sala, tipo);
+    return logo ? logoComoDataUrl(logo) : null;
+};
 
 /**
  * Arma el documento y lo descarga.
@@ -965,24 +967,12 @@ export async function descargarDocumentoDeBienvenida(datos) {
         /* El logo se trae junto con lo demás y NO en serie: es un `fetch` a un
          * archivo del propio sitio, y encadenarlo detrás del recorte de la foto
          * le sumaría su latencia a un documento que ya tarda. */
-        /* El carné lleva el logo de la EMPRESA, no el de la sala.
-         *
-         * Estuvo un rato con el de la sala —La Popular o La Salud— porque era
-         * lo que había, y el usuario lo corrigió: *«debe salir el logo
-         * completo, el de Farmacias La Popular y La Salud para todos, ya que
-         * ésa es la empresa»*. Y tiene razón sobre lo que ES un carné: acredita
-         * a alguien ante la EMPRESA, no ante la sucursal donde le tocó ese mes.
-         * Alguien que se traslada de Salud 3 a La Popular no cambia de patrono
-         * — y su carné no debería decir otra cosa.
-         *
-         * `logoDeLaSala` se queda exportado: sigue siendo la regla correcta
-         * para lo que sí habla de una sala. */
-        const { LOGO_DE_LA_EMPRESA, logoComoDataUrl } = await import('@nucleo/utils/marcaDeLaSala');
+        const sala = await nombreDeSucursalEnPapel(datos?.sucursalId, datos?.sala, datos?.tipoDeSede);
         const [pdfMake, barrasPng, iconoPng, logoPng] = await Promise.all([
             getPdfMake(),
             barrasComoPng(datos?.valorDelCarne),
             iconoDeLaFarmaciaPng(),
-            logoComoDataUrl(LOGO_DE_LA_EMPRESA),
+            logoDelCarne(sala, datos?.tipoDeSede),
         ]);
         /* El retrato, en tres intentos y cada uno peor que el anterior:
          *   1. la persona recortada sobre el fondo de la empresa;
@@ -994,7 +984,7 @@ export async function descargarDocumentoDeBienvenida(datos) {
             || (datos?.foto && await fotoComoDiscoPng(datos.foto))
             || await avatarComoPng(datos?.nombre);
         const def = definicionDelDocumento({
-            ...datos, barrasPng, retratoPng, iconoPng, logoPng,
+            ...datos, sala, barrasPng, retratoPng, iconoPng, logoPng,
             previsional: orientacionPrevisional(datos),
         });
         await descargarPdf(pdfMake.createPdf(def), nombreDelArchivo(datos?.nombre));
@@ -1028,12 +1018,12 @@ export function posicionEnLaHoja(i) {
 }
 
 /** La definición de pdfmake de la hoja, sin descargar nada (probable sin navegador). */
-export function definicionDeHojaDeCarnes(carnes, { logoPng = null, iconoPng = null } = {}) {
+export function definicionDeHojaDeCarnes(carnes, { iconoPng = null } = {}) {
     const content = [];
     (carnes || []).forEach((c, i) => {
         if (i > 0 && i % CARNES_POR_HOJA === 0) content.push({ text: '', pageBreak: 'before' });
         content.push(...paginaDelCarne({
-            ...c, logoPng, iconoPng,
+            ...c, iconoPng,
             origen: posicionEnLaHoja(i), soloTarjeta: true, marcasCortas: true,
         }));
     });
@@ -1044,6 +1034,7 @@ export function definicionDeHojaDeCarnes(carnes, { logoPng = null, iconoPng = nu
         content,
         styles: {
             carneEmpresa: { fontSize: 6.6, bold: true, color: MARCA.magenta, characterSpacing: .9, lineHeight: 1.15 },
+            carneFarmacia: { fontSize: 11, bold: true, color: MARCA.magenta, lineHeight: 1 },
             carneNombre:  { fontSize: 11.5, bold: true, color: MARCA.tinta, lineHeight: 1.05 },
             carneCargo:   { fontSize: 8.5, color: MARCA.magenta, bold: true },
             carneDato:    { fontSize: 7.5, color: MARCA.gris },
@@ -1053,7 +1044,7 @@ export function definicionDeHojaDeCarnes(carnes, { logoPng = null, iconoPng = nu
 }
 
 /**
- * Arma la hoja y la descarga. Cada persona: `{ nombre, cargo, sala, tipoDeSede,
+ * Arma la hoja y la descarga. Cada persona: `{ nombre, cargo, sucursalId, sala, tipoDeSede,
  * cargoId, fechaDeInicio, valorDelCarne, foto }`. Quien no tiene `valorDelCarne`
  * no entra: un carné sin código no marca, y parecería que sí.
  *
@@ -1064,18 +1055,19 @@ export async function descargarHojaDeCarnes(personas, { archivo = 'carnes.pdf' }
         const conCodigo = (personas || []).filter(p => String(p?.valorDelCarne || '').trim());
         const sinCodigo = (personas || []).filter(p => !String(p?.valorDelCarne || '').trim()).map(p => p?.nombre || '');
         if (!conCodigo.length) return { ok: false, impresos: 0, sinCodigo, motivo: 'Nadie tiene código de carné todavía.' };
-        const { LOGO_DE_LA_EMPRESA, logoComoDataUrl } = await import('@nucleo/utils/marcaDeLaSala');
-        const [pdfMake, iconoPng, logoPng] = await Promise.all([
-            getPdfMake(), iconoDeLaFarmaciaPng(), logoComoDataUrl(LOGO_DE_LA_EMPRESA),
-        ]);
-        const carnes = await Promise.all(conCodigo.map(async (p) => ({
-            ...p,
+        const [pdfMake, iconoPng] = await Promise.all([getPdfMake(), iconoDeLaFarmaciaPng()]);
+        const carnes = await Promise.all(conCodigo.map(async (p) => {
+            const sala = await nombreDeSucursalEnPapel(p.sucursalId, p.sala, p.tipoDeSede);
+            return {
+            ...p, sala,
+            logoPng: await logoDelCarne(sala, p.tipoDeSede),
             barrasPng: await barrasComoPng(p.valorDelCarne),
             retratoPng: (p.foto && await retratoDeMarcaPng(p.foto))
                 || (p.foto && await fotoComoDiscoPng(p.foto))
                 || await avatarComoPng(p.nombre),
-        })));
-        await descargarPdf(pdfMake.createPdf(definicionDeHojaDeCarnes(carnes, { logoPng, iconoPng })), archivo);
+            };
+        }));
+        await descargarPdf(pdfMake.createPdf(definicionDeHojaDeCarnes(carnes, { iconoPng })), archivo);
         return { ok: true, impresos: carnes.length, sinCodigo };
     } catch (e) {
         return { ok: false, motivo: mensajeAmigable(e) };

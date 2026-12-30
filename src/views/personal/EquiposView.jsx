@@ -1126,6 +1126,7 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
       const r = await descargarHojaDeCarnes(conFicha.map(({ p, ficha }) => ({
         nombre: shortEmployeeName(ficha),
         cargo: (roles || []).find(r => String(r.id) === String(ficha.role_id ?? ficha.roleId))?.name || 'Practicante',
+        sucursalId: p.branch_id,
         sala: nombreDeSucursal.get(Number(p.branch_id)) || '',
         tipoDeSede: (branches || []).find(b => String(b.id) === String(p.branch_id))?.type || '',
         cargoId: ficha.role_id ?? ficha.roleId ?? null,

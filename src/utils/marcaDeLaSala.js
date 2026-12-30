@@ -2,37 +2,19 @@
  * El logo de una sucursal y el de la empresa.
  *
  * De qué marca es una sucursal y cómo se la nombra lo decide
- * `nombreDeFarmacia.js` (confirmado el 2026-12-29). Los documentos llevan
- * siempre el logo de la EMPRESA, `LOGO_DE_LA_EMPRESA`; `logoDeLaSala` no lo usa
- * ninguno hoy.
+ * `nombreDeFarmacia.js` (confirmado el 2026-12-29). El CARNÉ lleva la de la
+ * sucursal de la persona (`marcaDelCarne`); los demás documentos, el logo de la
+ * EMPRESA, `LOGO_DE_LA_EMPRESA`.
  */
-
-/** El único nombre que manda a La Popular. */
-const POPULAR = /popular/i;
-
-/**
- * @param {string} sala  el NOMBRE de la sucursal, como lo dice `branches.name`
- * @returns {'popular' | 'salud'}
- */
-export function marcaDeLaSala(sala) {
-    return POPULAR.test(String(sala || '')) ? 'popular' : 'salud';
-}
-
-/** El archivo del logo que le toca a esa sala. */
-export function logoDeLaSala(sala) {
-    return marcaDeLaSala(sala) === 'popular'
-        ? '/logo-la-popular.png'
-        : '/logo-la-salud.png';
-}
+import { EMPRESA } from '../constants/empresa';
+import { marcaDeFarmacia, nombreDeFarmacia } from './nombreDeFarmacia';
 
 /**
  * El logo de la EMPRESA — «Farmacias La Popular y La Salud».
  *
- * Va en el carné de todo el mundo: *«debe salir el logo completo, el de
- * Farmacias La Popular y La Salud para todos, ya que ésa es la empresa»*
- * (usuario, 2026-08-31). Un carné acredita a alguien ante la EMPRESA y no ante
- * la sucursal donde le tocó ese mes — quien se traslada de Salud 3 a La Popular
- * no cambia de patrono.
+ * En el carné iba para todos (usuario, 2026-08-31). Desde el 2026-12-30 cada
+ * carné lleva la farmacia de la persona —*«cada uno con su nombre»*— y éste
+ * queda para quien no trabaja en una farmacia (`marcaDelCarne`).
  *
  * ── Este archivo está APROBADO, y la vuelta que dio importa ────────────────
  *
@@ -79,6 +61,25 @@ export function logoDeLaSala(sala) {
  * el único lugar donde hay que tocarlo.
  */
 export const LOGO_DE_LA_EMPRESA = '/logo-farmacias.png';
+
+/**
+ * La marca que lleva el carné de alguien, por la sucursal donde trabaja.
+ *
+ * `logo` es el archivo aprobado, o `null` si esa farmacia no tiene: entonces va
+ * sólo su nombre. `nombre` es también lo que se escribe donde no cabe un logo o
+ * cuando el archivo no cargó.
+ *
+ * @param {string} sala    `branches.name`
+ * @param {string} [tipo]  `branches.type`: sólo FARMACIA lleva marca de farmacia
+ * @returns {{ logo: string | null, nombre: string }}
+ */
+export function marcaDelCarne(sala, tipo = '') {
+    if (!String(sala ?? '').trim() || (tipo && tipo !== 'FARMACIA')) return { logo: LOGO_DE_LA_EMPRESA, nombre: EMPRESA.razonSocial };
+    const marca = marcaDeFarmacia(sala);
+    if (marca === 'popular') return { logo: '/logo-la-popular.png', nombre: 'Farmacia La Popular' };
+    if (marca === 'salud') return { logo: '/logo-la-salud.png', nombre: 'Farmacia La Salud' };
+    return { logo: null, nombre: nombreDeFarmacia(sala) };
+}
 
 /**
  * El logo como data URL, **con sus medidas**.

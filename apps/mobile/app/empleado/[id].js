@@ -47,6 +47,8 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { calcAge } from '@nucleo/utils/ageUtils';
 import { fetchCredenciales } from '@nucleo/data/employees';
 import { imprimirEtiquetaDeCarne } from '../../plataforma/carnePrint';
+import { nombreDeSucursalEnPapel } from '@nucleo/data/ajustesDeSucursal';
+import { marcaDelCarne } from '@nucleo/utils/marcaDeLaSala';
 import { anotar } from '@nucleo/data/audit';
 import { fijarContrasenaDeEmpleado } from '@nucleo/data/auth';
 import { anularCarneTemporal, carneVigente, fetchCarnesTemporales } from '@nucleo/data/carneTemporal';
@@ -162,7 +164,8 @@ export default function Empleado() {
     trabajando('Preparando la etiqueta…');
     try {
       const valor = nuevo || (await fetchCredenciales([emp.id], { lanzar: true })).get(emp.id)?.kiosk_pin;
-      const r = await imprimirEtiquetaDeCarne(null, { nombre: emp.name, valor });
+      const donde = await nombreDeSucursalEnPapel(emp.branchId ?? emp.branch_id, sala?.name || '', sala?.type);
+      const r = await imprimirEtiquetaDeCarne(null, { nombre: emp.name, farmacia: marcaDelCarne(donde, sala?.type).nombre, valor });
       // Android no dice si se imprimió o se cerró la hoja: no se afirma.
       const otraVez = nuevo ? 'Puedes imprimirlo con «Reimprimir el carné nuevo».' : 'Puedes volver a imprimirlo desde aquí.';
       if (r.ok || r.cancelada) listo('El carné está listo', otraVez);

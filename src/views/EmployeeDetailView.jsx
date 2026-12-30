@@ -358,6 +358,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
             const r = await descargarHojaDeCarnes([{
                 nombre: emp.name,
                 cargo: emp.role || '',
+                sucursalId: emp.branchId ?? emp.branch_id ?? null,
                 sala: branch?.name || '',
                 tipoDeSede: branch?.type || '',
                 cargoId: emp.role_id ?? emp.roleId ?? null,

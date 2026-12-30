@@ -2,6 +2,7 @@
 // puede hacer lo decide la base: al resto le llega la lista vacía.
 import { supabase } from '../supabaseClient';
 import { mensajeAmigable } from '../utils/errorMessages';
+import { BRANCH_A_ERP, ERP_NAMES } from '../constants/erp';
 
 const ERRORES = {
     SIN_PERMISO: 'No tienes permiso para esto.',
@@ -34,4 +35,19 @@ export async function apagarSucursal(branchId, motivo) {
     if (error) return { error: enPalabras(error) };
     const n = Number(/** @type {any} */ (data)?.bodega_por_revisar ?? 0);
     return { error: null, detalle: n > 0 ? `La sucursal quedó apagada. Revisa ${n} ${n === 1 ? 'producto' : 'productos'} en el Mín/Máx de Bodega.` : null };
+}
+
+/**
+ * Cómo se llama una sucursal en un papel que se entrega. Manda el nombre que da
+ * la base; si no trae uno, va `nombre`. Lanza si no se pudo leer: un carné con
+ * el nombre equivocado no sirve.
+ */
+export async function nombreDeSucursalEnPapel(branchId, nombre = '', tipo = '') {
+    const id = Number(branchId) || 0;
+    const conocido = ERP_NAMES[BRANCH_A_ERP[id]];
+    if (conocido) return conocido;
+    if (!id || (tipo && tipo !== 'FARMACIA')) return nombre;
+    const { data, error } = await leerAjustesDeSucursal();
+    if (error) throw Object.assign(new Error('No se pudo leer el nombre de la sucursal. Intenta de nuevo.'), { userFacing: true });
+    return data.find((f) => Number(f.branch_id) === id)?.nombre || nombre;
 }

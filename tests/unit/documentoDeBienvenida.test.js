@@ -13,9 +13,10 @@
 //  · Al ISSS lo inscribe la empresa y la AFP la elige la persona. Confundirlos
 //    le pide a alguien un trámite que no puede hacer.
 
-import { describe, it, expect } from 'vitest';
-import { marcaDeLaSala, logoDeLaSala, LOGO_DE_LA_EMPRESA, comoSeLlamaLaSede } from '@nucleo/utils/marcaDeLaSala';
-import { definicionDelDocumento, BASICO_DEL_REGLAMENTO, paginaDelCarne, INDUCCION, orientacionPrevisional, nombreDelArchivo } from '../../src/plataforma/documentoDeBienvenida';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { LOGO_DE_LA_EMPRESA, comoSeLlamaLaSede, marcaDelCarne } from '@nucleo/utils/marcaDeLaSala';
+import { nombreDeSucursalEnPapel } from '@nucleo/data/ajustesDeSucursal';
+import { definicionDelDocumento, definicionDeHojaDeCarnes, BASICO_DEL_REGLAMENTO, paginaDelCarne, INDUCCION, orientacionPrevisional, nombreDelArchivo } from '../../src/plataforma/documentoDeBienvenida';
 
 const textoDe = (def) => JSON.stringify(def.content);
 
@@ -287,36 +288,59 @@ describe('sin contraseña temporal', () => {
     });
 });
 
-/* ── El logo es el de SU farmacia ───────────────────────────────────────────
- *
- * «Según quién vea: si La Popular o La Salud (todos los demás)» (usuario,
- * 2026-08-31). La regla se escribió como una EXCEPCIÓN y no como un catálogo:
- * una sala nueva cae del lado correcto sin que nadie la agregue. */
-describe('la marca de la sala', () => {
-    it('sólo La Popular es La Popular', () => {
-        expect(marcaDeLaSala('La Popular')).toBe('popular');
-        expect(logoDeLaSala('La Popular')).toBe('/logo-la-popular.png');
+const base2 = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc: base2.rpc } }));
+
+/* ── La marca es la de SU farmacia ──────────────────────────────────────────
+ * «Cada uno con su nombre» (usuario, 2026-12-30). La que no tiene logo lleva
+ * sólo su nombre; quien no trabaja en una farmacia, el logo de la empresa. */
+describe('la marca del carné', () => {
+    it.each([
+        ['La Popular', 'FARMACIA', '/logo-la-popular.png', 'Farmacia La Popular'],
+        ['Salud 1', 'FARMACIA', '/logo-la-salud.png', 'Farmacia La Salud'],
+        ['Salud 5', '', '/logo-la-salud.png', 'Farmacia La Salud'],
+        ['Ejemplo', 'FARMACIA', null, 'Farmacia Ejemplo'],
+        ['Bodega', 'BODEGA', LOGO_DE_LA_EMPRESA, 'Farmacias La Popular y La Salud'],
+        ['Administracion', 'ADMINISTRATIVA', LOGO_DE_LA_EMPRESA, 'Farmacias La Popular y La Salud'],
+        ['Lo que sea', 'EXTERNA', LOGO_DE_LA_EMPRESA, 'Farmacias La Popular y La Salud'],
+        ['', '', LOGO_DE_LA_EMPRESA, 'Farmacias La Popular y La Salud'],
+        [null, undefined, LOGO_DE_LA_EMPRESA, 'Farmacias La Popular y La Salud'],
+    ])('%s (%s)', (sala, tipo, logo, nombre) => {
+        expect(marcaDelCarne(sala, tipo)).toEqual({ logo, nombre });
     });
 
-    it('todas las demás son La Salud, incluidas Bodega y Administración', () => {
-        for (const s of ['Salud 1', 'Salud 2', 'Salud 3', 'Salud 4', 'Salud 5',
-                         'Bodega', 'Administracion']) {
-            expect(marcaDeLaSala(s), s).toBe('salud');
-        }
-        expect(logoDeLaSala('Salud 3')).toBe('/logo-la-salud.png');
+    it('sin logo propio va sólo el nombre, sin el ícono de otra marca', () => {
+        const t = JSON.stringify(definicionDeHojaDeCarnes([{ nombre: 'Ana', sala: 'Ejemplo', tipoDeSede: 'FARMACIA' }], { iconoPng: 'data:ICONO' }).content);
+        expect(t).toContain('Farmacia Ejemplo');
+        expect(t).not.toContain('data:ICONO');
+        expect(t).not.toContain('La Salud');
     });
 
-    // Una sala que todavía no existe tiene que caer en La Salud sin tocar código.
-    it('una sala nueva cae en La Salud sin agregarla a ninguna lista', () => {
-        expect(marcaDeLaSala('Salud 6')).toBe('salud');
-        expect(marcaDeLaSala('Chalatenango Centro')).toBe('salud');
+    it('en una misma hoja, cada persona con la suya', () => {
+        const t = definicionDeHojaDeCarnes([
+            { nombre: 'Ana', sala: 'La Popular', tipoDeSede: 'FARMACIA', logoPng: { dataUrl: 'data:UNO', ancho: 881, alto: 247 } },
+            { nombre: 'Beto', sala: 'Salud 1', tipoDeSede: 'FARMACIA', logoPng: { dataUrl: 'data:DOS', ancho: 435, alto: 123 } },
+        ]).content.map((x) => x.image).filter(Boolean);
+        expect(t).toEqual(['data:UNO', 'data:DOS']);
     });
+});
 
-    // Sin sala —o con una vacía— no se puede adivinar, y el resto es La Salud.
-    it('sin sala, La Salud', () => {
-        expect(marcaDeLaSala('')).toBe('salud');
-        expect(marcaDeLaSala(null)).toBe('salud');
-        expect(marcaDeLaSala(undefined)).toBe('salud');
+describe('el nombre de la sucursal en el papel', () => {
+    beforeEach(() => base2.rpc.mockReset());
+    it('las conocidas y las que no son farmacia no preguntan nada', async () => {
+        expect(await nombreDeSucursalEnPapel(4, 'Salud 1', 'FARMACIA')).toBe('Salud 1');
+        expect(await nombreDeSucursalEnPapel(32, 'Administracion', 'ADMINISTRATIVA')).toBe('Administracion');
+        expect(await nombreDeSucursalEnPapel(null, '', '')).toBe('');
+        expect(base2.rpc).not.toHaveBeenCalled();
+    });
+    it('manda el nombre que da la base', async () => {
+        base2.rpc.mockResolvedValue({ data: [{ branch_id: 99, nombre: 'Ejemplo' }], error: null });
+        expect(await nombreDeSucursalEnPapel(99, 'Otro', 'FARMACIA')).toBe('Ejemplo');
+        expect(await nombreDeSucursalEnPapel(98, 'Otro', 'FARMACIA')).toBe('Otro');
+    });
+    it('si no se pudo leer, no inventa', async () => {
+        base2.rpc.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+        await expect(nombreDeSucursalEnPapel(99, 'Otro', 'FARMACIA')).rejects.toThrow('No se pudo leer el nombre de la sucursal');
     });
 });
 
@@ -349,40 +373,8 @@ describe('el carné lleva el logo', () => {
     it('si no cargó, vuelve el icono con su texto', () => {
         const carne = hojaDelCarne(definicionDelDocumento({
             ...base, logoPng: null, iconoPng: 'data:image/png;base64,BBBB' }));
-        expect(carne).toContain('La Popular y La Salud');
-        expect(carne).toContain('data:image/png;base64,BBBB');
-    });
-});
-
-/* ── El carné lleva el logo de la EMPRESA, no el de la sala ─────────────────
- *
- * «Debe salir el logo completo, el de Farmacias La Popular y La Salud para
- * todos, ya que ésa es la empresa» (usuario, 2026-08-31). Un carné acredita a
- * alguien ante la empresa, no ante la sucursal donde le tocó ese mes: quien se
- * traslada de Salud 3 a La Popular no cambia de patrono.
- *
- * `logoDeLaSala` sigue existiendo para lo que sí habla de una sala. */
-describe('el logo de la empresa', () => {
-    it('apunta a un archivo, y no depende de la sala', () => {
-        expect(LOGO_DE_LA_EMPRESA).toBe('/logo-farmacias.png');
-        // No hay forma de que una sala cambie cuál es: es una constante.
-        expect(typeof LOGO_DE_LA_EMPRESA).toBe('string');
-    });
-
-    /* El archivo TODAVÍA no existe: el logo aprobado no llegó, y componerlo
-       está prohibido por la regla del usuario. Mientras tanto el carné cae en el
-       icono aprobado con el nombre en texto — que dice lo mismo sin inventar
-       ninguna figura. Esto se prueba porque el hueco ES el mecanismo: el día que
-       el archivo se copie a `public/`, el carné lo toma sin tocar código. */
-    it('sin el archivo, el carné cae en el icono con el nombre de la empresa', () => {
-        const def = definicionDelDocumento({
-            nombre: 'Ana María Pérez', cargo: 'Dependiente', sala: 'Salud 1',
-            usuario: 'ana.perez', conCarne: true,
-            logoPng: null, iconoPng: 'data:image/png;base64,BBBB',
-        });
-        const c = def.content;
-        const carne = JSON.stringify(c.slice(c.findIndex(b => b?.pageBreak === 'before')));
-        expect(carne).toContain('La Popular y La Salud');
+        expect(carne).toContain('La Salud');
+        expect(carne).not.toContain('La Popular');
         expect(carne).toContain('data:image/png;base64,BBBB');
     });
 });

@@ -597,6 +597,7 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
                         const doc = quiereDocumento ? await descargarDocumentoDeBienvenida({
                             nombre: `${finalData.first_names || ''} ${finalData.last_names || ''}`.trim(),
                             cargo: roles?.find(r => String(r.id) === String(finalData.role_id))?.name || '',
+                            sucursalId: finalData.branch_id || null,
                             sala: branches?.find(b => String(b.id) === String(finalData.branch_id))?.name || '',
                             /* El TIPO de la sede, no sólo su nombre: el carné
                                dice «Sala · …» para una farmacia y «Casa Matriz»

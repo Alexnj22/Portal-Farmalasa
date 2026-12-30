@@ -163,8 +163,10 @@ export default function Empleado() {
     try {
       const valor = nuevo || (await fetchCredenciales([emp.id], { lanzar: true })).get(emp.id)?.kiosk_pin;
       const r = await imprimirEtiquetaDeCarne(null, { nombre: emp.name, valor });
-      if (r.ok) listo('Etiqueta lista', 'Se mandó a la impresora.');
-      else fallo('No se pudo imprimir el carné', r.motivo);
+      // Android no dice si se imprimió o se cerró la hoja: no se afirma.
+      const otraVez = nuevo ? 'Puedes imprimirlo con «Reimprimir el carné nuevo».' : 'Puedes volver a imprimirlo desde aquí.';
+      if (r.ok || r.cancelada) listo('El carné está listo', otraVez);
+      else fallo('No se pudo imprimir el carné', nuevo ? `El carné nuevo ya está dado. ${otraVez}` : r.motivo);
     } catch (e) { fallo('No se pudo imprimir el carné', mensajeAmigable(e, 'Intenta de nuevo.')); }
   };
   // Restablecer la contraseña: la MISMA del portal (`set-employee-password`).

@@ -10,6 +10,7 @@
 import { construirCarneDePapel } from '@nucleo/utils/carneDePapel';
 import * as Print from 'expo-print';
 import { leerAjustesDeImpresion, limpiarValorDeBarras, textoParaElRollo, ticketEnBase64 } from '@nucleo/utils/ticketPrint';
+import { seCanceloLaImpresion } from '../componentes/pdf';
 import { svgDeCodigoDeBarras } from './impresion';
 import { encolarImpresion } from '@nucleo/data/impresion';
 
@@ -49,16 +50,20 @@ export async function imprimirEtiquetaDeCarne(_win, { nombre, valor } = {}) {
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const html = `<html><head><meta charset="utf-8"><style>
     @page { margin: 0; size: 85mm 30mm; }
-    body { margin: 0; padding: 8mm 4mm; font-family: Arial, sans-serif; text-align: center;
-           display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    h3 { margin: 0 0 3mm; font-size: 11pt; font-weight: bold; }
-    svg { max-width: 75mm; height: 12mm; }
-  </style></head><body><h3>${esc(nombre)}</h3>${svg}</body></html>`;
+    html, body { margin: 0; padding: 0; }
+    /* La hoja mide 30 mm: el contenido cabe entero o las barras pasan a otra. */
+    div { box-sizing: border-box; width: 85mm; height: 29mm; padding: 3mm 4mm; overflow: hidden;
+          font-family: Arial, sans-serif; text-align: center; break-inside: avoid; }
+    h3 { margin: 0 0 3mm; font-size: 11pt; line-height: 5mm; font-weight: bold;
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    svg { display: block; margin: 0 auto; max-width: 75mm; height: 12mm; }
+  </style></head><body><div><h3>${esc(nombre)}</h3>${svg}</div></body></html>`;
   try {
     // 85 × 30 mm en puntos de imprenta (72 por pulgada).
     await Print.printAsync({ html, width: 241, height: 85 });
     return { ok: true };
   } catch (e) {
+    if (seCanceloLaImpresion(e)) return { ok: false, cancelada: true };
     return { ok: false, motivo: e?.message || 'No se pudo imprimir.' };
   }
 }

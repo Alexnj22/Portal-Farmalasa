@@ -33,6 +33,10 @@ persona ya tiene sigue sirviendo hasta que use el nuevo por primera vez.
   lo calcula. Cambiar el código de una persona no cambia su carné.
 - Al volver a la empresa se le da un carné nuevo.
 - Con la baja se cierran todas las cuentas ligadas a la persona.
+- **App:** la etiqueta del carné sale en una sola hoja, y al cerrar la impresión
+  dice que el carné está listo y cómo imprimirlo.
+
+Gemelo: staff_list — el portal descarga la tarjeta en PDF, no abre la impresora
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

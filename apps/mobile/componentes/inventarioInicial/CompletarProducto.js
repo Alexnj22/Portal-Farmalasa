@@ -7,6 +7,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'r
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { ponerCostoDeInventarioInicial } from '@nucleo/data/inventarioInicial';
 import { guardarPrecios, verPrecios } from '@nucleo/data/precios';
+import { conPremiumGuardado } from '@nucleo/utils/preciosDeProducto';
 import { LISTAS_PCT, numeroDeFicha, precioDeLista } from '@nucleo/utils/fichaDeProducto';
 import { cambiosAlCompletar, textoDeHallazgo, textoSinPorcentaje } from '@nucleo/utils/inventarioInicial';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -83,7 +84,7 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
     }
     if (tocaPrecios) {
       const nueva = Object.fromEntries(LISTAS_PCT.map((l) => [l.k, regla[l.k].trim().replace(',', '.')]));
-      const r = await guardarPrecios(producto.id, cambiosAlCompletar(presentaciones, escritos, nueva, delLab), nueva, c);
+      const r = await guardarPrecios(producto.id, cambiosAlCompletar(presentaciones, escritos, nueva, delLab), conPremiumGuardado(nueva, datos?.regla_sistema, datos?.regla?.producto), c);
       if (r.error) {
         setGuardando(false);
         const frena = (r.data?.hallazgos ?? []).find((h) => h.nivel === 'bloquea');

@@ -6,7 +6,7 @@ import AvatarConEstado from '../../components/common/AvatarConEstado';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaNumerica } from '@nucleo/utils/fecha';
-import { comparacionDelInicial, productos, textoDeDistinto } from '@nucleo/utils/ajusteEnCaja';
+import { comparacionDelInicial, primeroSinPersona, productos, textoDeDistinto } from '@nucleo/utils/ajusteEnCaja';
 
 const cuando = (v) => `${fechaNumerica(v)} · ${hora12(v)}`;
 const TANDA = 12;
@@ -19,7 +19,7 @@ const TANDA = 12;
 export default function PasosDelInicial({ inicial, primero, puede, ocupado, onAutorizar, onConfirmar, onComparar, onSeguir }) {
     const [visibles, setVisibles] = useState(TANDA);
     const c = comparacionDelInicial(inicial);
-    const quien = inicial.confirmado_por;
+    const quien = inicial.confirmado_por, solo = primeroSinPersona(inicial);
     return (
         <>
             {primero && (
@@ -41,8 +41,10 @@ export default function PasosDelInicial({ inicial, primero, puede, ocupado, onAu
             )}
             {inicial.confirmado_at && (
                 <div className="flex items-center gap-2 text-caption text-content-2">
-                    <AvatarConEstado emp={{ id: quien?.id, name: quien?.nombre }} px={28} marco="" />
-                    <span><strong className="text-content">{shortEmployeeName({ nombre_corto: quien?.nombre })}</strong> confirmó el primer producto · <span className="tabular-nums">{cuando(inicial.confirmado_at)}</span></span>
+                    {solo ? <span>{solo} <span className="tabular-nums">{cuando(inicial.confirmado_at)}</span></span> : <>
+                        <AvatarConEstado emp={{ id: quien?.id, name: quien?.nombre }} px={28} marco="" />
+                        <span><strong className="text-content">{shortEmployeeName({ nombre_corto: quien?.nombre })}</strong> confirmó el primer producto · <span className="tabular-nums">{cuando(inicial.confirmado_at)}</span></span>
+                    </>}
                 </div>
             )}
             {c && (

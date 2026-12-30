@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accionesDe, avanceEnCaja, avisoDeVencidos, comparacionDelInicial, cuantoTarda, dineroDe, esperaElCierre, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, primeroDelInicial, textoDeDinero, textoDeDistinto, valorDelLote, totalesDe } from '@nucleo/utils/ajusteEnCaja';
+import { accionesDe, avanceEnCaja, avisoDeVencidos, comparacionDelInicial, cuantoTarda, dineroDe, esperaElCierre, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, primeroDelInicial, primeroSinPersona, textoDeDinero, textoDeDistinto, valorDelLote, totalesDe } from '@nucleo/utils/ajusteEnCaja';
 
 const mov = (id, estado, extra = {}) => ({ id: `m${id}`, erp_product_id: id, is_vencidos: false, sentido: 'AJUSTE', estado, lineas: [{ lote: 'A', unidades: 5 }], ...extra });
 const hecha = [{ lote: 'A', unidades: 5, hecho: true, movido: 5 }];
@@ -119,5 +119,10 @@ describe('inventario inicial: primero un producto', () => {
         expect(textoDeDistinto({ contado: 7, caja: 14 })).toBe('Contado 7 · En la caja 14');
         expect(textoDeDistinto({ contado: 0, caja: 5 })).toBe('No se contó · En la caja 5');
         expect(textoDeDistinto({ contado: 7, caja: 0, revertido: true })).toBe('Contado 7 · En la caja 0 · Se revirtió');
+    });
+    it('si nadie confirmó el primero, no dice que alguien lo hizo', () => {
+        expect(primeroSinPersona({ confirmado_at: 'x', confirmado_por: null })).toBe('El primer producto quedó bien y la carga siguió sola.');
+        expect(primeroSinPersona({ confirmado_at: 'x', confirmado_por: { id: 'a' } })).toBe(null);
+        expect(primeroSinPersona({ confirmado_at: null })).toBe(null);
     });
 });

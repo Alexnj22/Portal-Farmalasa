@@ -184,7 +184,7 @@ describe('la sucursal y quién aprueba', () => {
         expect(porQueNoAprueba({ permisos, cerreYo: true })).toMatch(/^Lo cerraste tú\. Lo aprueba otra persona/);
         expect(porQueNoAprueba({ permisos: {} })).toMatch(/^Lo aprueba otra persona/);
         expect(porQueNoAprueba({ permisos: null })).toMatch(/^Lo aprueba otra persona/);
-        expect(despuesDeAprobar(permisos).aviso).toBe('Falta autorizarlo en Conteos.');
+        expect(despuesDeAprobar(permisos).aviso).toBe('Falta autorizarlo en Conteo de inventario.');
     });
     it('cuando la base lo permite, también quien contó o cerró; y sólo quien puede aprobar', () => {
         const permisos = { puede_aprobar: true, aprueba_quien_conto: true, carga_sola: true };
@@ -269,22 +269,22 @@ describe('El avance de la carga', () => {
         expect(ver({ 'AJUSTE:HECHO': 5, 'AJUSTE:PENDIENTE': 5 }, { espera_cierre: true }).texto).toBe('Van 5 de 10. Sigue cuando cierre la sucursal.');
     });
     it('avisa si se detuvo, si algo no entró o si quedó distinto', () => {
-        expect(ver({ 'AJUSTE:HECHO': 1, 'AJUSTE:POR_AUTORIZAR': 9 }, { detenido: { motivo: 'DISTINTO' } })).toMatchObject({ tono: 'cuidado', texto: 'La carga se detuvo: van 1 de 10. Revísala en Conteos.' });
-        expect(ver({ 'AJUSTE:HECHO': 9, 'AJUSTE:ERROR': 1 }).texto).toBe('Van 9 de 10. Uno no se cargó. Revísalo en Conteos.');
-        expect(ver({ 'AJUSTE:HECHO': 10 }, { comparado_at: 'x', distintos: [{}, {}] })).toMatchObject({ tono: 'cuidado', texto: 'Se cargaron 10 productos. 2 quedaron distintos a lo contado. Revísalo en Conteos.' });
+        expect(ver({ 'AJUSTE:HECHO': 1, 'AJUSTE:POR_AUTORIZAR': 9 }, { detenido: { motivo: 'DISTINTO' } })).toMatchObject({ tono: 'cuidado', texto: 'La carga se detuvo: van 1 de 10. Revísala en Conteo de inventario.' });
+        expect(ver({ 'AJUSTE:HECHO': 9, 'AJUSTE:ERROR': 1 }).texto).toBe('Van 9 de 10. Uno no se cargó. Revísalo en Conteo de inventario.');
+        expect(ver({ 'AJUSTE:HECHO': 10 }, { comparado_at: 'x', distintos: [{}, {}] })).toMatchObject({ tono: 'cuidado', texto: 'Se cargaron 10 productos. 2 quedaron distintos a lo contado. Revísalo en Conteo de inventario.' });
         expect(ver({ 'AJUSTE:HECHO': 10 }, { comparado_at: 'x' })).toMatchObject({ tono: 'bien', sigue: false });
         expect(ver({ 'AJUSTE:HECHO': 10 }, { por_comparar: true }).sigue).toBe(true);
     });
     it('si la caja dejó de contestar a la mitad, no dice que sigue cargando', () => {
         const mitad = { 'AJUSTE:HECHO': 320, 'AJUSTE:POR_AUTORIZAR': 1180 };
-        expect(ver(mitad, { confirmado_at: 'x' })).toMatchObject({ tono: 'cuidado', texto: 'La carga se detuvo: van 320 de 1,500. Autoriza el resto en Conteos.' });
+        expect(ver(mitad, { confirmado_at: 'x' })).toMatchObject({ tono: 'cuidado', texto: 'La carga se detuvo: van 320 de 1,500. Autoriza el resto en Conteo de inventario.' });
         expect(ver({ 'AJUSTE:HECHO': 1, 'AJUSTE:POR_AUTORIZAR': 9 }).texto).toBe('Cargando la existencia: van 1 de 10.');
     });
     it('con un solo producto habla en singular', () => {
         const uno = { 'AJUSTE:HECHO': 1 };
         expect(ver({ 'AJUSTE:PENDIENTE': 1 }).texto).toBe('Cargando el producto.');
         expect(ver(uno, { comparado_at: 'x' }).texto).toBe('La existencia está cargada: 1 producto, igual a lo contado.');
-        expect(ver(uno, { comparado_at: 'x', distintos: [{}] }).texto).toBe('Se cargó 1 producto. Quedó distinto a lo contado. Revísalo en Conteos.');
+        expect(ver(uno, { comparado_at: 'x', distintos: [{}] }).texto).toBe('Se cargó 1 producto. Quedó distinto a lo contado. Revísalo en Conteo de inventario.');
         expect(ver(uno, { por_comparar: true }).texto).toBe('Se cargó 1 producto. Falta comparar con lo contado.');
     });
 });

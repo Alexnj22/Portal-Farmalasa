@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.29 — Inventario inicial: el % de Premium no se borra y se llega al conteo
+
+- Completar un producto en la app, o cambiar la regla de un laboratorio, ya no borra el % de Premium que tenía.
+- Si la carga se detiene o un producto no se carga, el inventario inicial tiene el botón «Ver el conteo».
+- Conteo de inventario ya no dice que alguien confirmó el primer producto cuando la carga siguió sola.
+
+Gemelo: productos — la app no cambia la regla de un laboratorio.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.28 — Metas: sin meta no muestra faltante
 
 - Cuando no hay meta, la línea del mes no dice cuánto falta. Igual en el portal y en la app.

@@ -8,7 +8,7 @@ import { DataTable, DataRow, DataCell } from '../../components/common/DataTable'
 import {
     verPrecios, vistaPreviaPrecios, guardarPrecios, reglaDePrecios, reglaDeLaboratorio,
 } from '@nucleo/data/precios';
-import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
+import { NIVELES_DE_PRECIO, conPremiumGuardado } from '@nucleo/utils/preciosDeProducto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 
@@ -222,12 +222,14 @@ export function ReglaDePreciosLaboratorio({ laboratorioId, nombre, propuesta = n
     const [hecho, setHecho] = useState(null);
     // Si el formulario arrancó con la propuesta y no con una regla guardada.
     const [desdePropuesta, setDesdePropuesta] = useState(false);
+    const [guardada, setGuardada] = useState(null);
 
     useEffect(() => {
         let vivo = true;
         reglaDeLaboratorio(Number(lab))
             .then((r) => {
                 if (!vivo) return;
+                setGuardada(r);
                 setDesdePropuesta(!r && !!propuesta);
                 if (r) setRegla(Object.fromEntries(CON_REGLA.map((n) => [n.key, r[n.key] ?? ''])));
                 else if (propuesta) setRegla(Object.fromEntries(CON_REGLA.map((n) => [n.key, propuesta[n.key]?.valor ?? ''])));
@@ -239,13 +241,13 @@ export function ReglaDePreciosLaboratorio({ laboratorioId, nombre, propuesta = n
 
     const revisar = async () => {
         setTrabajando(true); setError(null); setHecho(null);
-        const { data, error: e } = await reglaDePrecios({ laboratorio_id: Number(lab) }, regla, false);
+        const { data, error: e } = await reglaDePrecios({ laboratorio_id: Number(lab) }, conPremiumGuardado(regla, guardada), false);
         setTrabajando(false);
         if (e) setError(e); else setPrevia(data);
     };
     const aplicar = async () => {
         setTrabajando(true); setError(null);
-        const { data, error: e } = await reglaDePrecios({ laboratorio_id: Number(lab) }, regla, true);
+        const { data, error: e } = await reglaDePrecios({ laboratorio_id: Number(lab) }, conPremiumGuardado(regla, guardada), true);
         setTrabajando(false);
         if (e) { setError(e); return; }
         useStaff.getState().appendAuditLog('PRECIOS_REGLA_LABORATORIO', String(lab), { nombre, regla, productos: data.cambian });

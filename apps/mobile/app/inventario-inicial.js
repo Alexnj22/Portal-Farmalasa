@@ -13,7 +13,7 @@
 // Quien dirige también abre el inventario y arma el equipo desde aquí.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Platform, ScrollView, Text, useColorScheme, View } from 'react-native';
-import { Stack, useFocusEffect, useIsFocused } from 'expo-router';
+import { Stack, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { guardar, leer } from '@plataforma/almacen';
@@ -450,6 +450,7 @@ export default function InventarioInicial() {
           ? <Aviso texto={noAprueba} />
           : <BotonGrande texto="Aprobar inventario" deshabilitado={cola.length > 0 || !!resumen.pendientes || !!faltaSucursal} onPress={aprobar} />) : null}
         {inventario.estado === 'APROBADO' ? <Aviso tono={carga?.tono === 'cuidado' ? 'cuidado' : 'nota'} texto={carga?.texto ?? `Este inventario ya está aprobado. ${despuesDeAprobar(permisos).estado}`} /> : null}
+        {carga?.tono === 'cuidado' ? <BotonGrande texto="Ver el conteo" borde onPress={() => router.push(`/conteo/${inventario.conteo_id}`)} /> : null}
         {permisos.puede_cerrar && inventario.estado === 'CERRADO' ? <BotonGrande texto="Abrir de nuevo" borde onPress={reabrir} /> : null}
         {lineas == null ? (error ? <Aviso tono="freno" texto={error} /> : <Cargando />) : (
           <LoContado inventarioId={id} lineas={lineas} nuevos={nuevos} cola={cola} permisos={permisos} userId={user?.id} abierto={abierto}

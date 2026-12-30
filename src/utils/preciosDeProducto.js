@@ -153,3 +153,13 @@ export function historialDePreciosSinRepetir(history) {
     }
     return out.sort((a, b) => new Date(b.valid_from).getTime() - new Date(a.valid_from).getTime());
 }
+
+/**
+ * La regla que se guarda, con el % de Premium que ya estaba. Premium no se
+ * muestra, pero una lista que no viaja se guarda vacía: sin esto, cambiar un
+ * precio lo borraba. `guardadas`: de dónde se toma, en orden.
+ */
+export function conPremiumGuardado(regla, ...guardadas) {
+    const premium = guardadas.find((g) => g?.premium != null)?.premium;
+    return premium == null ? regla : { ...regla, premium };
+}

@@ -111,10 +111,10 @@ const CARGOS_QUE_APRUEBAN = 'Gerente General, Administrador, Talento Humano o Su
 export const quienApruebaInicial = (permisos) => (permisos?.aprueba_quien_conto === true ? `Lo aprueba un cargo de administración: ${CARGOS_QUE_APRUEBAN}`
     : `Lo aprueba otra persona que no haya contado ni cerrado: ${CARGOS_QUE_APRUEBAN}`);
 
-/** Qué sigue después de aprobar: carga sola (`carga_sola`) o se autoriza en Conteos. */
+/** Qué sigue después de aprobar: carga sola (`carga_sola`) o se autoriza en Conteo de inventario. */
 export const despuesDeAprobar = (permisos) => (permisos?.carga_sola === true
-    ? { pregunta: 'Al aprobar, la existencia se carga sola.', aviso: 'La existencia se está cargando.', estado: 'La existencia se carga sola. El avance está en Conteos.' }
-    : { pregunta: 'Después se autoriza en Conteos para que entre la existencia.', aviso: 'Falta autorizarlo en Conteos.', estado: 'La existencia entra cuando se autoriza en Conteos.' });
+    ? { pregunta: 'Al aprobar, la existencia se carga sola.', aviso: 'La existencia se está cargando.', estado: 'La existencia se carga sola. El avance está en Conteo de inventario.' }
+    : { pregunta: 'Después se autoriza en Conteo de inventario para que entre la existencia.', aviso: 'Falta autorizarlo en Conteo de inventario.', estado: 'La existencia entra cuando se autoriza en Conteo de inventario.' });
 
 /**
  * En qué va la carga de un inventario aprobado, desde el resumen de su conteo:
@@ -136,15 +136,15 @@ export function avanceDeLaCarga(r) {
     const van = `${formatQty(n.hechos)} de ${formatQty(n.total)}`, i = r.inicial ?? {};
     const seCargaron = n.total === 1 ? 'Se cargó 1 producto' : `Se cargaron ${formatQty(n.total)} productos`;
     const di = (texto, tono, sigue) => ({ texto, tono, sigue, hechos: n.hechos, total: n.total });
-    if (i.detenido) return di(`La carga se detuvo: van ${van}. Revísala en Conteos.`, 'cuidado', true);
+    if (i.detenido) return di(`La carga se detuvo: van ${van}. Revísala en Conteo de inventario.`, 'cuidado', true);
     // Con el primero ya comparado, lo que quede por autorizar no sigue solo: la caja dejó de contestar.
-    if (i.automatico && i.confirmado_at && n.falta && !n.cola) return di(`La carga se detuvo: van ${van}. Autoriza el resto en Conteos.`, 'cuidado', true);
+    if (i.automatico && i.confirmado_at && n.falta && !n.cola) return di(`La carga se detuvo: van ${van}. Autoriza el resto en Conteo de inventario.`, 'cuidado', true);
     if (n.cola || (i.automatico && n.falta)) {
         return di(i.espera_cierre ? `Van ${van}. Sigue cuando cierre la sucursal.` : n.hechos ? `Cargando la existencia: van ${van}.` : n.total === 1 ? 'Cargando el producto.' : `Cargando el primer producto de ${formatQty(n.total)}.`, 'nota', true);
     }
-    if (n.falta) return di(`Falta autorizar ${formatQty(n.falta)} en Conteos.`, 'cuidado', false);
-    if (n.problemas) return di(`Van ${van}. ${n.problemas === 1 ? 'Uno no se cargó' : `${formatQty(n.problemas)} no se cargaron`}. Revísalo en Conteos.`, 'cuidado', false);
-    if (i.distintos?.length) return di(`${seCargaron}. ${n.total === 1 ? 'Quedó distinto' : i.distintos.length === 1 ? 'Uno quedó distinto' : `${formatQty(i.distintos.length)} quedaron distintos`} a lo contado. Revísalo en Conteos.`, 'cuidado', false);
+    if (n.falta) return di(`Falta autorizar ${formatQty(n.falta)} en Conteo de inventario.`, 'cuidado', false);
+    if (n.problemas) return di(`Van ${van}. ${n.problemas === 1 ? 'Uno no se cargó' : `${formatQty(n.problemas)} no se cargaron`}. Revísalo en Conteo de inventario.`, 'cuidado', false);
+    if (i.distintos?.length) return di(`${seCargaron}. ${n.total === 1 ? 'Quedó distinto' : i.distintos.length === 1 ? 'Uno quedó distinto' : `${formatQty(i.distintos.length)} quedaron distintos`} a lo contado. Revísalo en Conteo de inventario.`, 'cuidado', false);
     if (i.comparado_at) return di(`La existencia está cargada: ${formatQty(n.total)} ${n.total === 1 ? 'producto' : 'productos'}, igual a lo contado.`, 'bien', false);
     return di(`${seCargaron}. Falta comparar con lo contado.`, 'nota', !!i.por_comparar);
 }

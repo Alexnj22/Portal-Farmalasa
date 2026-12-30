@@ -227,6 +227,9 @@ export function primeroDelInicial(inicial, movs = []) {
 export const esperaElCierre = (resumen, mov) => !!resumen?.abierta_ahora
     && !(mov && mov.id === resumen.inicial?.movimiento_id && ['EN_COLA', 'CON_PROBLEMA'].includes(resumen.inicial.estado));
 
+/** Nadie lo confirmó: el sistema comparó el primero y siguió solo. null si fue una persona. */
+export const primeroSinPersona = (inicial) => (inicial?.confirmado_at && !inicial.confirmado_por ? 'El primer producto quedó bien y la carga siguió sola.' : null);
+
 /** Lo que dice la comparación con la caja al terminar. `null`: todavía no toca. */
 export function comparacionDelInicial(inicial) {
     if (!inicial?.por_comparar) return null;

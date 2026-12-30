@@ -13,7 +13,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import {
-  MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, comparacionDelInicial, cuantoTarda, dineroDe, esperaElCierre, estadoDeLinea, estadoEnCaja, grupoDe, loteYaVencido,
+  MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, comparacionDelInicial, primeroSinPersona, cuantoTarda, dineroDe, esperaElCierre, estadoDeLinea, estadoEnCaja, grupoDe, loteYaVencido,
   loQueSeCierra, planDeReversion, primeroDelInicial, productos, textoDeDinero, textoDeDistinto, totalesDe, unidades, valorDelLote,
 } from '@nucleo/utils/ajusteEnCaja';
 import Avatar from '../Avatar';
@@ -255,13 +255,15 @@ export default function AjusteDelInventario({ conteoId }) {
 
       {inicial?.confirmado_at ? (
         <Seccion titulo="Primer producto">
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          {primeroSinPersona(inicial) ? (
+            <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{`${primeroSinPersona(inicial)} ${fechaNumerica(inicial.confirmado_at)} · ${hora12(inicial.confirmado_at)}`}</Text>
+          ) : <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <Avatar empleado={{ id: inicial.confirmado_por?.id, name: inicial.confirmado_por?.nombre }} tamano={28} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{shortEmployeeName({ nombre_corto: inicial.confirmado_por?.nombre })}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Lo confirmó · ${fechaNumerica(inicial.confirmado_at)} · ${hora12(inicial.confirmado_at)}`}</Text>
             </View>
-          </View>
+          </View>}
         </Seccion>
       ) : null}
       {comparado ? (
